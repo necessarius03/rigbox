@@ -1,5 +1,6 @@
 import { useEffect, useId, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
+import type { TFunction } from 'i18next';
 import { actionsFor, DESTRUCTIVE, type ActionKind, type Agent, type Finding, type InstalledPackage, type ScanResult } from '@rigbox/shared';
 import type { RunAction } from './Actions';
 import { AGENT_ICON, bySeverity, findingText, sourceLabel, statusOf, worstByPackage } from './format';
@@ -315,6 +316,7 @@ function Detail({ p, all, findings, busy, onAction, onDismiss, onSelect, onUpdat
   const who = p.sourceKind === 'claude_ai_synced' ? 'claude.ai' : 'Codex';
   const actions = actionsFor(p);
   const toggle = actions.find((a) => a === 'enable' || a === 'disable');
+  const canUpdate = findings.some((f) => f.kind === 'outdated') && actions.includes('update');
   const fixLink = findings.some((f) => f.kind === 'missing_link') && actions.includes('link_claude');
   const others = actions.filter((a) => a !== toggle && !DESTRUCTIVE.has(a));
   const removals = actions.filter((a) => DESTRUCTIVE.has(a));
@@ -334,6 +336,11 @@ function Detail({ p, all, findings, busy, onAction, onDismiss, onSelect, onUpdat
           <h2>{p.name}</h2>
           <div className="src">{sourceLabel(t, p)}</div>
         </div>
+        {canUpdate && (
+          <button type="button" className="btn small primary" disabled={busy} onClick={() => act('update')}>
+            {t('findingAction.update')}
+          </button>
+        )}
         {toggle && (
           <button
             type="button"
@@ -382,13 +389,10 @@ function Detail({ p, all, findings, busy, onAction, onDismiss, onSelect, onUpdat
       </div>
 
       <p>{p.description || t('detail.noDescription')}</p>
-      {findings.map((f) => (
-        <Issue key={f.fingerprint} f={f}>
-            {f.kind === 'outdated' && actions.includes('update') && (
-              <button type="button" className="strong" disabled={busy} onClick={() => act('update')}>
-                {t('findingAction.update')}
-              </button>
-            )}
+      <dl>
+        {/* What needs doing sits with the facts it is about: a label, a short line, small actions. */}
+        {findings.map((f) => (
+          <FindingRow key={f.fingerprint} f={f}>
             {f.kind === 'missing_link' && fixLink && (
               <button type="button" className="strong" disabled={busy} onClick={() => act('link_claude')}>
                 {t('findingAction.fixLink')}
@@ -407,10 +411,14 @@ function Detail({ p, all, findings, busy, onAction, onDismiss, onSelect, onUpdat
                   ) : null;
                 })}
             <button type="button" onClick={() => onDismiss(f.fingerprint)}>{t('findingAction.dismiss')}</button>
-        </Issue>
-      ))}
-      {p.readOnly && <div className="note info">{t('detail.readOnlyNote', { who })}</div>}
-      <dl>
+          </FindingRow>
+        ))}
+        {p.readOnly && (
+          <>
+            <dt>{t('detail.access')}</dt>
+            <dd className="plain">{t('detail.readOnlyShort', { who })}</dd>
+          </>
+        )}
         <dt>{t('detail.scope')}</dt>
         <dd>{scopeText}</dd>
         <dt>{t('detail.path')}</dt>
@@ -466,4 +474,26 @@ function Issue({ f, loose, children }: { f: Finding; loose?: boolean; children: 
       </div>
     </div>
   );
+}
+
+/** A finding as a row of the detail's facts: what it is about, a short line in its colour, the actions. */
+function FindingRow({ f, children }: { f: Finding; children: ReactNode }) {
+  const { t } = useTranslation();
+  const tone = f.kind === 'outdated' ? 'update' : f.severity;
+  return (
+    <>
+      <dt>{t(`findingLabel.${f.kind}`)}</dt>
+      <dd className="finding">
+        <span className={`f-line ${tone}`} title={findingText(t, f)}>{findingShort(t, f)}</span>
+        <span className="f-actions">{children}</span>
+      </dd>
+    </>
+  );
+}
+
+function findingShort(t: TFunction, f: Finding): string {
+  if (f.kind === 'outdated') return f.params.latest ? t('findingShort.outdated', f.params) : t('findingShort.outdated_github', f.params);
+  if (f.kind === 'duplicate') return t('findingShort.duplicate', { count: f.targets.length });
+  if (f.kind === 'orphan_plugin') return t(`findingShort.orphan_plugin_${f.params.reason}`);
+  return t(`findingShort.${f.kind}`, f.params);
 }

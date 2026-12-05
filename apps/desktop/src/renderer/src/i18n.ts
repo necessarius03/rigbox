@@ -50,6 +50,8 @@ const vi = {
     pick: 'Chọn một dòng để xem chi tiết.',
     noDescription: 'Không có mô tả.',
     readOnlyNote: 'Mục này do {{who}} quản lý, ứng dụng chỉ hiển thị.',
+    access: 'Quyền',
+    readOnlyShort: 'Chỉ xem · do {{who}} quản lý',
   },
   finding: {
     duplicate: 'Skill “{{skill}}” có ở {{count}} nơi cùng lúc{{origin}}. Agent nạp cả hai bản, tốn ngữ cảnh và có thể gọi nhầm.',
@@ -297,6 +299,8 @@ const vi = {
     done: 'Đã cập nhật.',
     failed: 'Cập nhật không thành công.',
   },
+  findingLabel: { outdated: 'Bản mới', missing_link: 'Claude Code', duplicate: 'Bản trùng', broken_link: 'Liên kết', orphan_plugin: 'Plugin', weak_description: 'Mô tả', parse_error: 'Lỗi đọc' },
+  findingShort: { outdated: 'Có {{latest}}', outdated_github: 'Đã đổi trên GitHub', missing_link: 'Chưa thấy skill này (thiếu liên kết)', duplicate_one: 'Có {{count}} bản', duplicate_other: 'Có {{count}} bản', broken_link: 'Trỏ tới thư mục không còn', orphan_plugin_enabled_not_installed: 'Đang bật nhưng chưa cài', orphan_plugin_install_path_missing: 'Mất thư mục cài đặt', weak_description: 'Quá ngắn ({{length}} ký tự)', parse_error: '{{message}}' },
   findingAction: { dismiss: 'Ẩn', update: 'Cập nhật', fixLink: 'Tạo liên kết', removeLink: 'Xoá liên kết', seeOther: 'Xem {{name}}' },
   error: { generic: 'Có lỗi: {{message}}' },
 };
@@ -350,6 +354,8 @@ const en: typeof vi = {
     pick: 'Pick a row to see its details.',
     noDescription: 'No description.',
     readOnlyNote: 'Managed by {{who}}; shown here for reference.',
+    access: 'Access',
+    readOnlyShort: 'View only · managed by {{who}}',
   },
   finding: {
     duplicate: 'Skill “{{skill}}” is installed in {{count}} places at once{{origin}}. The agent loads both copies, which wastes context and can pick the wrong one.',
@@ -597,6 +603,8 @@ const en: typeof vi = {
     done: 'Updated.',
     failed: 'The update failed.',
   },
+  findingLabel: { outdated: 'Update', missing_link: 'Claude Code', duplicate: 'Duplicate', broken_link: 'Link', orphan_plugin: 'Plugin', weak_description: 'Description', parse_error: 'Read error' },
+  findingShort: { outdated: '{{latest}} is out', outdated_github: 'Changed on GitHub', missing_link: 'Cannot see it (no link)', duplicate_one: '{{count}} copy', duplicate_other: '{{count}} copies', broken_link: 'Points to a folder that is gone', orphan_plugin_enabled_not_installed: 'Enabled but not installed', orphan_plugin_install_path_missing: 'Install folder missing', weak_description: 'Too short ({{length}} characters)', parse_error: '{{message}}' },
   findingAction: { dismiss: 'Hide', update: 'Update', fixLink: 'Create link', removeLink: 'Remove link', seeOther: 'See {{name}}' },
   error: { generic: 'Something went wrong: {{message}}' },
 };
