@@ -36,6 +36,7 @@ mac:
   identity: null
 
 linux:
+  executableName: rigbox
   target:
     - target: AppImage
       arch: [x64]
