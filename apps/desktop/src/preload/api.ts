@@ -7,6 +7,14 @@ export interface AppSettings {
   autoCheckUpdates: boolean;
 }
 
+export interface AppUpdateState {
+  current: string;
+  latest: string | null;
+  status: 'idle' | 'checking' | 'none' | 'available' | 'downloading' | 'ready' | 'error';
+  canInstall: boolean;
+  error: string | null;
+}
+
 export interface UpdateStatus {
   checkedAt: string | null;
   checking: boolean;
@@ -40,6 +48,12 @@ export interface Api {
   /** Pulls the marketplaces, asks GitHub, and rescans; the new library arrives through onLibraryChanged. */
   checkUpdates(): Promise<UpdateStatus>;
   onUpdateStatus(cb: (s: UpdateStatus) => void): () => void;
+  /** Rigbox itself. */
+  getAppUpdate(): Promise<AppUpdateState>;
+  checkAppUpdate(): Promise<AppUpdateState>;
+  installAppUpdate(): Promise<void>;
+  openReleases(): Promise<void>;
+  onAppUpdate(cb: (s: AppUpdateState) => void): () => void;
   rebuildIndex(): Promise<ScanResult>;
   listCatalog(source: 'claude' | 'codex'): Promise<CatalogItem[]>;
   searchSkillsSh(query: string): Promise<CatalogItem[]>;

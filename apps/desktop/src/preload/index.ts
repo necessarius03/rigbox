@@ -17,6 +17,15 @@ const api: Api = {
     ipcRenderer.on('updates:status', listener);
     return () => ipcRenderer.removeListener('updates:status', listener);
   },
+  getAppUpdate: () => ipcRenderer.invoke('app:update:get'),
+  checkAppUpdate: () => ipcRenderer.invoke('app:update:check'),
+  installAppUpdate: () => ipcRenderer.invoke('app:update:install'),
+  openReleases: () => ipcRenderer.invoke('app:openReleases'),
+  onAppUpdate: (cb) => {
+    const listener = (_e: IpcRendererEvent, s: Parameters<typeof cb>[0]) => cb(s);
+    ipcRenderer.on('app:update', listener);
+    return () => ipcRenderer.removeListener('app:update', listener);
+  },
   setModal: (open) => ipcRenderer.invoke('window:modal', open),
   rebuildIndex: () => ipcRenderer.invoke('index:rebuild'),
   listCatalog: (source) => ipcRenderer.invoke('explore:list', source),
