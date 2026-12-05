@@ -1,0 +1,367 @@
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { useTranslation } from 'react-i18next';
+import { actionsFor, DESTRUCTIVE, type ActionKind, type Agent, type Finding, type InstalledPackage, type ScanResult } from '@rigbox/shared';
+import type { RunAction } from './Actions';
+import { AGENT_ICON, bySeverity, findingText, sourceLabel, statusOf, worstByPackage } from './format';
+import { MoreIcon, SearchIcon } from './Icons';
+
+type Filter = 'all' | Agent | 'attention';
+/** 'all', 'user', or a project key. */
+export type Scope = string;
+
+const sevRank = (s?: Finding['severity']) => (s === 'high' ? 0 : s === 'warn' ? 1 : s === 'info' ? 2 : 3);
+const FILTERS: Filter[] = ['all', 'claude-code', 'codex', 'attention'];
+
+interface Props {
+  library: ScanResult | null;
+  error: string | null;
+  scope: Scope;
+  busy: boolean;
+  onScope(s: Scope): void;
+  onAction: RunAction;
+  onDismiss(fingerprint: string): void;
+}
+
+/** Things the user can act on first; read-only copies last. */
+const order = (a: InstalledPackage, b: InstalledPackage) =>
+  Number(a.readOnly) - Number(b.readOnly) || (a.kind === b.kind ? 0 : a.kind === 'plugin' ? -1 : 1) || a.name.localeCompare(b.name);
+
+export const inScope = (p: InstalledPackage, scope: Scope) =>
+  scope === 'all' ? true : scope === 'user' ? !p.project : p.project?.key === scope;
+
+export function Library({ library, error, scope, busy, onScope, onAction, onDismiss }: Props) {
+  const { t } = useTranslation();
+  const [filter, setFilter] = useState<Filter>('all');
+  const [query, setQuery] = useState('');
+  const [hits, setHits] = useState<Set<string> | null>(null);
+  const [selected, setSelected] = useState<string | null>(null);
+  const searchRef = useRef<HTMLInputElement>(null);
+
+  const all = library?.packages ?? [];
+  const packages = useMemo(() => all.filter((p) => inScope(p, scope)), [all, scope]);
+  const findings = useMemo(() => [...(library?.findings ?? [])].sort(bySeverity), [library]);
+  const worst = useMemo(() => worstByPackage(findings), [findings]);
+
+  // Ctrl/Cmd+K focuses search.
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
+        e.preventDefault();
+        searchRef.current?.focus();
+      }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, []);
+
+  // Full-text search in the index, plus a plain match on names and sources.
+  useEffect(() => {
+    const q = query.trim();
+    if (!q) {
+      setHits(null);
+      return;
+    }
+    let live = true;
+    const id = setTimeout(() => {
+      void window.api.search(q).then((keys) => {
+        if (!live) return;
+        const lower = q.toLowerCase();
+        const extra = all
+          .filter((p) => p.key.includes(lower) || sourceLabel(t, p).toLowerCase().includes(lower) || p.project?.name.toLowerCase().includes(lower))
+          .map((p) => p.key);
+        setHits(new Set([...keys, ...extra]));
+      });
+    }, 120);
+    return () => {
+      live = false;
+      clearTimeout(id);
+    };
+  }, [query, all, t]);
+
+  const counts = useMemo(
+    () => ({
+      all: packages.length,
+      'claude-code': packages.filter((p) => p.agents.includes('claude-code')).length,
+      codex: packages.filter((p) => p.agents.includes('codex')).length,
+      attention: packages.filter((p) => worst.has(p.key)).length,
+    }),
+    [packages, worst],
+  );
+
+  const rows = useMemo(
+    () =>
+      packages
+        .filter((p) => (filter === 'all' ? true : filter === 'attention' ? worst.has(p.key) : p.agents.includes(filter)))
+        .filter((p) => !hits || hits.has(p.key))
+        .sort((a, b) => (filter === 'attention' ? sevRank(worst.get(a.key)) - sevRank(worst.get(b.key)) : 0) || order(a, b)),
+    [packages, filter, hits, worst],
+  );
+
+  const current = all.find((p) => p.key === selected) ?? rows[0] ?? null;
+  const loose = findings.filter((f) => f.targets.length === 0 && (scope === 'all' || (f.params.project ?? '') === (scope === 'user' ? '' : scope)));
+
+  return (
+    <div className="page fill">
+      <header className="page-head">
+        <div>
+          <h1>{t('library.title')}</h1>
+          <p className="lead">{library ? t('library.lead', { count: all.length }) : '…'}</p>
+        </div>
+        <label className="search">
+          <SearchIcon />
+          <span className="sr-only">{t('library.searchLabel')}</span>
+          <input ref={searchRef} type="search" placeholder={t('library.search')} value={query} onChange={(e) => setQuery(e.target.value)} />
+          <span className="kbd mono">{window.api.platform === 'darwin' ? '⌘K' : 'Ctrl K'}</span>
+        </label>
+      </header>
+
+      {error && <div className="note high">{t('error.generic', { message: error })}</div>}
+
+      <div className="filters">
+        <div className="segmented" role="tablist" aria-label={t('library.title')}>
+          {FILTERS.map((f) => (
+            <button key={f} type="button" role="tab" aria-selected={filter === f} onClick={() => setFilter(f)}>
+              {f === 'attention' && counts.attention > 0 && <i className="dot" aria-hidden />}
+              {t(`library.filters.${f}`)}
+              <span className="count">{counts[f]}</span>
+            </button>
+          ))}
+        </div>
+        {(library?.projects.length ?? 0) > 0 && (
+          <label className="field-inline">
+            {t('detail.scope')}
+            <select className="select" value={scope} onChange={(e) => onScope(e.target.value)}>
+            <option value="all">{t('scope.all')}</option>
+            <option value="user">{t('scope.user')}</option>
+            {library!.projects.map((p) => (
+              <option key={p.key} value={p.key}>{t('scope.project', { name: p.name })}</option>
+            ))}
+            </select>
+          </label>
+        )}
+      </div>
+
+      <div className="lib">
+        <section className="card table" aria-label={t('library.title')}>
+          <div className="thead">
+            <span>{t('library.cols.name')}</span>
+            <span>{t('library.cols.source')}</span>
+            <span>{t('library.cols.version')}</span>
+            <span>{t('library.cols.agents')}</span>
+            <span>{t('library.cols.status')}</span>
+          </div>
+          <div className="tbody" role="listbox" aria-label={t('library.title')}>
+            {rows.map((p) => (
+              <Row key={p.key} p={p} severity={worst.get(p.key)} selected={current?.key === p.key} showProject={scope === 'all'} onPick={() => setSelected(p.key)} />
+            ))}
+            {rows.length === 0 && library && <div className="empty">{packages.length ? t('library.empty') : t('library.emptyAll')}</div>}
+            {/* Findings that are not about one package (broken links, unreadable files). */}
+            {(filter === 'attention' || filter === 'all') && !hits &&
+              loose.map((f) => (
+                <div key={f.fingerprint} className={`note ${f.severity} loose`}>
+                  {findingText(t, f)}
+                  <div className="note-actions text">
+                    {f.kind === 'broken_link' && (
+                      <button type="button" disabled={busy} onClick={() => onAction({ kind: 'remove_broken_link', fingerprint: f.fingerprint }, f.params.name ?? '')}>
+                        {t('findingAction.removeLink')}
+                      </button>
+                    )}
+                    <button type="button" onClick={() => onDismiss(f.fingerprint)}>{t('findingAction.dismiss')}</button>
+                  </div>
+                </div>
+              ))}
+          </div>
+        </section>
+        <Detail
+          p={current}
+          all={all}
+          findings={findings.filter((f) => current && f.targets.includes(current.key))}
+          busy={busy}
+          onAction={onAction}
+          onDismiss={onDismiss}
+          onSelect={setSelected}
+        />
+      </div>
+    </div>
+  );
+}
+
+function Row({ p, severity, selected, showProject, onPick }: { p: InstalledPackage; severity?: Finding['severity']; selected: boolean; showProject: boolean; onPick(): void }) {
+  const { t } = useTranslation();
+  const status = statusOf(p);
+  const sub = p.kind === 'plugin' ? `${t('kind.plugin')} · ${t('library.skills', { count: p.skills.length })}` : t('kind.skill');
+  return (
+    <button type="button" role="option" aria-selected={selected} className="row" onClick={onPick}>
+      <span className="name">
+        <b>
+          {severity && <i className={`dot ${severity}`} aria-hidden />}
+          {p.name}
+          {showProject && p.project && <span className="tag">{p.project.name}</span>}
+        </b>
+        <small>{sub}</small>
+      </span>
+      <span className="src">{sourceLabel(t, p)}</span>
+      <span className="ver mono">{p.version ?? (p.commit ? p.commit.slice(0, 7) : '—')}</span>
+      <span className="agents">
+        {p.agents.map((a) => (
+          <img key={a} src={AGENT_ICON[a].src} alt={AGENT_ICON[a].label} title={AGENT_ICON[a].label} className={AGENT_ICON[a].ink ? 'ink' : ''} />
+        ))}
+      </span>
+      <span className={`pill ${status === 'readOnly' ? 'ro' : status}`}>{t(`status.${status}`)}</span>
+    </button>
+  );
+}
+
+interface DetailProps {
+  p: InstalledPackage | null;
+  all: InstalledPackage[];
+  findings: Finding[];
+  busy: boolean;
+  onAction: RunAction;
+  onDismiss(fingerprint: string): void;
+  onSelect(key: string): void;
+}
+
+function Detail({ p, all, findings, busy, onAction, onDismiss, onSelect }: DetailProps) {
+  const { t } = useTranslation();
+  const [menu, setMenu] = useState(false);
+  const menuRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => setMenu(false), [p?.key]);
+  useEffect(() => {
+    if (!menu) return;
+    const close = (e: MouseEvent | KeyboardEvent) => {
+      if (e instanceof KeyboardEvent ? e.key === 'Escape' : !menuRef.current?.contains(e.target as Node)) setMenu(false);
+    };
+    window.addEventListener('mousedown', close);
+    window.addEventListener('keydown', close);
+    return () => {
+      window.removeEventListener('mousedown', close);
+      window.removeEventListener('keydown', close);
+    };
+  }, [menu]);
+
+  if (!p) return <aside className="card detail detail-empty">{t('detail.pick')}</aside>;
+  const who = p.sourceKind === 'claude_ai_synced' ? 'claude.ai' : 'Codex';
+  const actions = actionsFor(p);
+  const toggle = actions.find((a) => a === 'enable' || a === 'disable');
+  const fixLink = findings.some((f) => f.kind === 'missing_link') && actions.includes('link_claude');
+  const others = actions.filter((a) => a !== toggle && !DESTRUCTIVE.has(a));
+  const removals = actions.filter((a) => DESTRUCTIVE.has(a));
+  const scopeText = p.project ? t(`scope.label.${p.scope}`, { name: p.project.name }) : t('scope.label.user');
+  const open = () => void window.api.openPath(p.installPath);
+  const act = (a: ActionKind) => {
+    setMenu(false);
+    onAction({ kind: a, key: p.key }, p.name);
+  };
+
+  return (
+    <aside className="card detail" aria-label={p.name}>
+      <div className="detail-head">
+        <div className="grow">
+          <div className="kind">{t(`kind.${p.kind}`)}</div>
+          <h2>{p.name}</h2>
+          <div className="src">{sourceLabel(t, p)}</div>
+        </div>
+        {toggle && (
+          <button
+            type="button"
+            role="switch"
+            className="switch"
+            aria-checked={toggle === 'disable'}
+            aria-label={t('detail.toggle')}
+            title={t(`action.${toggle}`)}
+            disabled={busy}
+            onClick={() => act(toggle)}
+          >
+            <span />
+          </button>
+        )}
+        <div className="menu-wrap" ref={menuRef}>
+          <button type="button" className="icon-btn bare" aria-label={t('detail.more')} aria-haspopup="menu" aria-expanded={menu} onClick={() => setMenu(!menu)}>
+            <MoreIcon />
+          </button>
+          {menu && (
+            <div className="menu" role="menu" aria-label={t('detail.more')}>
+              {others.map((a) => (
+                <button key={a} type="button" role="menuitem" disabled={busy} onClick={() => act(a)}>{t(`action.${a}`)}</button>
+              ))}
+              <button type="button" role="menuitem" onClick={() => { setMenu(false); open(); }}>{t('detail.openFolder')}</button>
+              {removals.length > 0 && <hr />}
+              {removals.map((a) => (
+                <button key={a} type="button" role="menuitem" className="danger" disabled={busy} onClick={() => act(a)}>{t(`action.${a}`)}</button>
+              ))}
+            </div>
+          )}
+        </div>
+      </div>
+
+      <p>{p.description || t('detail.noDescription')}</p>
+      {findings.map((f) => (
+        <div key={f.fingerprint} className={`note ${f.severity}`}>
+          {findingText(t, f)}
+          <div className="note-actions text">
+            {f.kind === 'missing_link' && fixLink && (
+              <button type="button" className="strong" disabled={busy} onClick={() => act('link_claude')}>
+                {t('findingAction.fixLink')}
+              </button>
+            )}
+            {/* A duplicate: jump to the other copies to choose which one to remove. */}
+            {f.kind === 'duplicate' &&
+              f.targets
+                .filter((k) => k !== p.key)
+                .map((k) => {
+                  const other = all.find((x) => x.key === k);
+                  return other ? (
+                    <button key={k} type="button" className="strong" onClick={() => onSelect(k)}>
+                      {t('findingAction.seeOther', { name: other.name })}
+                    </button>
+                  ) : null;
+                })}
+            <button type="button" onClick={() => onDismiss(f.fingerprint)}>{t('findingAction.dismiss')}</button>
+          </div>
+        </div>
+      ))}
+      {p.readOnly && <div className="note info">{t('detail.readOnlyNote', { who })}</div>}
+      <dl>
+        <dt>{t('detail.scope')}</dt>
+        <dd>{scopeText}</dd>
+        <dt>{t('detail.path')}</dt>
+        <dd>
+          <button type="button" className="link mono" title={t('detail.openFolder')} onClick={open}>{p.installPath}</button>
+        </dd>
+        {p.version && (
+          <>
+            <dt>{t('detail.version')}</dt>
+            <dd className="mono">{p.version}</dd>
+          </>
+        )}
+        {p.commit && (
+          <>
+            <dt>{t('detail.commit')}</dt>
+            <dd className="mono">{p.commit.slice(0, 12)}</dd>
+          </>
+        )}
+        {p.originRepo && (
+          <>
+            <dt>{t('detail.origin')}</dt>
+            <dd className="mono">{p.originRepo}</dd>
+          </>
+        )}
+        <dt>{t('detail.agents')}</dt>
+        <dd>{p.agents.map((a) => AGENT_ICON[a].label).join(', ')}</dd>
+      </dl>
+      {p.kind === 'plugin' && p.skills.length > 0 && (
+        <div className="skill-list">
+          <h3>{t('detail.skills')}</h3>
+          {p.skills.map((s) => (
+            <div key={s.relPath}>
+              <b>{s.name}</b>
+              <span>{s.description || t('detail.noDescription')}</span>
+            </div>
+          ))}
+        </div>
+      )}
+    </aside>
+  );
+}
