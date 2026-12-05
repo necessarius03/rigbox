@@ -10,6 +10,13 @@ const api: Api = {
   getDevice: () => ipcRenderer.invoke('device:get'),
   getSettings: () => ipcRenderer.invoke('settings:get'),
   setSettings: (patch) => ipcRenderer.invoke('settings:set', patch),
+  getUpdateStatus: () => ipcRenderer.invoke('updates:get'),
+  checkUpdates: () => ipcRenderer.invoke('updates:check'),
+  onUpdateStatus: (cb) => {
+    const listener = (_e: IpcRendererEvent, s: Parameters<typeof cb>[0]) => cb(s);
+    ipcRenderer.on('updates:status', listener);
+    return () => ipcRenderer.removeListener('updates:status', listener);
+  },
   setModal: (open) => ipcRenderer.invoke('window:modal', open),
   rebuildIndex: () => ipcRenderer.invoke('index:rebuild'),
   listCatalog: (source) => ipcRenderer.invoke('explore:list', source),

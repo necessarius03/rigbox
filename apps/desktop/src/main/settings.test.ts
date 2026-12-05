@@ -9,10 +9,10 @@ describe('SettingsStore', () => {
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'skm-set-'));
     try {
       const s = new SettingsStore(dir);
-      expect(s.get()).toEqual({ language: 'vi', theme: 'light', projects: [] });
+      expect(s.get()).toEqual({ language: 'vi', theme: 'light', projects: [], autoCheckUpdates: true });
       s.update(settingsPatchSchema.parse({ theme: 'dark' }));
-      expect(s.update(settingsPatchSchema.parse({ language: 'en' }))).toEqual({ language: 'en', theme: 'dark', projects: [] });
-      expect(new SettingsStore(dir).get()).toEqual({ language: 'en', theme: 'dark', projects: [] });
+      expect(s.update(settingsPatchSchema.parse({ language: 'en' }))).toEqual({ language: 'en', theme: 'dark', projects: [], autoCheckUpdates: true });
+      expect(new SettingsStore(dir).get()).toEqual({ language: 'en', theme: 'dark', projects: [], autoCheckUpdates: true });
       expect(() => settingsPatchSchema.parse({ theme: 'pink' })).toThrow();
       expect(() => settingsPatchSchema.parse({ evil: 1 })).toThrow();
     } finally {
