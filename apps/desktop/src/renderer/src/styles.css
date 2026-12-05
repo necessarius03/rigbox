@@ -7,7 +7,7 @@
   --warn: 255, 149, 0; --warn-ink: #8a4b00; --warn-strong: #6b3a00; --warn-mark: #c76a00;
   --info: 0, 140, 160; --info-ink: #00677a;
   --del: 255, 59, 48; --del-ink: #a1150c; --del-mark: #d70015;
-  --ink-icon: none;
+  --ink-icon: none; --pop: #ffffff;
   color-scheme: light;
 }
 .t-dark {
@@ -18,7 +18,7 @@
   --warn: 255, 159, 10; --warn-ink: #ffb340; --warn-strong: #ffd699; --warn-mark: #ff9f0a;
   --info: 100, 210, 255; --info-ink: #70d7ff;
   --del: 255, 69, 58; --del-ink: #ff9f97; --del-mark: #ff6961;
-  --ink-icon: invert(1);
+  --ink-icon: invert(1); --pop: #323234;
   color-scheme: dark;
 }
 
@@ -264,12 +264,32 @@ h1 { margin: 0; font-size: 30px; font-weight: 700; letter-spacing: -.022em; }
 .toast-btn { border: 0; background: transparent; color: #6cb4ff; font-weight: 600; padding: 2px 4px; }
 .toast-x { border: 0; background: transparent; color: #aeaeb2; font-size: 18px; line-height: 1; padding: 0 4px; }
 @keyframes rise { from { opacity: 0; transform: translate(-50%, 8px); } }
+/* Select: trigger in the page, list in a popover (Select.tsx) */
 .select {
-  height: 32px; border-radius: 8px; border: 1px solid rgba(var(--line), .16); background: var(--card); color: var(--ink);
-  padding: 0 28px 0 10px; font-size: 13px; appearance: none; -webkit-appearance: none;
-  background-image: linear-gradient(45deg, transparent 50%, var(--muted) 50%), linear-gradient(135deg, var(--muted) 50%, transparent 50%);
-  background-position: calc(100% - 14px) 13px, calc(100% - 9px) 13px; background-size: 5px 5px; background-repeat: no-repeat;
+  display: inline-flex; align-items: center; gap: 8px; height: 32px; max-width: 280px; min-width: 0;
+  border-radius: 8px; border: 1px solid rgba(var(--line), .16); background: var(--card); color: var(--ink);
+  padding: 0 10px 0 11px; font-size: 13px; text-align: left; box-shadow: 0 1px 1.5px rgba(0, 0, 0, .04);
+  transition: border-color .12s, box-shadow .12s;
 }
+.select:hover:not(:disabled) { border-color: rgba(var(--line), .28); }
+.select:focus-visible { outline: none; border-color: rgba(var(--acc), .7); box-shadow: 0 0 0 3px rgba(var(--acc), .25); }
+.select[aria-expanded='true'] { border-color: rgba(var(--acc), .7); box-shadow: 0 0 0 3px rgba(var(--acc), .18); }
+.select-value { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.select svg { flex: none; color: var(--muted); transition: transform .15s; }
+.select[aria-expanded='true'] svg { transform: rotate(180deg); }
+
+/* Popovers: the select list and the action menu share one look */
+.select-list, .menu {
+  background: var(--pop); border: .5px solid rgba(var(--line), .2); border-radius: 10px;
+  box-shadow: 0 12px 32px rgba(0, 0, 0, .16), 0 2px 6px rgba(0, 0, 0, .06); padding: 5px;
+  animation: pop .12s ease-out;
+}
+.select-list { position: fixed; z-index: 40; overflow-y: auto; overscroll-behavior: contain; font-size: 13px; color: var(--ink); }
+.select-opt { display: flex; align-items: center; gap: 6px; min-height: 30px; padding: 5px 12px 5px 6px; border-radius: 6px; cursor: default; user-select: none; }
+.select-opt .check { flex: none; width: 16px; display: grid; place-items: center; color: var(--accent); }
+.select-opt .label { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.select-opt.active { background: var(--accent-bg); color: var(--on-accent); }
+.select-opt.active .check { color: var(--on-accent); }
 .filters { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; }
 .tag { font-size: 11px; padding: 1px 7px; border-radius: 999px; background: rgba(var(--acc), .1); color: var(--accent); font-weight: 500; white-space: nowrap; }
 .hist { display: flex; flex-direction: column; }
@@ -373,13 +393,11 @@ h1 { margin: 0; font-size: 30px; font-weight: 700; letter-spacing: -.022em; }
 .icon-btn.bare { border: 0; background: transparent; color: var(--muted2); width: 32px; height: 32px; }
 .icon-btn.bare:hover:not(:disabled), .icon-btn.bare[aria-expanded='true'] { background: rgba(var(--line), .1); }
 .menu-wrap { position: relative; flex: none; }
-.menu {
-  position: absolute; top: 36px; right: 0; width: 210px; z-index: 5; background: var(--card); border: .5px solid rgba(var(--line), .2); border-radius: 10px;
-  box-shadow: 0 10px 30px rgba(0, 0, 0, .18); padding: 5px; display: flex; flex-direction: column; animation: pop .12s ease-out;
-}
-.menu button { border: 0; background: transparent; text-align: left; padding: 8px 10px; border-radius: 6px; font-size: 13px; color: var(--ink); }
-.menu button:hover:not(:disabled) { background: rgba(var(--acc), .1); }
+.menu { position: absolute; top: 36px; right: 0; min-width: 210px; z-index: 5; display: flex; flex-direction: column; }
+.menu button { border: 0; background: transparent; text-align: left; min-height: 30px; padding: 5px 10px; border-radius: 6px; font-size: 13px; color: var(--ink); white-space: nowrap; }
+.menu button:hover:not(:disabled), .menu button:focus-visible { background: var(--accent-bg); color: var(--on-accent); outline: none; }
 .menu button.danger { color: var(--del-ink); }
+.menu button.danger:hover:not(:disabled), .menu button.danger:focus-visible { background: var(--del-mark); color: #fff; }
 .menu hr { border: 0; border-top: 1px solid rgba(var(--line), .1); margin: 4px 6px; }
 .link { border: 0; background: transparent; padding: 0; color: var(--accent); text-align: left; word-break: break-all; font-size: 12px; }
 .link:hover { color: var(--accent-hover); text-decoration: underline; }
@@ -411,7 +429,7 @@ h1 { margin: 0; font-size: 30px; font-weight: 700; letter-spacing: -.022em; }
 .more-info .hits { margin-top: 4px; }
 .more-info .hits button { color: var(--muted2); }
 .field-inline.scope { margin-top: 6px; }
-.field-inline.scope .select { flex: 1; min-width: 0; }
+.field-inline.scope .select { flex: 1; max-width: none; }
 .review-files { overflow-x: hidden; }
 .review-files button { min-width: 0; }
 .review-files .name { overflow: hidden; flex: 1 1 auto; }

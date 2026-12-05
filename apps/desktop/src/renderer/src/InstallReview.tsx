@@ -1,9 +1,10 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { ActionResult, Agent, CatalogItem, CatalogPreview, FileContent, InstallRequest, ProjectRef, ScanHit } from '@rigbox/shared';
 import { AGENT_ICON } from './format';
 import githubIcon from './assets/github.svg';
 import { CloseIcon, FolderIcon } from './Icons';
+import { Select } from './Select';
 
 const cleanError = (m: string) => m.replace(/^Error invoking remote method '[^']+': (Error: )?/, '');
 
@@ -74,6 +75,7 @@ export function InstallReview({ item, projects, onClose, onUndo }: Props) {
   const reviewCount = serious.length + auditWarn.length;
   const remote = preview?.note === 'remote_source';
   const canProject = item.source !== 'codex' && projects.length > 0;
+  const scopeLabel = useId();
 
   const req: InstallRequest = useMemo(() => {
     const p = project || undefined;
@@ -310,15 +312,19 @@ export function InstallReview({ item, projects, onClose, onUndo }: Props) {
                 </div>
               )}
               {canProject && (
-                <label className="field-inline scope">
-                  {t('detail.scope')}
-                  <select className="select" disabled={phase !== 'review'} value={project} onChange={(e) => setProject(e.target.value)}>
-                    <option value="">{t('review.scopeUser')}</option>
-                    {projects.map((p) => (
-                      <option key={p.key} value={p.key}>{t('review.scopeProject', { name: p.name })}</option>
-                    ))}
-                  </select>
-                </label>
+                <div className="field-inline scope">
+                  <span id={scopeLabel}>{t('detail.scope')}</span>
+                  <Select
+                    labelledBy={scopeLabel}
+                    disabled={phase !== 'review'}
+                    value={project}
+                    onChange={setProject}
+                    options={[
+                      { value: '', label: t('review.scopeUser') },
+                      ...projects.map((p) => ({ value: p.key, label: t('review.scopeProject', { name: p.name }) })),
+                    ]}
+                  />
+                </div>
               )}
               {item.source === 'codex' && <span className="meta small">{t('review.codexUserOnly')}</span>}
             </div>
