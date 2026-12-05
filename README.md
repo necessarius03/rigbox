@@ -44,7 +44,9 @@ The static scan only matches text patterns. It runs nothing, and a clean result 
 
 **Review before updating.** A package that was clean when you installed it can add a script or a hook later. Before an update runs you see which files it adds, changes or removes, each as a diff, and what the static scan finds that the installed version did not have. Then the agent's own update command runs.
 
-Planned: a Skill Studio to write and improve skills with Claude, and publishing your own skills to GitHub.
+**Publish your own skills.** A skill you wrote is checked first: a kebab-case name that matches its folder, a description, no secret files or keys, a reasonable size. Then Rigbox shows the repository it will push (the skill under `skills/<name>`, a README, and a Claude Code marketplace if you want one), tries it with `npx skills add --list` and `claude plugin validate`, and pushes it to your GitHub account with the GitHub CLI. Afterwards anyone can install it with `npx skills add <you>/<repo>`. Publishing again to the same repository replaces only that skill's folder. A skill can also be saved as a .zip to upload to claude.ai.
+
+Planned: a Skill Studio to write and improve skills with Claude.
 
 ## Install
 
@@ -113,7 +115,7 @@ SKM_CAPTURE=<output-folder> SKM_HOME=<demo-folder> SKM_SCENARIO=readme npx elect
 - **Reads** `~/.claude`, `~/.codex`, `~/.agents/skills` and the project folders you add, to build the list.
 - **Writes** only through the official CLIs (`claude plugin …`, `codex plugin …`, `npx skills …`), plus Codex's `config.toml` to turn plugins on and off (backed up before each change) and links in `~/.claude/skills`. A skill you delete goes to Rigbox's own trash, so it can be put back.
 - **Keeps its own data** in `%APPDATA%\Rigbox` (Windows): settings, history, a device id, backups and the trash for undo, and a search index that can be rebuilt at any time.
-- **Network:** it searches and downloads previews from skills.sh, and the CLIs it runs reach their own servers. Update checks ask GitHub for the latest Rigbox release and for the file tree of each repo a skills.sh skill came from (only repo names leave your machine; turn it off in Settings), and Check now also runs `claude plugin marketplace update`. Rigbox sends no telemetry.
+- **Network:** it searches and downloads previews from skills.sh, and the CLIs it runs reach their own servers. Update checks ask GitHub for the latest Rigbox release and for the file tree of each repo a skills.sh skill came from (only repo names leave your machine; turn it off in Settings), and Check now also runs `claude plugin marketplace update`. Publishing pushes the skill you chose, and only its checked files, to your own GitHub account with `gh` and `git`, after you review it. Rigbox sends no telemetry.
 
 ## Project layout
 

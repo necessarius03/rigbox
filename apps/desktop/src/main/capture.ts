@@ -26,6 +26,7 @@ export async function runCapture(win: BrowserWindow, outDir: string, scenario?: 
   if (scenario === 'readme') return readmeScenario(win, shot, js, click, wait);
   if (scenario === 'dropdowns') return dropdownScenario(win, shot, js, click, wait);
   if (scenario === 'updates') return updatesScenario(win, shot, js, click, wait);
+  if (scenario === 'publish') return publishScenario(shot, js, click, wait);
   await wait(1500);
   await shot('library-light');
   // The window itself must never scroll: only lists and panels inside it.
@@ -329,5 +330,35 @@ async function dropdownScenario(
   await openSelect('.filters');
   await key('Down');
   await shot('d7-dark');
+  app.quit();
+}
+
+/** The Publish page: a clean skill, one with problems, and the review (never the push). */
+async function publishScenario(
+  shot: (n: string) => Promise<void>,
+  js: Js,
+  click: (sel: string, i?: number) => Promise<unknown>,
+  wait: (ms: number) => Promise<unknown>,
+): Promise<void> {
+  await wait(1500);
+  await click('.rail-item', 3);
+  await wait(2500);
+  await shot('p1-publish');
+  const pick = (name: string) => js(`[...document.querySelectorAll('.ex-row')].find((r) => r.querySelector('.title')?.textContent?.startsWith(${JSON.stringify(name)}))?.click()`);
+  await pick('MeetingNotes');
+  await wait(1500);
+  await shot('p2-problems');
+  await pick('release-notes');
+  await wait(3000);
+  await click('.detail-foot .btn.primary');
+  await wait(5000);
+  await shot('p3-review');
+  await js(`[...document.querySelectorAll('.review-files button')].find((b) => b.textContent.includes('README'))?.click()`);
+  await wait(800);
+  await shot('p4-readme');
+  await click('.review-foot .btn.quiet');
+  await wait(500);
+  await js(`document.documentElement.className = 't-dark'`);
+  await shot('p5-dark');
   app.quit();
 }

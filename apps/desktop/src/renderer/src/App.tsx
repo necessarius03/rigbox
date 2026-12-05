@@ -7,6 +7,7 @@ import { CompassIcon, GearIcon, GridIcon, MenuIcon, PenIcon, UploadIcon } from '
 import { Bell, type Focus } from './Notifications';
 import { Explore } from './Explore';
 import { Library, type Scope } from './Library';
+import { Publish } from './Publish';
 import { Settings } from './Settings';
 
 type Page = 'library' | 'explore' | 'studio' | 'publish' | 'settings';
@@ -15,7 +16,7 @@ const NAV: { page: Page; icon: () => ReactElement; soon?: boolean }[] = [
   { page: 'library', icon: GridIcon },
   { page: 'explore', icon: CompassIcon },
   { page: 'studio', icon: PenIcon, soon: true },
-  { page: 'publish', icon: UploadIcon, soon: true },
+  { page: 'publish', icon: UploadIcon },
 ];
 
 function useTheme(theme: AppSettings['theme']) {
@@ -165,7 +166,8 @@ export function App() {
           />
         )}
         {page === 'explore' && <Explore library={library} onUndo={actions.undo} />}
-        {(page === 'studio' || page === 'publish') && (
+        {page === 'publish' && <Publish library={library} />}
+        {page === 'studio' && (
           <div className="page placeholder">
             <h1>{t(`nav.${page}`)}</h1>
             <p>{t(`placeholder.${page}`)}</p>

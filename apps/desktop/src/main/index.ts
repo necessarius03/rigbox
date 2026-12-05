@@ -23,6 +23,7 @@ import { AppUpdater, RELEASES } from './appUpdate';
 import { UpdateReviewer } from './manage/updateReview';
 import { resolveBin, runCli } from './cli';
 import { installMenu } from './menu';
+import { isOwnSkill, publishTargetSchema, Publisher } from './publish/service';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 /** The taskbar and window icon (build/, made by `npm run icons`). macOS takes the Dock icon from the app bundle. */
@@ -41,6 +42,7 @@ let updates: UpdateChecker;
 let appUpdater: AppUpdater;
 let appCheckedAt = 0;
 let reviewer: UpdateReviewer;
+let publisher: Publisher;
 let menu: Electron.Menu | null = null;
 const setMenu = (lang: 'vi' | 'en') => {
   menu = installMenu(lang, () => win);
@@ -215,6 +217,35 @@ function registerIpc(): void {
     return view(current());
   });
 
+  // Publishing your own skills (§6.5).
+  ipcMain.handle('publish:list', () => ({ keys: current().packages.filter(isOwnSkill).map((p) => p.key), remembered: publisher.remembered() }));
+  ipcMain.handle('publish:check', (_e, key: unknown) => publisher.check(str.parse(key)));
+  ipcMain.handle('publish:account', () => publisher.whoami());
+  ipcMain.handle('publish:preview', (_e, key: unknown, target: unknown) => publisher.preview(str.parse(key), publishTargetSchema.parse(target)));
+  ipcMain.handle('publish:file', (_e, key: unknown, file: unknown) => publisher.file(str.parse(key), z.string().min(1).max(500).parse(file)));
+  ipcMain.handle('publish:run', (_e, key: unknown, target: unknown) => publisher.publish(str.parse(key), publishTargetSchema.parse(target)));
+  ipcMain.handle('publish:zip', async (_e, key: unknown) => {
+    const { name, data } = publisher.zip(str.parse(key));
+    const opts = { defaultPath: path.join(app.getPath('downloads'), `${name}.zip`), filters: [{ name: 'ZIP', extensions: ['zip'] }] };
+    const res = win ? await dialog.showSaveDialog(win, opts) : await dialog.showSaveDialog(opts);
+    if (res.canceled || !res.filePath) return { file: null, bytes: 0 };
+    fs.writeFileSync(res.filePath, data);
+    return { file: res.filePath, bytes: data.length };
+  });
+  // Only a repo page of the signed-in account, or the folder a zip was saved in.
+  ipcMain.handle('publish:open', async (_e, url: unknown) => {
+    const u = str.parse(url);
+    const me = await publisher.whoami();
+    const m = /^https:\/\/github\.com\/([A-Za-z0-9-]+)\/[A-Za-z0-9._-]+$/.exec(u);
+    if (!m || m[1] !== me.login) throw new Error('not a repo of yours');
+    await shell.openExternal(u);
+  });
+  ipcMain.handle('publish:showZip', (_e, file: unknown) => {
+    const f = str.parse(file);
+    if (!/\.zip$/i.test(f) || !fs.existsSync(f)) throw new Error('no such zip');
+    shell.showItemInFolder(f);
+  });
+
   // Project folders.
   ipcMain.handle('projects:add', async () => {
     const opts = { title: 'Project', properties: ['openDirectory' as const] };
@@ -314,6 +345,7 @@ app.whenReady().then(() => {
     trees: () => updates.trees(),
     steps: (p) => manager.preview({ kind: 'update', key: p.key }),
   });
+  publisher = new Publisher({ dataDir: dataDir(), packages: () => current().packages });
   appUpdater = new AppUpdater((s) => win?.webContents.send('app:update', s));
   registerIpc();
   setMenu(settings.get().language);

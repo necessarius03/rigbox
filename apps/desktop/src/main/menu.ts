@@ -10,14 +10,14 @@ const REPO = 'https://github.com/necessarius03/rigbox';
 const WORDS = {
   vi: {
     file: 'Tệp', rescan: 'Quét lại', addProject: 'Thêm thư mục dự án…', settings: 'Cài đặt', quit: 'Thoát',
-    edit: 'Sửa', view: 'Xem', library: 'Thư viện', explore: 'Khám phá', zoomIn: 'Phóng to', zoomOut: 'Thu nhỏ',
+    edit: 'Sửa', view: 'Xem', library: 'Thư viện', explore: 'Khám phá', publish: 'Xuất bản', zoomIn: 'Phóng to', zoomOut: 'Thu nhỏ',
     resetZoom: 'Cỡ thật', fullscreen: 'Toàn màn hình', window: 'Cửa sổ', help: 'Trợ giúp', releases: 'Các bản phát hành',
     repo: 'Mã nguồn trên GitHub', issue: 'Báo lỗi…', undo: 'Hoàn tác', redo: 'Làm lại', cut: 'Cắt', copy: 'Sao chép',
     paste: 'Dán', selectAll: 'Chọn tất cả', reload: 'Tải lại', devTools: 'Công cụ nhà phát triển', minimize: 'Thu xuống', close: 'Đóng cửa sổ',
   },
   en: {
     file: 'File', rescan: 'Rescan', addProject: 'Add Project Folder…', settings: 'Settings', quit: 'Quit',
-    edit: 'Edit', view: 'View', library: 'Library', explore: 'Explore', zoomIn: 'Zoom In', zoomOut: 'Zoom Out',
+    edit: 'Edit', view: 'View', library: 'Library', explore: 'Explore', publish: 'Publish', zoomIn: 'Zoom In', zoomOut: 'Zoom Out',
     resetZoom: 'Actual Size', fullscreen: 'Full Screen', window: 'Window', help: 'Help', releases: 'Releases',
     repo: 'Source on GitHub', issue: 'Report a Problem…', undo: 'Undo', redo: 'Redo', cut: 'Cut', copy: 'Copy',
     paste: 'Paste', selectAll: 'Select All', reload: 'Reload', devTools: 'Developer Tools', minimize: 'Minimize', close: 'Close Window',
@@ -50,6 +50,7 @@ export function buildMenu(lang: 'vi' | 'en', send: (c: MenuCommand) => void): Me
       submenu: [
         cmd(w.library, 'library', 'CmdOrCtrl+1'),
         cmd(w.explore, 'explore', 'CmdOrCtrl+2'),
+        cmd(w.publish, 'publish', 'CmdOrCtrl+3'),
         { type: 'separator' },
         { label: w.zoomIn, role: 'zoomIn' }, { label: w.zoomOut, role: 'zoomOut' }, { label: w.resetZoom, role: 'resetZoom' },
         { type: 'separator' },

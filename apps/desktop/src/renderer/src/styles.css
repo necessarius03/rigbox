@@ -536,3 +536,10 @@ h1 { margin: 0; font-size: 30px; font-weight: 700; letter-spacing: -.022em; }
 }
 @keyframes indeterminate { from { left: -35%; } to { left: 100%; } }
 @media (prefers-reduced-motion: reduce) { .spinner, .progress-bar::after, .skeleton { animation-duration: 3s; } }
+
+/* Publish */
+.repo-field { display: flex; align-items: center; gap: 6px; height: 34px; padding: 0 10px; border: 1px solid rgba(var(--line), .16); border-radius: 8px; background: var(--card); font-size: 13px; }
+.repo-field:focus-within { border-color: var(--accent); box-shadow: 0 0 0 3px rgba(var(--acc), .15); }
+.repo-field .owner { color: var(--muted); white-space: nowrap; }
+.repo-field input { flex: 1; min-width: 0; border: 0; outline: none; background: transparent; color: var(--ink); font-size: 13px; padding: 0; }
+.running-line { display: inline-flex; align-items: center; gap: 8px; }

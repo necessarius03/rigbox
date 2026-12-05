@@ -7,6 +7,11 @@ import type {
   FileContent,
   HistoryEntry,
   InstallRequest,
+  PublishCheck,
+  PublishPreview,
+  PublishResult,
+  PublishTarget,
+  ZipResult,
   ScanResult,
   UpdatePreview,
 } from '@rigbox/shared';
@@ -45,8 +50,15 @@ export interface DeviceView {
   dataDir: string;
 }
 
+export interface PublishMemory {
+  repo: string;
+  owner: string;
+  marketplace: boolean;
+  at: string;
+}
+
 /** What a menu item asks the window to do. */
-export type MenuCommand = 'rescan' | 'addProject' | 'library' | 'explore' | 'settings';
+export type MenuCommand = 'rescan' | 'addProject' | 'library' | 'explore' | 'publish' | 'settings';
 
 export interface Api {
   getLibrary(): Promise<ScanResult>;
@@ -92,5 +104,16 @@ export interface Api {
   addProject(): Promise<ProjectsChange>;
   removeProject(path: string): Promise<ProjectsChange>;
   onLibraryChanged(cb: (r: ScanResult) => void): () => void;
+  /** Your own skills (package keys) and where each was published last. */
+  publishList(): Promise<{ keys: string[]; remembered: Record<string, PublishMemory> }>;
+  publishCheck(key: string): Promise<PublishCheck>;
+  publishAccount(): Promise<{ state: PublishPreview['account']; login: string | null }>;
+  publishPreview(key: string, target: PublishTarget): Promise<PublishPreview>;
+  publishFile(key: string, path: string): Promise<FileContent>;
+  publish(key: string, target: PublishTarget): Promise<PublishResult>;
+  /** Asks where to save, then writes the .zip for claude.ai. */
+  exportZip(key: string): Promise<ZipResult>;
+  openRepo(url: string): Promise<void>;
+  showZip(file: string): Promise<void>;
   platform: string;
 }
