@@ -27,6 +27,8 @@ export async function runCapture(win: BrowserWindow, outDir: string, scenario?: 
   if (scenario === 'dropdowns') return dropdownScenario(win, shot, js, click, wait);
   if (scenario === 'updates') return updatesScenario(win, shot, js, click, wait);
   if (scenario === 'publish') return publishScenario(shot, js, click, wait);
+  // Leaves the window to the person: a hand-driven run against the fixture home.
+  if (scenario === 'idle') return;
   await wait(1500);
   await shot('library-light');
   // The window itself must never scroll: only lists and panels inside it.
