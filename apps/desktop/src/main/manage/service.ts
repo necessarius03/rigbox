@@ -105,6 +105,12 @@ export class Manager {
     return entry;
   }
 
+  /** Something done elsewhere (a publish) that belongs in History. Not undoable. */
+  note(kind: HistoryEntry['kind'], name: string, ok: boolean, command: string, output: string): void {
+    const entry: HistoryEntry = { id: uuidv7(), at: new Date().toISOString(), kind, name, ok, command, output, undoable: false };
+    this.writeHistory([{ entry, undo: null }, ...this.readHistory()]);
+  }
+
   run(req: ActionRequest): Promise<ActionResult> {
     return this.exclusive(async () => {
       const plan = this.plan(req);

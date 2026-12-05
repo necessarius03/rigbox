@@ -41,8 +41,28 @@ export interface PublishCheck {
   ok: boolean;
 }
 
+/** Rigbox's own GitHub sign-in (the "Rigbox" GitHub App). */
+export interface GithubAccount {
+  /** no_app: this build has no GitHub App configured. */
+  status: 'no_app' | 'signed_out' | 'signing_in' | 'signed_in';
+  login: string | null;
+  /** The code to type on github.com/login/device while signing in. */
+  userCode: string | null;
+  /** Why the last sign-in ended: denied, expired, or GitHub's message. */
+  error: string | null;
+  /** The app's slug, for its pages on github.com. */
+  slug: string;
+}
+
+/** A repository the user let Rigbox write to. */
+export interface GithubRepo {
+  fullName: string;
+  private: boolean;
+  defaultBranch: string;
+}
+
 export interface PublishTarget {
-  /** The repository name on the signed-in GitHub account. */
+  /** "owner/name", one of the repositories Rigbox may write to. */
   repo: string;
   /** Also make the repo a Claude Code marketplace (when it does not have one yet). */
   marketplace: boolean;
@@ -52,25 +72,30 @@ export interface PublishTarget {
 export interface GeneratedFile {
   path: string;
   text: string;
-  /** In a repo that exists: written only when the repo does not have this file. */
+  /** Written only when the repo does not have this file yet. */
   ifMissing: boolean;
 }
 
+/** What the commit does to one path of the repository. */
+export type RepoChange = 'add' | 'change' | 'same' | 'remove' | 'keep';
+
 export interface PublishPreview {
   check: PublishCheck;
-  /** The GitHub account `gh` is signed in to, or null with the reason in `account`. */
-  owner: string | null;
-  account: 'ok' | 'no_gh' | 'signed_out';
+  /** "owner/name". */
   repo: string;
-  /** null while the account is unknown. */
-  exists: boolean | null;
-  /** A repo that exists but is private: `npx skills add` will not work for other people. */
+  branch: string;
+  /** No commits yet: the first file is written on its own to start the branch. */
+  empty: boolean;
+  /** A private repo: `npx skills add` will not work for other people. */
   private: boolean;
   /** Where the skill goes in the repo: `skills/<name>`. */
   folder: string;
   generated: GeneratedFile[];
-  commands: string[];
-  installCommand: string | null;
+  /** Every path the commit touches or keeps, by repo path. "keep": a generated file the repo already has. */
+  changes: Record<string, RepoChange>;
+  /** The commit message. */
+  message: string;
+  installCommand: string;
   marketplaceCommand: string | null;
 }
 
