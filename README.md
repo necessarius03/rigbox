@@ -60,6 +60,8 @@ The builds are not code-signed yet, so the system warns the first time you open 
 - **macOS:** the app is blocked as coming from an unidentified developer. Right-click Rigbox in Applications and choose **Open**, or run `xattr -dr com.apple.quarantine /Applications/Rigbox.app`.
 - **Linux:** make the AppImage executable with `chmod +x` before running it.
 
+From 0.0.3 on, Rigbox keeps itself up to date: the Windows installer and the AppImage download a new release in the background and install it when you restart. The macOS and `.deb` builds tell you in Settings that a release is out and link to it. Turn the daily check off in Settings if you prefer.
+
 Each push to `main` and each pull request also builds installers, kept for 7 days under the **Artifacts** of that run in the Actions tab.
 
 ## Run from source
@@ -94,7 +96,7 @@ SKM_CAPTURE=<output-folder> SKM_HOME=<demo-folder> SKM_SCENARIO=readme npx elect
 - **Reads** `~/.claude`, `~/.codex`, `~/.agents/skills` and the project folders you add, to build the list.
 - **Writes** only through the official CLIs (`claude plugin …`, `codex plugin …`, `npx skills …`), plus Codex's `config.toml` to turn plugins on and off (backed up before each change) and links in `~/.claude/skills`. A skill you delete goes to Rigbox's own trash, so it can be put back.
 - **Keeps its own data** in `%APPDATA%\Rigbox` (Windows): settings, history, a device id, backups and the trash for undo, and a search index that can be rebuilt at any time.
-- **Network:** it searches and downloads previews from skills.sh, and the CLIs it runs reach their own servers. Update checks ask the GitHub API for the file tree of each repo a skills.sh skill came from (only the repo names leave your machine; turn it off in Settings), and Check now also runs `claude plugin marketplace update`. Rigbox sends no telemetry.
+- **Network:** it searches and downloads previews from skills.sh, and the CLIs it runs reach their own servers. Update checks ask GitHub for the latest Rigbox release and for the file tree of each repo a skills.sh skill came from (only repo names leave your machine; turn it off in Settings), and Check now also runs `claude plugin marketplace update`. Rigbox sends no telemetry.
 
 ## Project layout
 
