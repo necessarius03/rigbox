@@ -56,7 +56,7 @@ Download the installer for your system from [Releases](https://github.com/necess
 | macOS (Apple silicon / Intel) | `Rigbox-<version>-mac-arm64.dmg` / `Rigbox-<version>-mac-x64.dmg` |
 | Linux | `Rigbox-<version>-linux-x86_64.AppImage` or `Rigbox-<version>-linux-amd64.deb` |
 
-The builds are not code-signed yet, so the system warns the first time you open them:
+Windows builds are to be signed through SignPath: see the [Code signing policy](CODE_SIGNING_POLICY.md). Until that is in place the builds are not code-signed, so the system warns the first time you open them:
 
 - **Windows:** SmartScreen says it protected your PC. Click **More info**, then **Run anyway**.
 - **macOS:** the app is blocked as coming from an unidentified developer. Right-click Rigbox in Applications and choose **Open**, or run `xattr -dr com.apple.quarantine /Applications/Rigbox.app`.
