@@ -231,6 +231,23 @@ async function updatesScenario(
   await shot('u1-updates-plugin');
   await pick('.row', 'xlsx');
   await shot('u2-updates-skill');
+  // The review before an update. Never press its Update button: it would run the real CLI.
+  await pick('.row', 'commit-helper');
+  await click('.detail .note-actions .strong');
+  await wait(1500);
+  await shot('u5-review-plugin');
+  await pick('.review-files button', 'SKILL.md');
+  await wait(600);
+  await shot('u6-review-diff');
+  await click('.review-head .icon-btn');
+  await wait(400);
+  await pick('.filters .btn', 'Update all');
+  await wait(800);
+  await click('.review-foot .btn.quiet', 1); // Skip to the next
+  await wait(6000);
+  await shot('u7-review-skill');
+  await click('.review-head .icon-btn');
+  await wait(400);
   await click('.rail-item[title="Settings"]');
   await wait(800);
   await shot('u3-settings');
