@@ -40,6 +40,8 @@ The interface is in English and Vietnamese, with light and dark themes.
 
 The static scan only matches text patterns. It runs nothing, and a clean result does not mean a package is safe. Read what you install.
 
+**Know when there is a newer version.** Once a day (or when you press Check now in Settings) Rigbox compares what you installed with the source: a plugin's version or commit against its marketplace, and a skills.sh skill's folder against the same folder on GitHub. Packages with something newer get an Update tag and their own tab in the Library, and updating runs the agent's own update command.
+
 Planned: a Skill Studio to write and improve skills with Claude, and publishing your own skills to GitHub.
 
 ## Install
@@ -92,7 +94,7 @@ SKM_CAPTURE=<output-folder> SKM_HOME=<demo-folder> SKM_SCENARIO=readme npx elect
 - **Reads** `~/.claude`, `~/.codex`, `~/.agents/skills` and the project folders you add, to build the list.
 - **Writes** only through the official CLIs (`claude plugin …`, `codex plugin …`, `npx skills …`), plus Codex's `config.toml` to turn plugins on and off (backed up before each change) and links in `~/.claude/skills`. A skill you delete goes to Rigbox's own trash, so it can be put back.
 - **Keeps its own data** in `%APPDATA%\Rigbox` (Windows): settings, history, a device id, backups and the trash for undo, and a search index that can be rebuilt at any time.
-- **Network:** it searches and downloads previews from skills.sh, and the CLIs it runs reach their own servers. Rigbox sends no telemetry.
+- **Network:** it searches and downloads previews from skills.sh, and the CLIs it runs reach their own servers. Update checks ask the GitHub API for the file tree of each repo a skills.sh skill came from (only the repo names leave your machine; turn it off in Settings), and Check now also runs `claude plugin marketplace update`. Rigbox sends no telemetry.
 
 ## Project layout
 
