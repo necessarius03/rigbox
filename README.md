@@ -120,4 +120,4 @@ Rigbox is an independent project. It is not affiliated with, endorsed by or spon
 
 ## License
 
-[MIT](LICENSE). Third-party assets keep their own licenses: Inter and JetBrains Mono (SIL Open Font License 1.1), and the agent and service logos from [gilbarbara/logos](https://github.com/gilbarbara/logos) (CC0 1.0).
+[MIT](LICENSE). Third-party assets keep their own licenses: Inter and JetBrains Mono (SIL Open Font License 1.1), the agent and service logos from [gilbarbara/logos](https://github.com/gilbarbara/logos) (CC0 1.0), and the file-type icons from [Material Icon Theme](https://github.com/material-extensions/vscode-material-icon-theme) (MIT).
