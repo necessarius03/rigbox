@@ -26,8 +26,90 @@ jobs:
     with:
       retention-days: 1
 
+  # Signed Windows build, through SignPath (see CODE_SIGNING_POLICY.md). Runs only once the
+  # repository variable SIGNPATH_ORGANIZATION_ID and the secret SIGNPATH_API_TOKEN are set; until
+  # then the release ships the unsigned Windows build from the package job.
+  # The app is signed first, then packed into the installer, which is signed in turn; the update
+  # metadata is rebuilt last because signing changes the installer's bytes.
+  sign-windows:
+    needs: version
+    if: vars.SIGNPATH_ORGANIZATION_ID != ''
+    runs-on: windows-latest
+    defaults:
+      run:
+        working-directory: apps/desktop
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+        working-directory: .
+      - name: Build the app, unpacked
+        run: npx electron-vite build && npx electron-builder --win --dir --publish never
+      - name: Upload the app for signing
+        id: app-unsigned
+        uses: actions/upload-artifact@v4
+        with:
+          name: app-unsigned
+          path: apps/desktop/dist/win-unpacked/
+          if-no-files-found: error
+          retention-days: 1
+      - name: Sign Rigbox.exe
+        uses: signpath/github-action-submit-signing-request@v3
+        with:
+          api-token: ${{ secrets.SIGNPATH_API_TOKEN }}
+          organization-id: ${{ vars.SIGNPATH_ORGANIZATION_ID }}
+          project-slug: rigbox
+          signing-policy-slug: release-signing
+          artifact-configuration-slug: app
+          github-artifact-id: ${{ steps.app-unsigned.outputs.artifact-id }}
+          wait-for-completion: true
+          # Each request waits for a person to approve it.
+          wait-for-completion-timeout-in-seconds: 21600
+          output-artifact-directory: apps/desktop/dist/app-signed
+      - name: Build the installer from the signed app
+        run: npx electron-builder --win nsis --prepackaged dist/app-signed --publish never
+      - name: Upload the installer for signing
+        id: installer-unsigned
+        uses: actions/upload-artifact@v4
+        with:
+          name: installer-unsigned
+          path: apps/desktop/dist/Rigbox-*-win-x64.exe
+          if-no-files-found: error
+          retention-days: 1
+      - name: Sign the installer
+        uses: signpath/github-action-submit-signing-request@v3
+        with:
+          api-token: ${{ secrets.SIGNPATH_API_TOKEN }}
+          organization-id: ${{ vars.SIGNPATH_ORGANIZATION_ID }}
+          project-slug: rigbox
+          signing-policy-slug: release-signing
+          artifact-configuration-slug: installer
+          github-artifact-id: ${{ steps.installer-unsigned.outputs.artifact-id }}
+          wait-for-completion: true
+          wait-for-completion-timeout-in-seconds: 21600
+          output-artifact-directory: apps/desktop/dist/installer-signed
+      - name: Put the signed installer in place and fix the update metadata
+        shell: bash
+        run: |
+          cp -f dist/installer-signed/*.exe dist/
+          node scripts/after-sign.cjs dist
+      - uses: actions/upload-artifact@v4
+        with:
+          name: rigbox-windows-signed
+          path: |
+            apps/desktop/dist/*.exe
+            apps/desktop/dist/*.exe.blockmap
+            apps/desktop/dist/latest.yml
+          if-no-files-found: error
+          retention-days: 1
+
   release:
-    needs: package
+    needs: [package, sign-windows]
+    # sign-windows is skipped until SignPath is set up; release the unsigned build then.
+    if: ${{ !cancelled() && needs.package.result == 'success' && needs.sign-windows.result != 'failure' }}
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -37,8 +119,15 @@ jobs:
     steps:
       - uses: actions/download-artifact@v4
         with:
+          pattern: rigbox-*
           path: dist
           merge-multiple: true
+      - name: Use the signed Windows build when there is one
+        if: needs.sign-windows.result == 'success'
+        uses: actions/download-artifact@v4
+        with:
+          name: rigbox-windows-signed
+          path: dist
       - name: Checksums
         working-directory: dist
         run: |
@@ -60,4 +149,4 @@ jobs:
           gh release create "$GITHUB_REF_NAME" dist/* \
             --repo "$GITHUB_REPOSITORY" \
             --title "Rigbox ${GITHUB_REF_NAME#v}" \
-            --generate-notes
+            --generate-notes             --notes "Check your download: see [Check your download](https://github.com/necessarius03/rigbox#check-your-download). Windows code signing: see the [Code signing policy](https://github.com/necessarius03/rigbox/blob/main/CODE_SIGNING_POLICY.md)."
