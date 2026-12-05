@@ -6,7 +6,7 @@ import githubIcon from './assets/github.svg';
 import { CloseIcon, FolderIcon } from './Icons';
 import { Select } from './Select';
 
-const cleanError = (m: string) => m.replace(/^Error invoking remote method '[^']+': (Error: )?/, '');
+export const cleanError = (m: string) => m.replace(/^Error invoking remote method '[^']+': (Error: )?/, '');
 
 // Previews are kept for the session: the side panel and the review screen share them.
 const previews = new Map<string, CatalogPreview>();
@@ -376,7 +376,7 @@ function byFolder(paths: string[]): [string, string[]][] {
 }
 
 const rank = (s: ScanHit['severity']) => ({ high: 0, medium: 1, info: 2 })[s];
-const sortForReview = (h: ScanHit[]) => [...h].sort((a, b) => rank(a.severity) - rank(b.severity) || a.file.localeCompare(b.file) || a.line - b.line);
+export const sortForReview = (h: ScanHit[]) => [...h].sort((a, b) => rank(a.severity) - rank(b.severity) || a.file.localeCompare(b.file) || a.line - b.line);
 
 function FileView({ id, path, hits, focusLine }: { id: string; path: string; hits: ScanHit[]; focusLine: number | null }) {
   const { t } = useTranslation();
@@ -435,7 +435,7 @@ function FileView({ id, path, hits, focusLine }: { id: string; path: string; hit
 }
 
 /** Breaks a command only between arguments, never inside "--scope". */
-function CommandLines({ lines }: { lines: string[] }) {
+export function CommandLines({ lines }: { lines: string[] }) {
   return (
     <>
       {lines.map((l, i) => (
