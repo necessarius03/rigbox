@@ -65,6 +65,11 @@ put('.claude/plugins/installed_plugins.json', JSON.stringify({ version: 2, plugi
 } }, null, 2));
 put('.claude/settings.json', JSON.stringify({ enabledPlugins: { 'commit-helper@acme-tools': true, 'review-kit@acme-tools': false } }, null, 2));
 
+// Two projects with their own skills (add them in Settings, or list them in userData/settings.json)
+skill('work/site/.claude/skills/deploy', 'deploy', 'Deploy the site to staging after the tests pass. Use when the user asks to ship or deploy.');
+skill('work/customer-portal-redesign/.agents/skills/lint', 'lint', 'Run the linters the project uses and fix what they report. Use before committing.');
+put('work/customer-portal-redesign/skills-lock.json', JSON.stringify({ version: 2, skills: { lint: { source: 'acme/lint-skills' } } }, null, 2));
+
 // Codex plugin
 put('.codex/config.toml', '[plugins."browser@bundled"]\nenabled = true\n');
 put('.codex/plugins/cache/bundled/browser/1.0.0/.codex-plugin/plugin.json', JSON.stringify({ name: 'browser', version: '1.0.0', description: 'Open and control a browser from Codex.' }));
