@@ -1,6 +1,7 @@
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import { DatabaseSync } from 'node:sqlite';
 import { afterEach, describe, expect, it } from 'vitest';
 import type { ScanResult } from '@rigbox/shared';
 import { IndexDb } from './index-db';
@@ -53,6 +54,20 @@ describe('IndexDb', () => {
     const again = new IndexDb(file); // reopening does not re-run migrations
     expect(again.load()).toEqual(result);
     again.close();
+  });
+
+  it('drops a scan saved before update sources existed, so the next start rescans', () => {
+    const file = path.join(tmp(), 'index.db');
+    const db = new IndexDb(file);
+    db.save(result);
+    db.close();
+    const raw = new DatabaseSync(file);
+    raw.exec('ALTER TABLE packages DROP COLUMN update_source; PRAGMA user_version = 2;');
+    raw.close();
+    const upgraded = new IndexDb(file);
+    expect(upgraded.schemaVersion).toBe(3);
+    expect(upgraded.load()).toBeNull();
+    upgraded.close();
   });
 
   it('searches names and descriptions, accents ignored', () => {
