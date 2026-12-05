@@ -41,6 +41,8 @@ const MIGRATIONS: string[] = [
   `ALTER TABLE packages ADD COLUMN scope TEXT NOT NULL DEFAULT 'user' CHECK (scope IN ('user','project','local'));
    ALTER TABLE packages ADD COLUMN project TEXT;  -- JSON ProjectRef or NULL
    ALTER TABLE scan_meta ADD COLUMN projects TEXT NOT NULL DEFAULT '[]';`,
+  // 3: how to check each package for updates
+  `ALTER TABLE packages ADD COLUMN update_source TEXT;  -- JSON UpdateSource or NULL`,
 ];
 
 export class IndexDb {
@@ -75,7 +77,7 @@ export class IndexDb {
   save(r: ScanResult): void {
     const insPkg = this.db.prepare(
       `INSERT INTO packages (key, kind, name, source_kind, source_locator, origin_repo, version, commit_sha, description,
-         install_path, agents, enabled, read_only, skills, scope, project) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
+         install_path, agents, enabled, read_only, skills, scope, project, update_source) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
     );
     const insFts = this.db.prepare('INSERT INTO skills_fts (package_key, name, description) VALUES (?,?,?)');
     const insFinding = this.db.prepare('INSERT INTO findings VALUES (?,?,?,?,?,?)');
@@ -87,6 +89,7 @@ export class IndexDb {
           p.key, p.kind, p.name, p.sourceKind, p.sourceLocator, p.originRepo, p.version, p.commit, p.description,
           p.installPath, JSON.stringify(p.agents), p.enabled === null ? null : Number(p.enabled), Number(p.readOnly),
           JSON.stringify(p.skills), p.scope, p.project ? JSON.stringify(p.project) : null,
+          p.update ? JSON.stringify(p.update) : null,
         );
         insFts.run(p.key, p.name, p.description);
         for (const s of p.skills) insFts.run(p.key, s.name, s.description);
@@ -125,6 +128,7 @@ export class IndexDb {
         skills: JSON.parse(r.skills as string),
         scope: r.scope as InstalledPackage['scope'],
         project: r.project ? JSON.parse(r.project as string) : null,
+        ...(r.update_source ? { update: JSON.parse(r.update_source as string) } : {}),
       }),
     );
     const findings = (this.db.prepare('SELECT * FROM findings ORDER BY ord').all() as Record<string, string>[]).map(

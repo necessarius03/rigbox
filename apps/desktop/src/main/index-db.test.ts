@@ -33,6 +33,7 @@ const result: ScanResult = {
       commit: 'abc', description: 'Builds professional company websites', installPath: 'C:/x', agents: ['claude-code', 'codex'],
       enabled: null, readOnly: false, skills: [{ name: 'design-taste-frontend', description: 'Builds professional company websites', relPath: '' }],
       scope: 'project', project: { key: 'anreo/site', name: 'site', path: 'C:/p/site' },
+      update: { via: 'github_tree', repo: 'leonxlnx/taste-skill', path: 'skills/taste-skill', hash: '90f92ba7' },
     },
   ],
   findings: [{ fingerprint: 'duplicate:1234abcd', kind: 'duplicate', severity: 'high', targets: ['a', 'b'], params: { skill: 's' } }],
@@ -42,7 +43,7 @@ describe('IndexDb', () => {
   it('migrates, saves and loads the same result', () => {
     const file = path.join(tmp(), 'index.db');
     const db = new IndexDb(file);
-    expect(db.schemaVersion).toBe(2);
+    expect(db.schemaVersion).toBe(3);
     expect(db.load()).toBeNull();
     db.save(result);
     expect(db.load()).toEqual(result);
