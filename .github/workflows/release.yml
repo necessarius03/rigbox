@@ -44,5 +44,4 @@ jobs:
           gh release create "$GITHUB_REF_NAME" dist/* \
             --repo "$GITHUB_REPOSITORY" \
             --title "Rigbox ${GITHUB_REF_NAME#v}" \
-            --generate-notes \
-            --prerelease
+            --generate-notes
