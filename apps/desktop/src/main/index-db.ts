@@ -42,7 +42,9 @@ const MIGRATIONS: string[] = [
    ALTER TABLE packages ADD COLUMN project TEXT;  -- JSON ProjectRef or NULL
    ALTER TABLE scan_meta ADD COLUMN projects TEXT NOT NULL DEFAULT '[]';`,
   // 3: how to check each package for updates
-  `ALTER TABLE packages ADD COLUMN update_source TEXT;  -- JSON UpdateSource or NULL`,
+  // Dropping scan_meta makes load() return nothing, so the first start after this rescans and fills it.
+  `ALTER TABLE packages ADD COLUMN update_source TEXT;  -- JSON UpdateSource or NULL
+   DELETE FROM scan_meta;`,
 ];
 
 export class IndexDb {
