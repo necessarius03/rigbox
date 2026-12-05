@@ -40,7 +40,9 @@ The interface is in English and Vietnamese, with light and dark themes.
 
 The static scan only matches text patterns. It runs nothing, and a clean result does not mean a package is safe. Read what you install.
 
-**Know when there is a newer version.** Once a day (or when you press Check now in Settings) Rigbox compares what you installed with the source: a plugin's version or commit against its marketplace, and a skills.sh skill's folder against the same folder on GitHub. Packages with something newer get an Update tag and their own tab in the Library, and updating runs the agent's own update command.
+**Know when there is a newer version.** Once a day (or when you press Check now in Settings) Rigbox compares what you installed with the source: a plugin's version or commit against its marketplace, and a skills.sh skill's folder against the same folder on GitHub. Packages with something newer get an Update tag and their own tab in the Library, and Update all walks through them one by one.
+
+**Review before updating.** A package that was clean when you installed it can add a script or a hook later. Before an update runs you see which files it adds, changes or removes, each as a diff, and what the static scan finds that the installed version did not have. Then the agent's own update command runs.
 
 Planned: a Skill Studio to write and improve skills with Claude, and publishing your own skills to GitHub.
 
