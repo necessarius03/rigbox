@@ -26,6 +26,12 @@ const api: Api = {
     ipcRenderer.on('app:update', listener);
     return () => ipcRenderer.removeListener('app:update', listener);
   },
+  openMenu: (x, y) => ipcRenderer.invoke('app:menu', x, y),
+  onMenuCommand: (cb) => {
+    const listener = (_e: IpcRendererEvent, c: Parameters<typeof cb>[0]) => cb(c);
+    ipcRenderer.on('menu:command', listener);
+    return () => ipcRenderer.removeListener('menu:command', listener);
+  },
   setModal: (open) => ipcRenderer.invoke('window:modal', open),
   rebuildIndex: () => ipcRenderer.invoke('index:rebuild'),
   listCatalog: (source) => ipcRenderer.invoke('explore:list', source),
