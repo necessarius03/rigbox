@@ -9,10 +9,14 @@ export const settingsSchema = z.object({
   theme: theme.default('light'),
   /** Absolute project folders to scan. Device-local: paths differ between machines. */
   projects: z.array(z.string()).default([]),
+  /** Look for newer skills and plugins once a day. */
+  autoCheckUpdates: z.boolean().default(true),
 });
 export type Settings = z.infer<typeof settingsSchema>;
 /** No defaults here: a patch must only change the keys it names. Projects change through their own handlers. */
-export const settingsPatchSchema = z.object({ language: language.optional(), theme: theme.optional() }).strict();
+export const settingsPatchSchema = z
+  .object({ language: language.optional(), theme: theme.optional(), autoCheckUpdates: z.boolean().optional() })
+  .strict();
 
 /** App preferences for this device, in userData/settings.json. Not synced. */
 export class SettingsStore {

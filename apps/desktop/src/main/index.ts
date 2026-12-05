@@ -4,7 +4,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { app, BrowserWindow, dialog, ipcMain, nativeTheme, shell } from 'electron';
 import { z } from 'zod';
-import type { ScanResult } from '@rigbox/shared';
+import { findUpdates, updateFindings, type ScanResult } from '@rigbox/shared';
 import { loadOrCreateDevice, type DeviceInfo } from './device';
 import { migrateDataDir } from './migrate';
 import { IndexDb } from './index-db';
@@ -18,6 +18,8 @@ import { listClaudeCatalog, listCodexCatalog, localFile, previewLocal } from './
 import { installPlan, installRequestSchema } from './explore/install';
 import { describeStep } from './manage/actions';
 import { previewSkillsSh, searchSkillsSh, skillsShFile } from './explore/skillsSh';
+import { UpdateChecker } from './updates';
+import { resolveBin, runCli } from './cli';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 /** The taskbar and window icon (build/, made by `npm run icons`). macOS takes the Dock icon from the app bundle. */
@@ -32,6 +34,8 @@ let device: DeviceInfo;
 let settings: SettingsStore;
 let last: ScanResult | null = null;
 let manager: Manager;
+let updates: UpdateChecker;
+const DAY = 24 * 60 * 60_000;
 let stopWatching: () => void = () => {};
 
 // Dev-only: capture runs can point the app at a fixture home so actions never touch the real one.
@@ -62,11 +66,12 @@ function rescan(): ScanResult {
 
 const current = (): ScanResult => last ?? db.load() ?? rescan();
 
-/** What the renderer sees: the scan minus findings the user dismissed. */
+/** What the renderer sees: the scan plus known updates, minus findings the user dismissed. */
 function view(r: ScanResult): ScanResult {
   const hidden = manager.dismissed();
-  const findings = r.findings.filter((f) => !hidden.has(f.fingerprint));
-  return { ...r, findings, dismissedCount: r.findings.length - findings.length };
+  const all = [...r.findings, ...updateFindings(findUpdates(r.packages, updates.trees()))];
+  const findings = all.filter((f) => !hidden.has(f.fingerprint));
+  return { ...r, findings, dismissedCount: all.length - findings.length };
 }
 
 /** Rescan and push the result to the window. */
@@ -109,6 +114,8 @@ function registerIpc(): void {
   });
   ipcMain.handle('device:get', () => ({ ...device, indexPath: indexFile(), dataDir: dataDir() }));
   ipcMain.handle('settings:get', () => settings.get());
+  ipcMain.handle('updates:get', () => updates.status());
+  ipcMain.handle('updates:check', () => updates.check(true));
   ipcMain.handle('window:modal', (_e, open: unknown) => {
     modalOpen = z.boolean().parse(open);
     applyTheme(settings.get());
@@ -254,6 +261,21 @@ app.whenReady().then(() => {
     current,
     rescan: rescanAndNotify,
   });
+  updates = new UpdateChecker({
+    file: path.join(dataDir(), 'updates.json'),
+    packages: () => current().packages,
+    refreshMarketplaces: async () => {
+      // The official way to pull the Claude marketplaces; skipped when Claude Code is not installed.
+      if (!resolveBin('claude')) return;
+      const r = await runCli({ bin: 'claude', args: ['plugin', 'marketplace', 'update'] }, 2 * 60_000);
+      if (!r.ok) throw new Error(r.output.trim().split(/\r?\n/).pop() || 'failed');
+      rescan();
+    },
+    onChange: () => {
+      win?.webContents.send('updates:status', updates.status());
+      win?.webContents.send('library:changed', view(current()));
+    },
+  });
   registerIpc();
   createWindow();
   if (captureDir && win) win.webContents.once('did-finish-load', () => void runCapture(win!, captureDir, process.env.SKM_SCENARIO));
@@ -261,6 +283,13 @@ app.whenReady().then(() => {
   // Re-scan when an agent's or a project's folders change (an install from the CLI, a skills.sh update…).
   restartWatcher();
   nativeTheme.on('updated', () => applyTheme(settings.get()));
+
+  // Look for updates a little after start, then whenever the last check is a day old.
+  const autoCheck = () => {
+    if (!captureDir && settings.get().autoCheckUpdates && updates.due(DAY)) void updates.check(false);
+  };
+  setTimeout(autoCheck, 10_000);
+  setInterval(autoCheck, 60 * 60_000);
 });
 
 app.on('window-all-closed', () => {

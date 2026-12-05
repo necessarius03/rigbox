@@ -4,6 +4,13 @@ export interface AppSettings {
   language: 'vi' | 'en';
   theme: 'light' | 'dark' | 'system';
   projects: string[];
+  autoCheckUpdates: boolean;
+}
+
+export interface UpdateStatus {
+  checkedAt: string | null;
+  checking: boolean;
+  errors: string[];
 }
 
 export interface ProjectsChange {
@@ -28,7 +35,11 @@ export interface Api {
   setModal(open: boolean): Promise<void>;
   getDevice(): Promise<DeviceView>;
   getSettings(): Promise<AppSettings>;
-  setSettings(patch: Partial<Pick<AppSettings, 'language' | 'theme'>>): Promise<AppSettings>;
+  setSettings(patch: Partial<Pick<AppSettings, 'language' | 'theme' | 'autoCheckUpdates'>>): Promise<AppSettings>;
+  getUpdateStatus(): Promise<UpdateStatus>;
+  /** Pulls the marketplaces, asks GitHub, and rescans; the new library arrives through onLibraryChanged. */
+  checkUpdates(): Promise<UpdateStatus>;
+  onUpdateStatus(cb: (s: UpdateStatus) => void): () => void;
   rebuildIndex(): Promise<ScanResult>;
   listCatalog(source: 'claude' | 'codex'): Promise<CatalogItem[]>;
   searchSkillsSh(query: string): Promise<CatalogItem[]>;
