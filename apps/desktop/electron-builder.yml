@@ -45,3 +45,10 @@ linux:
   icon: build/icons
   category: Development
   maintainer: Hieu Nguyen Trung <necessarius_03@pm.me>
+
+# Where the app looks for its own updates: electron-updater reads latest.yml (Windows) and
+# latest-linux.yml (AppImage) from the GitHub release. The release workflow uploads them.
+publish:
+  provider: github
+  owner: necessarius03
+  repo: rigbox
