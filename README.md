@@ -10,6 +10,8 @@ Rigbox is a desktop app for the skills, plugins and MCP servers that Claude Code
 
 The interface is in English and Vietnamese, with light and dark themes.
 
+![The Library: every skill and plugin for Claude Code and Codex, with a detail panel](docs/screenshots/library.png)
+
 > Status: early. Developed and tested on Windows. macOS and Linux builds are not tested yet, and there are no installers yet: run it from source.
 
 ## What it does
@@ -21,7 +23,11 @@ The interface is in English and Vietnamese, with light and dark themes.
 - Findings: duplicate copies, skills an agent cannot see, broken links, unreadable files.
 - Turn plugins on and off, update, uninstall, link a skill for Claude Code, move a hand-made skill to the trash. Every change can be undone, and the history is kept.
 
+![A skill that Claude Code cannot see, with a one-click fix, in the dark theme](docs/screenshots/library-dark.png)
+
 **Explore.** Plugins from the marketplaces you have added to Claude Code and Codex, and a search of skills.sh.
+
+![Explore: a marketplace's plugins with a preview of the one selected](docs/screenshots/explore.png)
 
 **Review before installing.** Before anything is installed you see:
 
@@ -29,6 +35,8 @@ The interface is in English and Vietnamese, with light and dark themes.
 - a static scan for risky patterns (piping a download into a shell, reading secrets, recursive deletes, hooks that run on their own, instructions aimed at the agent), with each finding linked to its line;
 - the security audits skills.sh publishes, when there are any;
 - the exact command that will run, and the scope (your user, or one project).
+
+![The review before installing: files, the lines the scan flagged, and the command that will run](docs/screenshots/install-review.png)
 
 The static scan only matches text patterns. It runs nothing, and a clean result does not mean a package is safe. Read what you install.
 
@@ -51,6 +59,14 @@ Other scripts:
 | `npm run typecheck` | TypeScript checks for every package |
 | `npm run build` | Production build into `apps/desktop/out` |
 | `npm run icons -w @rigbox/desktop` | Regenerate the app icons from `apps/desktop/build/icon.svg` |
+
+To regenerate the screenshots in `docs/screenshots`, build a demo home and run the capture scenario from `apps/desktop`:
+
+```sh
+node scripts/demo-home.cjs <demo-folder>
+npx electron-vite build --mode development
+SKM_CAPTURE=<output-folder> SKM_HOME=<demo-folder> SKM_SCENARIO=readme npx electron .
+```
 
 ## What it touches on your machine
 
