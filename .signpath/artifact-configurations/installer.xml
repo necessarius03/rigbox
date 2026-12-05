@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SignPath artifact configuration "installer": the NSIS installer, uploaded as a single file
+     (upload-artifact archive: false). Paste into the SignPath project. -->
+<artifact-configuration xmlns="http://signpath.io/artifact-configuration/v1">
+  <pe-file product-name="Rigbox">
+    <authenticode-sign/>
+  </pe-file>
+</artifact-configuration>
