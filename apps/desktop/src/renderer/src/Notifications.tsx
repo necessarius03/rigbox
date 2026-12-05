@@ -24,7 +24,7 @@ export function notifications(library: ScanResult | null, appUpdate: AppUpdateSt
   const app = appUpdate?.status === 'ready' || appUpdate?.status === 'available' ? appUpdate : null;
   const updates = findings.filter((f) => f.kind === 'outdated');
   const others = findings.filter((f) => f.kind !== 'outdated');
-  return { app, updates, others, count: (app ? 1 : 0) + updates.length + others.filter((f) => f.severity !== 'info').length };
+  return { app, updates, others, count: (app ? 1 : 0) + updates.length + others.length };
 }
 
 export function Bell({ library, appUpdate, onFocus }: Props) {
@@ -65,61 +65,29 @@ export function Bell({ library, appUpdate, onFocus }: Props) {
         <BellIcon />
         {count > 0 && <span className="bell-count">{count > 99 ? '99+' : count}</span>}
       </button>
+      {/* Just the messages, one line each; picking one opens what it is about. */}
       {open && (
         <div className="popover notify" role="dialog" aria-label={t('notify.title')}>
-          <header>
-            <strong>{t('notify.title')}</strong>
-          </header>
-          <div className="notify-body scroll-y">
-            {!app && updates.length === 0 && others.length === 0 && <p className="notify-empty">{t('notify.empty')}</p>}
-            {app && (
-              <section>
-                <div className="n-item">
-                  <div>
-                    <p>{t(`settings.app.${app.status}`, { version: app.latest ?? '' })}</p>
-                    <button
-                      type="button"
-                      className="n-link"
-                      onClick={() => void (app.status === 'ready' ? window.api.installAppUpdate() : window.api.openReleases())}
-                    >
-                      {app.status === 'ready' ? t('settings.appRestart') : t('settings.appDownload')}
-                    </button>
-                  </div>
-                </div>
-              </section>
-            )}
-            {updates.length > 0 && (
-              <section>
-                <h3>
-                  {t('notify.updates', { count: updates.length })}
-                  <button type="button" className="n-link" onClick={() => go({ filter: 'updates' })}>{t('notify.reviewAll')}</button>
-                </h3>
-                {updates.map((f) => (
-                  <button key={f.fingerprint} type="button" className="n-item" onClick={() => go({ key: f.targets[0] })}>
-                    <div>
-                      <p><strong>{f.params.name ?? name(f.targets[0])}</strong></p>
-                      <p className="n-sub">{f.params.latest ? `${f.params.current ?? ''} → ${f.params.latest}` : t('notify.changed')}</p>
-                    </div>
-                  </button>
-                ))}
-              </section>
-            )}
-            {others.length > 0 && (
-              <section>
-                <h3>
-                  {t('notify.attention', { count: others.length })}
-                  <button type="button" className="n-link" onClick={() => go({ filter: 'attention' })}>{t('notify.seeAll')}</button>
-                </h3>
-                {others.map((f) => {
-                  return (
-                    <button key={f.fingerprint} type="button" className="n-item" onClick={() => go(f.targets[0] ? { key: f.targets[0] } : { filter: 'attention' })}>
-                      <div><p>{findingText(t, f)}</p></div>
-                    </button>
-                  );
-                })}
-              </section>
-            )}
-          </div>
+          {!app && updates.length === 0 && others.length === 0 && <p className="notify-empty">{t('notify.empty')}</p>}
+          {app && (
+            <button
+              type="button"
+              className="n-item"
+              onClick={() => void (app.status === 'ready' ? window.api.installAppUpdate() : window.api.openReleases())}
+            >
+              {t(`notify.app_${app.status}`, { version: app.latest ?? '' })}
+            </button>
+          )}
+          {updates.map((f) => (
+            <button key={f.fingerprint} type="button" className="n-item" onClick={() => go({ key: f.targets[0] })}>
+              {t('notify.update', { name: f.params.name ?? name(f.targets[0]) })}
+            </button>
+          ))}
+          {others.map((f) => (
+            <button key={f.fingerprint} type="button" className="n-item" onClick={() => go(f.targets[0] ? { key: f.targets[0] } : { filter: 'attention' })}>
+              {findingText(t, f)}
+            </button>
+          ))}
         </div>
       )}
     </div>
