@@ -1,9 +1,10 @@
-import { useEffect, useId, useMemo, useRef, useState } from 'react';
+import { useEffect, useId, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { actionsFor, DESTRUCTIVE, type ActionKind, type Agent, type Finding, type InstalledPackage, type ScanResult } from '@rigbox/shared';
 import type { RunAction } from './Actions';
 import { AGENT_ICON, bySeverity, findingText, sourceLabel, statusOf, worstByPackage } from './format';
-import { MoreIcon, SearchIcon } from './Icons';
+import { ArrowUpIcon, MoreIcon, SearchIcon } from './Icons';
+import { SEVERITY_ICON, type Focus } from './Notifications';
 import { Select } from './Select';
 import { UpdateReview } from './UpdateReview';
 
@@ -18,6 +19,7 @@ interface Props {
   library: ScanResult | null;
   error: string | null;
   scope: Scope;
+  focus: Focus | null;
   busy: boolean;
   onScope(s: Scope): void;
   onAction: RunAction;
@@ -31,7 +33,7 @@ const order = (a: InstalledPackage, b: InstalledPackage) =>
 export const inScope = (p: InstalledPackage, scope: Scope) =>
   scope === 'all' ? true : scope === 'user' ? !p.project : p.project?.key === scope;
 
-export function Library({ library, error, scope, busy, onScope, onAction, onDismiss }: Props) {
+export function Library({ library, error, scope, focus, busy, onScope, onAction, onDismiss }: Props) {
   const { t } = useTranslation();
   const [filter, setFilter] = useState<Filter>('all');
   const [query, setQuery] = useState('');
@@ -118,6 +120,19 @@ export function Library({ library, error, scope, busy, onScope, onAction, onDism
     if (selected && !rows.some((p) => p.key === selected)) setSelected(null);
   }, [filter, scope, hits]);
 
+  // The bell picked a package or a filter: show it, whatever the search or scope hid.
+  useEffect(() => {
+    if (!focus) return;
+    setQuery('');
+    if (focus.filter) setFilter(focus.filter);
+    if (focus.key) {
+      const p = all.find((x) => x.key === focus.key);
+      if (p && !inScope(p, scope)) onScope('all');
+      if (!focus.filter) setFilter('all');
+      setSelected(focus.key);
+    }
+  }, [focus?.n]);
+
   const current = all.find((p) => p.key === selected) ?? rows[0] ?? null;
   const loose = findings.filter((f) => f.targets.length === 0 && (scope === 'all' || (f.params.project ?? '') === (scope === 'user' ? '' : scope)));
 
@@ -192,17 +207,14 @@ export function Library({ library, error, scope, busy, onScope, onAction, onDism
             {/* Findings that are not about one package (broken links, unreadable files). */}
             {(filter === 'attention' || filter === 'all') && !hits &&
               loose.map((f) => (
-                <div key={f.fingerprint} className={`note ${f.severity} loose`}>
-                  {findingText(t, f)}
-                  <div className="note-actions text">
+                <Issue key={f.fingerprint} f={f} loose>
                     {f.kind === 'broken_link' && (
                       <button type="button" disabled={busy} onClick={() => onAction({ kind: 'remove_broken_link', fingerprint: f.fingerprint }, f.params.name ?? '')}>
                         {t('findingAction.removeLink')}
                       </button>
                     )}
                     <button type="button" onClick={() => onDismiss(f.fingerprint)}>{t('findingAction.dismiss')}</button>
-                  </div>
-                </div>
+                </Issue>
               ))}
           </div>
         </section>
@@ -371,9 +383,7 @@ function Detail({ p, all, findings, busy, onAction, onDismiss, onSelect, onUpdat
 
       <p>{p.description || t('detail.noDescription')}</p>
       {findings.map((f) => (
-        <div key={f.fingerprint} className={`note ${f.severity}`}>
-          {findingText(t, f)}
-          <div className="note-actions text">
+        <Issue key={f.fingerprint} f={f}>
             {f.kind === 'outdated' && actions.includes('update') && (
               <button type="button" className="strong" disabled={busy} onClick={() => act('update')}>
                 {t('findingAction.update')}
@@ -397,8 +407,7 @@ function Detail({ p, all, findings, busy, onAction, onDismiss, onSelect, onUpdat
                   ) : null;
                 })}
             <button type="button" onClick={() => onDismiss(f.fingerprint)}>{t('findingAction.dismiss')}</button>
-          </div>
-        </div>
+        </Issue>
       ))}
       {p.readOnly && <div className="note info">{t('detail.readOnlyNote', { who })}</div>}
       <dl>
@@ -441,5 +450,20 @@ function Detail({ p, all, findings, busy, onAction, onDismiss, onSelect, onUpdat
         </div>
       )}
     </aside>
+  );
+}
+
+/** One finding as a quiet row: an icon in its colour, the sentence, and small text actions. */
+function Issue({ f, loose, children }: { f: Finding; loose?: boolean; children: ReactNode }) {
+  const { t } = useTranslation();
+  const Icon = f.kind === 'outdated' ? ArrowUpIcon : SEVERITY_ICON[f.severity];
+  return (
+    <div className={`issue ${f.kind === 'outdated' ? 'update' : f.severity}${loose ? ' loose' : ''}`}>
+      <span className="issue-icon"><Icon /></span>
+      <div>
+        <p>{findingText(t, f)}</p>
+        <div className="issue-actions">{children}</div>
+      </div>
+    </div>
   );
 }

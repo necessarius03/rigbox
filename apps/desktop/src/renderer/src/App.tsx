@@ -3,7 +3,8 @@ import { useTranslation } from 'react-i18next';
 import type { ScanResult } from '@rigbox/shared';
 import type { AppSettings, AppUpdateState, ProjectsChange } from '../../preload/api';
 import { useActionRunner } from './Actions';
-import { CompassIcon, GearIcon, GridIcon, PenIcon, UploadIcon } from './Icons';
+import { CompassIcon, GearIcon, GridIcon, MenuIcon, PenIcon, UploadIcon } from './Icons';
+import { Bell, type Focus } from './Notifications';
 import { Explore } from './Explore';
 import { Library, type Scope } from './Library';
 import { Settings } from './Settings';
@@ -44,6 +45,12 @@ export function App() {
   const [error, setError] = useState<string | null>(null);
   const [scope, setScope] = useState<Scope>('all');
   const actions = useActionRunner();
+  // A request from the bell or the menu for the Library to show a package or a filter.
+  const [focus, setFocus] = useState<Focus | null>(null);
+  const focusOn = (f: Omit<Focus, 'n'>) => {
+    setPage('library');
+    setFocus((old) => ({ ...f, n: (old?.n ?? 0) + 1 }));
+  };
 
   useTheme(settings?.theme ?? 'light');
 
@@ -71,6 +78,15 @@ export function App() {
     if (scope !== 'all' && scope !== 'user' && !c.library.projects.some((p) => p.key === scope)) setScope('all');
   };
 
+  useEffect(
+    () =>
+      window.api.onMenuCommand((c) => {
+        if (c === 'rescan') void window.api.scan().then(setLibrary);
+        else if (c === 'addProject') void window.api.addProject().then((r) => r && projectsChanged(r));
+        else setPage(c);
+      }),
+  );
+
   const changeSettings = async (patch: Partial<Pick<AppSettings, 'language' | 'theme' | 'autoCheckUpdates'>>) => {
     const next = await window.api.setSettings(patch);
     setSettings(next);
@@ -80,8 +96,24 @@ export function App() {
 
   return (
     <div className="app">
-      <div className="drag" />
       <nav className="rail" aria-label={t('nav.label')}>
+        {/* The title row: on macOS the traffic lights sit here, elsewhere the menu button. */}
+        <div className="rail-top">
+          {window.api.platform !== 'darwin' && (
+            <button
+              type="button"
+              className="tb-btn"
+              title={t('nav.menu')}
+              aria-label={t('nav.menu')}
+              onClick={(e) => {
+                const r = e.currentTarget.getBoundingClientRect();
+                void window.api.openMenu(Math.round(r.left), Math.round(r.bottom + 2));
+              }}
+            >
+              <MenuIcon />
+            </button>
+          )}
+        </div>
         {NAV.map(({ page: p, icon: Icon, soon }) => (
           <button
             key={p}
@@ -104,11 +136,16 @@ export function App() {
       </nav>
 
       <main className="main">
+        <div className="topbar">
+          <div className="spacer" />
+          <Bell library={library} appUpdate={appUpdate} onFocus={focusOn} />
+        </div>
         {page === 'library' && (
           <Library
             library={library}
             error={error}
             scope={scope}
+            focus={focus}
             busy={actions.busy}
             onScope={setScope}
             onAction={actions.run}

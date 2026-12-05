@@ -39,10 +39,9 @@ img.ink { filter: var(--ink-icon); }
 
 /* Shell */
 .app { display: flex; height: 100%; }
-.drag { position: fixed; inset: 0 0 auto 0; height: 40px; -webkit-app-region: drag; z-index: 10; pointer-events: none; }
 .rail {
   width: 72px; flex: none; background: var(--side); border-right: .5px solid rgba(var(--line), .16);
-  padding: 12px 6px; display: flex; flex-direction: column; align-items: stretch; gap: 4px; overflow: hidden auto;
+  padding: 0 6px 12px; display: flex; flex-direction: column; align-items: stretch; gap: 4px; overflow: hidden auto;
   position: relative; z-index: 11; -webkit-app-region: no-drag;
 }
 .rail-item {
@@ -56,7 +55,7 @@ img.ink { filter: var(--ink-icon); }
 .rail-item[aria-current='page'] { background: rgba(var(--acc), .12); color: var(--accent); font-weight: 600; }
 .spacer { flex: 1; min-height: 24px; }
 
-.main { flex: 1; min-width: 0; overflow: hidden; padding: 44px 32px 32px; display: flex; flex-direction: column; }
+.main { flex: 1; min-width: 0; overflow: hidden; padding: 0 32px 32px; display: flex; flex-direction: column; }
 /* Each page fits the window; only its own lists and panels scroll. */
 .page { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 20px; }
 .page > * { flex: none; }
@@ -333,6 +332,7 @@ h1 { margin: 0; font-size: 30px; font-weight: 700; letter-spacing: -.022em; }
 .ficon.sh { background: #3a3a3c; color: #30d158; }
 .ficon.py { background: #3776ab; color: #ffd43b; }
 .ficon.js { background: #f0db4f; color: #323330; }
+.ficon.json { background: #8e8e93; }
 .ficon.txt { background: #636366; }
 .ficon.lic { background: #a2845e; }
 .ficon.ts { background: #3178c6; }
@@ -353,7 +353,6 @@ h1 { margin: 0; font-size: 30px; font-weight: 700; letter-spacing: -.022em; }
 .ficon.doc { background: #2b579a; }
 .ficon.bin { background: #1c1c1e; color: #98989d; }
 .ficon.other { background: #aeaeb2; font-size: 12px; }
-.ficon.json { background: #8e8e93; }
 .contains { margin-top: 16px; display: flex; flex-direction: column; gap: 4px; font-size: 12.5px; color: var(--ink3); line-height: 1.5; }
 .contains .head { padding-top: 6px; }
 .warn-text { color: var(--warn-ink); }
@@ -477,3 +476,66 @@ h1 { margin: 0; font-size: 30px; font-weight: 700; letter-spacing: -.022em; }
 .same-files summary { cursor: pointer; font-size: 12px; font-weight: 600; color: var(--muted); padding: 4px 8px; list-style: none; }
 .same-files summary::-webkit-details-marker { display: none; }
 .small-note { font-size: 12.5px; margin: 8px 0; }
+
+/* The title row, 40px tall like the window's own buttons. It drags the window; its buttons do not.
+   macOS: the traffic lights sit over the rail's top. Windows and Linux: the caption buttons sit
+   at the right, so the row keeps their width free (Window Controls Overlay area). */
+.rail-top { height: 40px; flex: none; display: flex; align-items: center; justify-content: center; margin: 0 -6px 2px; -webkit-app-region: drag; }
+.topbar {
+  height: 40px; flex: none; display: flex; align-items: center; gap: 4px; margin: 0 -32px 4px; padding: 0 12px 0 16px;
+  position: relative; z-index: 15; -webkit-app-region: drag;
+}
+.p-win .topbar, .p-linux .topbar { padding-right: calc(100vw - env(titlebar-area-x, 0px) - env(titlebar-area-width, calc(100vw - 138px)) + 8px); }
+.tb-btn {
+  position: relative; width: 32px; height: 28px; display: grid; place-items: center; border: 0; border-radius: 7px;
+  background: transparent; color: var(--muted2); -webkit-app-region: no-drag; transition: background .15s, color .15s;
+}
+.tb-btn svg { width: 18px; height: 18px; stroke-width: 1.7; }
+.tb-btn:hover, .tb-btn[aria-expanded='true'] { background: rgba(var(--line), .08); color: var(--ink); }
+.bell-wrap { position: relative; -webkit-app-region: no-drag; }
+.bell-count {
+  position: absolute; top: 1px; right: 0; min-width: 16px; height: 16px; padding: 0 4px; border-radius: 8px; box-sizing: border-box;
+  background: var(--accent-bg); color: var(--on-accent); font-size: 10px; font-weight: 600; line-height: 16px; text-align: center;
+  box-shadow: 0 0 0 2px var(--bg);
+}
+.popover.notify {
+  position: absolute; top: 34px; right: 0; z-index: 30; width: 360px; max-height: min(520px, 70vh); display: flex; flex-direction: column;
+  background: var(--pop); border: .5px solid rgba(var(--line), .2); border-radius: 12px;
+  box-shadow: 0 16px 40px rgba(0, 0, 0, .18), 0 2px 6px rgba(0, 0, 0, .06); animation: pop .12s ease-out; overflow: hidden;
+}
+.notify header { padding: 12px 16px 8px; font-size: 13px; }
+.notify-body { padding: 0 6px 8px; }
+.notify section + section { border-top: .5px solid rgba(var(--line), .14); margin-top: 4px; padding-top: 4px; }
+.notify h3 { display: flex; align-items: center; justify-content: space-between; margin: 6px 10px 4px; font-size: 11px; font-weight: 600; letter-spacing: .02em; text-transform: uppercase; color: var(--muted); }
+.notify-empty { margin: 8px 10px 14px; color: var(--muted); font-size: 13px; }
+.n-item {
+  width: 100%; display: grid; grid-template-columns: 22px 1fr; gap: 8px; align-items: start; padding: 8px 10px; border: 0; border-radius: 8px;
+  background: transparent; text-align: left; color: var(--ink); font-size: 13px; line-height: 1.45;
+}
+button.n-item:hover, button.n-item:focus-visible { background: rgba(var(--line), .07); outline: none; }
+.n-item p { margin: 0; }
+.n-sub { color: var(--muted); font-size: 12px; }
+.n-icon { display: grid; place-items: center; width: 22px; height: 22px; border-radius: 6px; }
+.n-icon svg { width: 15px; height: 15px; }
+.n-icon.acc { color: var(--accent); background: rgba(var(--acc), .1); }
+.n-icon.high { color: var(--del-mark); background: rgba(var(--del), .1); }
+.n-icon.warn { color: var(--warn-mark); background: rgba(var(--warn), .12); }
+.n-icon.info { color: var(--info-ink); background: rgba(var(--info), .1); }
+.n-link { border: 0; background: transparent; padding: 2px 4px; margin: 2px -4px 0; border-radius: 5px; color: var(--accent); font-size: 12px; font-weight: 600; text-transform: none; letter-spacing: 0; }
+.n-link:hover { background: rgba(var(--acc), .08); }
+
+/* A finding in the detail panel: a coloured icon and plain text, no box. */
+.issue { display: grid; grid-template-columns: 18px 1fr; gap: 10px; padding: 10px 0; border-top: .5px solid rgba(var(--line), .14); font-size: 13px; line-height: 1.5; color: var(--ink); }
+.issue + .issue { border-top-style: dashed; }
+.issue p { margin: 0; }
+.issue-icon { padding-top: 1px; }
+.issue-icon svg { width: 16px; height: 16px; }
+.issue.high .issue-icon { color: var(--del-mark); }
+.issue.warn .issue-icon { color: var(--warn-mark); }
+.issue.info .issue-icon { color: var(--info-ink); }
+.issue.update .issue-icon { color: var(--accent); }
+.issue-actions { display: flex; flex-wrap: wrap; gap: 14px; margin-top: 4px; }
+.issue-actions button { border: 0; background: transparent; padding: 2px 4px; margin-left: -4px; border-radius: 5px; font-size: 12.5px; color: var(--muted2); }
+.issue-actions button.strong { color: var(--accent); font-weight: 600; }
+.issue-actions button:hover:not(:disabled) { background: rgba(var(--acc), .08); }
+.issue.loose { margin: 0 18px; }
