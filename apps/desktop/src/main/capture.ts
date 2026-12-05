@@ -1,0 +1,171 @@
+import fs from 'node:fs';
+import path from 'node:path';
+import { app, type BrowserWindow } from 'electron';
+
+/**
+ * Dev-only: SKM_CAPTURE=<folder> opens the app, saves screenshots of the main screens
+ * in light and dark, then quits. Used to check the UI without a person at the screen.
+ */
+export async function runCapture(win: BrowserWindow, outDir: string, scenario?: string): Promise<void> {
+  fs.mkdirSync(outDir, { recursive: true });
+  const log = path.join(outDir, 'console.log');
+  win.webContents.on('console-message', (e) => fs.appendFileSync(log, `[${e.level}] ${e.message}
+`));
+  const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
+  const js = (code: string) => win.webContents.executeJavaScript(code);
+  const shot = async (name: string) => {
+    await wait(700);
+    const img = await win.webContents.capturePage();
+    fs.writeFileSync(path.join(outDir, `${name}.png`), img.toPNG());
+  };
+  const click = (selector: string, index = 0) => js(`document.querySelectorAll(${JSON.stringify(selector)})[${index}]?.click()`);
+
+  await js(`window.addEventListener('error', (e) => console.error('STACK ' + (e.error && e.error.stack)))`);
+  if (scenario === 'manage') return manageScenario(win, outDir, shot, js, click, wait);
+  if (scenario === 'review') return reviewScenario(outDir, shot, js, click, wait);
+  await wait(1500);
+  await shot('library-light');
+  // The window itself must never scroll: only lists and panels inside it.
+  const metrics = await js(`(() => { const m = document.querySelector('.main'); return {
+    doc: [document.documentElement.scrollHeight, window.innerHeight],
+    main: [m.scrollHeight, m.clientHeight],
+    tbody: [document.querySelector('.tbody').scrollHeight, document.querySelector('.tbody').clientHeight] }; })()`);
+  fs.writeFileSync(path.join(outDir, 'metrics.json'), JSON.stringify(metrics));
+  await js(`document.querySelector('.tbody').scrollTop = 99999`);
+  await shot('library-scrolled');
+  await click('.rail-item', 1); // explore
+  await wait(800);
+  await shot('explore-claude');
+  await click('.segmented button', 1); // codex
+  await wait(600);
+  await shot('explore-codex');
+  await click('.segmented button', 2); // skills.sh
+  await shot('explore-sh-empty');
+  await click('.chip', 0);
+  await wait(2500);
+  await shot('explore-sh-results');
+  await click('.detail .btn.primary'); // open the review only; never install
+  await wait(2000);
+  await shot('explore-install-review');
+  await click('.review-foot .btn:not(.primary)');
+  await click('.segmented button', 0);
+  await click('.segmented button', 3); // "needs a look"
+  await shot('library-attention');
+  await click('.segmented button', 0);
+  await click('.rail-item', 4); // settings
+  await shot('settings-light');
+  await js(`window.api.setSettings({ theme: 'dark' })`);
+  await js(`document.querySelectorAll('.segmented')[1].querySelectorAll('button')[1].click()`);
+  await shot('settings-dark');
+  await click('.segmented button', 1); // English
+  await click('.rail-item', 1);
+  await shot('explore-dark-en');
+  await click('.rail-item', 0);
+  await shot('library-dark-en');
+  app.quit();
+}
+
+type Js = (code: string) => Promise<unknown>;
+
+/** Runs real actions against a fixture home (SKM_HOME): link, delete + undo, Codex toggle, projects. */
+async function manageScenario(
+  _win: BrowserWindow,
+  outDir: string,
+  shot: (n: string) => Promise<void>,
+  js: Js,
+  click: (sel: string, i?: number) => Promise<unknown>,
+  wait: (ms: number) => Promise<unknown>,
+): Promise<void> {
+  const pick = (name: string) => js(`[...document.querySelectorAll('.row')].find((r) => r.querySelector('b')?.textContent?.startsWith(${JSON.stringify(name)}))?.click()`);
+  await wait(1500);
+  await shot('m1-library');
+  // Project filter from the scope select.
+  await js(`(() => { const s = document.querySelector('.filters select'); if (!s) return; const set = Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, 'value').set; set.call(s, s.options[2].value); s.dispatchEvent(new Event('change', { bubbles: true })); })()`);
+  await shot('m2-project');
+  await js(`(() => { const s = document.querySelector('.filters select'); if (!s) return; const set = Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, 'value').set; set.call(s, 'all'); s.dispatchEvent(new Event('change', { bubbles: true })); })()`);
+  // Fix a missing link from the finding.
+  await pick('find-skills');
+  await shot('m3-missing-link');
+  await click('.detail .note-actions .strong');
+  await wait(1500);
+  await shot('m4-linked-toast');
+  // Delete a hand-made skill: confirm dialog, then run.
+  await pick('my-notes');
+  await click('.detail [aria-haspopup="menu"]');
+  await shot('m5a-menu');
+  await click('.menu .danger');
+  await shot('m5-confirm');
+  await click('.dialog .btn.danger');
+  await wait(1500);
+  await shot('m6-deleted');
+  // Undo from the toast.
+  await js(`document.querySelector('.toast-btn')?.click()`);
+  await wait(1500);
+  await shot('m7-undone');
+  // Codex plugin: turn off.
+  await pick('browser');
+  await click('.detail .switch');
+  await wait(1500);
+  await shot('m8-codex-off');
+  // Settings: projects and history.
+  await click('.rail-item', 4);
+  await wait(800);
+  await js(`document.querySelector('.scroll-area').scrollTop = 420`);
+  await shot('m9-settings');
+  fs.writeFileSync(path.join(outDir, 'done'), 'ok');
+  app.quit();
+}
+
+/** The install review against a fixture marketplace, then a live skills.sh skill. Never installs. */
+async function reviewScenario(
+  outDir: string,
+  shot: (n: string) => Promise<void>,
+  js: Js,
+  click: (sel: string, i?: number) => Promise<unknown>,
+  wait: (ms: number) => Promise<unknown>,
+): Promise<void> {
+  await wait(1200);
+  await click('.rail-item', 1); // explore, Claude tab
+  await wait(1000);
+  await shot('r1-explore');
+  await js(`[...document.querySelectorAll('.ex-row')].find((r) => r.textContent.includes('pdf-tools'))?.click()`);
+  await wait(800);
+  await shot('r1b-preview');
+  await click('.detail .btn.primary');
+  await wait(1500);
+  await shot('r2-review');
+  await click('.hits button', 1); // jump to the second finding
+  await shot('r3-hit');
+  await click('.review-files button', 0);
+  await shot('r4-skillmd');
+  await click('.ack input');
+  await js(`(() => { const s = document.querySelector('.review-side select'); if (!s) return; const set = Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, 'value').set; set.call(s, s.options[s.options.length - 1].value); s.dispatchEvent(new Event('change', { bubbles: true })); })()`); // project scope
+  await wait(800);
+  await shot('r5-ack-project');
+  await click('.review-foot .btn:not(.primary)');
+  await js(`[...document.querySelectorAll('.ex-row')].find((r) => r.textContent.includes('notes'))?.click()`);
+  await click('.detail .btn.primary');
+  await wait(1200);
+  await shot('r5b-remote');
+  await click('.review-foot .btn:not(.primary)');
+  // A live skills.sh skill.
+  await click('.segmented button', 2);
+  await js(`(() => { const i = document.querySelector('.search input'); const set = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set; set.call(i, 'pdf'); i.dispatchEvent(new Event('input', { bubbles: true })); })()`);
+  await wait(3000);
+  await click('.detail .btn.primary');
+  await wait(3000);
+  await shot('r6-skills-sh');
+  await js(`window.api.setSettings({ theme: 'dark' })`);
+  await click('.review-foot .btn:not(.primary)');
+  await click('.rail-item', 4);
+  await js(`document.querySelectorAll('.segmented')[1].querySelectorAll('button')[1].click()`);
+  await click('.rail-item', 1);
+  await click('.segmented button', 0);
+  await wait(800);
+  await click('.detail .btn.primary');
+  await wait(1500);
+  await shot('r7-dark');
+  await js(`document.querySelectorAll('.segmented')[0]?.click()`);
+  fs.writeFileSync(path.join(outDir, 'done'), 'ok');
+  app.quit();
+}
