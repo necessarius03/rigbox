@@ -25,7 +25,7 @@ put('.agents/.skill-lock.json', JSON.stringify({ skills: {
   'find-skills': { source: 'vercel-labs/skills', sourceUrl: 'https://github.com/vercel-labs/skills.git', commit: '4f2c9e1a7b3d' },
   pdf: { source: 'anthropics/skills', sourceUrl: 'https://github.com/anthropics/skills.git', commit: '9b81d03c55ae' },
   'frontend-design': { source: 'anthropics/skills', sourceUrl: 'https://github.com/anthropics/skills.git', commit: '9b81d03c55ae' },
-  xlsx: { source: 'anthropics/skills', sourceUrl: 'https://github.com/anthropics/skills.git', commit: '9b81d03c55ae' },
+  xlsx: { source: 'anthropics/skills', sourceType: 'github', sourceUrl: 'https://github.com/anthropics/skills.git', commit: '9b81d03c55ae', skillPath: 'skills/xlsx/SKILL.md', skillFolderHash: '3e0b7d1f42c8' },
 } }, null, 2));
 link('.agents/skills/find-skills', '.claude/skills/find-skills');
 link('.agents/skills/pdf', '.claude/skills/pdf');
@@ -41,7 +41,7 @@ const mk = p.join(H, '.claude/plugins/marketplaces/acme-tools').replace(/\\/g, '
 put('.claude/plugins/known_marketplaces.json', JSON.stringify({ 'acme-tools': { installLocation: mk, source: { source: 'github', repo: 'acme/agent-plugins' } } }, null, 2));
 put('.claude/plugins/marketplaces/acme-tools/.claude-plugin/marketplace.json', JSON.stringify({ name: 'acme-tools', owner: { name: 'Acme' }, plugins: [
   { name: 'pdf-tools', description: 'Read, split and merge PDF files with Python.', source: './plugins/pdf-tools', version: '1.2.0', author: { name: 'Acme' }, category: 'documents' },
-  { name: 'commit-helper', description: 'Write commit messages that follow the project\'s conventions.', source: './plugins/commit-helper', version: '0.4.1', author: { name: 'Acme' }, category: 'git' },
+  { name: 'commit-helper', description: 'Write commit messages that follow the project\'s conventions.', source: './plugins/commit-helper', version: '0.5.0', author: { name: 'Acme' }, category: 'git' },
   { name: 'review-kit', description: 'Review a diff for bugs, security problems and missing tests.', source: './plugins/review-kit', version: '2.0.0', author: { name: 'Acme' }, category: 'code review' },
   { name: 'db-explorer', description: 'Inspect database schemas and write safe read-only queries.', source: './plugins/db-explorer', version: '0.9.0', author: { name: 'Acme' }, category: 'data' },
   { name: 'docs-site', description: 'Build and preview a documentation site from Markdown.', source: './plugins/docs-site', version: '1.0.3', author: { name: 'Acme' }, category: 'docs' },
