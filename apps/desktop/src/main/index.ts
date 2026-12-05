@@ -158,7 +158,7 @@ function registerIpc(): void {
   ipcMain.handle('explore:list', (_e, source: unknown) =>
     z.enum(['claude', 'codex']).parse(source) === 'claude' ? listClaudeCatalog(home) : listCodexCatalog(home),
   );
-  ipcMain.handle('explore:search', (_e, q: unknown) => searchSkillsSh(z.string().max(100).parse(q)));
+  ipcMain.handle('explore:search', (_e, q: unknown) => searchSkillsSh(z.string().max(300).parse(q)));
   ipcMain.handle('explore:preview', (_e, id: unknown) => {
     const v = str.parse(id);
     const sh = /^skills_sh:([^/]+\/[^/]+)\/([^/]+)$/.exec(v);

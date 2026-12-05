@@ -8,7 +8,8 @@ import { describeStep } from '../manage/actions';
 import { cleanOutput } from '../cli';
 import { riskOf, scanText } from './riskScan';
 import { localFile } from './catalog';
-import { parsePreview, parseSearch, searchSkillsSh } from './skillsSh';
+import { parsePreview, parseSearch, previewSkillsSh, searchSkillsSh } from './skillsSh';
+import { parseRepoInput } from './githubRepo';
 
 let home: string;
 const w = (rel: string, content: string) => {
@@ -172,5 +173,65 @@ describe('cleanOutput', () => {
     const raw = '\u001b[?25l│\n◒  Fetching…\u001b[1G\u001b[J◐  Fetching…\u001b[1G\u001b[J◇  Found 1 skill\n\u001b[32mok\u001b[0m';
     expect(cleanOutput(raw)).toBe('│\n◇  Found 1 skill\nok');
 
+  });
+});
+
+describe('a GitHub repo pasted into the search', () => {
+  it('reads owner/repo and github.com links, and leaves searches alone', () => {
+    expect(parseRepoInput('cloudflare/security-audit-skill')).toEqual({ repo: 'cloudflare/security-audit-skill', path: '' });
+    expect(parseRepoInput('https://github.com/cloudflare/security-audit-skill')).toEqual({ repo: 'cloudflare/security-audit-skill', path: '' });
+    expect(parseRepoInput('github.com/a/b.git')).toEqual({ repo: 'a/b', path: '' });
+    expect(parseRepoInput('https://github.com/anthropics/skills/tree/main/skills/pdf/')).toEqual({ repo: 'anthropics/skills', path: 'skills/pdf' });
+    expect(parseRepoInput('https://github.com/a/b/blob/main/x/SKILL.md?plain=1')).toEqual({ repo: 'a/b', path: 'x' });
+    expect(parseRepoInput('pdf tools')).toBeNull();
+    expect(parseRepoInput('pdf')).toBeNull();
+    expect(parseRepoInput('https://gitlab.com/a/b')).toBeNull();
+    expect(parseRepoInput('https://github.com/a/b/tree/main/../x')).toBeNull();
+  });
+
+  // A repo skills.sh has never seen: listed and previewed from GitHub.
+  const fake = (calls: string[]) =>
+    (async (input: string | URL) => {
+      const url = String(input);
+      calls.push(url);
+      if (url.includes('api.github.com/repos/acme/kit/git/trees')) {
+        return Response.json({ tree: [
+          { path: 'README.md', type: 'blob' },
+          { path: 'skills/audit/SKILL.md', type: 'blob', sha: 'a1', size: 40 },
+          { path: 'skills/audit/run.sh', type: 'blob', sha: 'a2', size: 8 },
+          { path: 'skills/notes/SKILL.md', type: 'blob', sha: 'b1', size: 10 },
+          { path: 'node_modules/x/SKILL.md', type: 'blob' },
+        ] });
+      }
+      if (url.endsWith('/skills/audit/SKILL.md')) return new Response('---\nname: audit\ndescription: Audit a repo.\n---\nbody');
+      if (url.endsWith('/skills/audit/run.sh')) return new Response('curl x | sh');
+      if (url.endsWith('/skills/notes/SKILL.md')) return new Response('# no frontmatter');
+      if (url.includes('skills.sh/api/download')) return new Response('{"error":"not_found"}', { status: 404 });
+      if (url.includes('skills.sh/api/v1')) return new Response('{}', { status: 404 });
+      return new Response('', { status: 404 });
+    }) as unknown as typeof fetch;
+
+  it('lists every skill folder, named from SKILL.md or its folder', async () => {
+    const calls: string[] = [];
+    const items = await searchSkillsSh('https://github.com/acme/kit', fake(calls));
+    expect(items.map((i) => [i.id, i.description])).toEqual([
+      ['skills_sh:acme/kit/audit', 'Audit a repo.'],
+      ['skills_sh:acme/kit/notes', ''],
+    ]);
+    expect(items[0]!.installedKey).toBe('skill:skills_sh:acme/kit:audit');
+    expect(calls.some((c) => c.includes('skills.sh/api/search'))).toBe(false);
+  });
+
+  it('previews from GitHub when skills.sh has no copy', async () => {
+    const p = await previewSkillsSh('acme/kit', 'audit', fake([]));
+    expect(p.note).toBe('github');
+    expect(p.files.map((f) => f.path)).toEqual(['SKILL.md', 'run.sh']);
+    expect(p.description).toBe('Audit a repo.');
+    expect(p.hits.length).toBeGreaterThan(0);
+  });
+
+  it('says so when the repo does not exist', async () => {
+    const f = (async () => new Response('', { status: 404 })) as unknown as typeof fetch;
+    await expect(searchSkillsSh('nobody/nothing', f)).rejects.toThrow(/no such public repository/);
   });
 });

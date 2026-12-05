@@ -25,7 +25,7 @@ The interface is in English and Vietnamese, with light and dark themes.
 
 ![A skill that Claude Code cannot see, with a one-click fix, in the dark theme](docs/screenshots/library-dark.png)
 
-**Explore.** Plugins from the marketplaces you have added to Claude Code and Codex, and a search of skills.sh.
+**Explore.** Plugins from the marketplaces you have added to Claude Code and Codex, and a search of skills.sh. If you already know the repository, paste `owner/repo` or its GitHub link into the skills.sh search to list the skills in it, including ones the search does not surface or skills.sh has not seen yet.
 
 ![Explore: a marketplace's plugins with a preview of the one selected](docs/screenshots/explore.png)
 

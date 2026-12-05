@@ -104,7 +104,14 @@ export function Explore({ library, onUndo }: Props) {
             type="search"
             placeholder={tab === 'skills_sh' ? t('explore.searchSh') : t('explore.search')}
             value={query}
-            onChange={(e) => setQuery(e.target.value)}
+            onChange={(e) => {
+              setQuery(e.target.value);
+              // A GitHub link is read as a skills repo, which only the skills.sh tab installs from.
+              if (tab !== 'skills_sh' && /github\.com\//i.test(e.target.value)) {
+                setTab('skills_sh');
+                setSelectedId(null);
+              }
+            }}
           />
         </label>
       </header>
