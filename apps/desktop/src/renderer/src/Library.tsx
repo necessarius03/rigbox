@@ -5,6 +5,7 @@ import type { RunAction } from './Actions';
 import { AGENT_ICON, bySeverity, findingText, sourceLabel, statusOf, worstByPackage } from './format';
 import { MoreIcon, SearchIcon } from './Icons';
 import { Select } from './Select';
+import { UpdateReview } from './UpdateReview';
 
 type Filter = 'all' | Agent | 'attention' | 'updates';
 /** 'all', 'user', or a project key. */
@@ -38,6 +39,8 @@ export function Library({ library, error, scope, busy, onScope, onAction, onDism
   const [selected, setSelected] = useState<string | null>(null);
   const searchRef = useRef<HTMLInputElement>(null);
   const scopeLabel = useId();
+  // Updates go through a review of what changes; several are reviewed one after the other.
+  const [reviewing, setReviewing] = useState<{ key: string; name: string }[] | null>(null);
 
   const all = library?.packages ?? [];
   const packages = useMemo(() => all.filter((p) => inScope(p, scope)), [all, scope]);
@@ -145,6 +148,16 @@ export function Library({ library, error, scope, busy, onScope, onAction, onDism
             </button>
           ))}
         </div>
+        {filter === 'updates' && rows.length > 0 && (
+          <button
+            type="button"
+            className="btn small primary"
+            disabled={busy}
+            onClick={() => setReviewing(rows.filter((p) => actionsFor(p).includes('update')).map((p) => ({ key: p.key, name: p.name })))}
+          >
+            {t('library.updateAll', { count: rows.length })}
+          </button>
+        )}
         {(library?.projects.length ?? 0) > 0 && (
           <div className="field-inline">
             <span id={scopeLabel}>{t('detail.scope')}</span>
@@ -201,8 +214,10 @@ export function Library({ library, error, scope, busy, onScope, onAction, onDism
           onAction={onAction}
           onDismiss={onDismiss}
           onSelect={setSelected}
+          onUpdate={(p) => setReviewing([{ key: p.key, name: p.name }])}
         />
       </div>
+      {reviewing && <UpdateReview queue={reviewing} onClose={() => setReviewing(null)} />}
     </div>
   );
 }
@@ -251,9 +266,10 @@ interface DetailProps {
   onAction: RunAction;
   onDismiss(fingerprint: string): void;
   onSelect(key: string): void;
+  onUpdate(p: InstalledPackage): void;
 }
 
-function Detail({ p, all, findings, busy, onAction, onDismiss, onSelect }: DetailProps) {
+function Detail({ p, all, findings, busy, onAction, onDismiss, onSelect, onUpdate }: DetailProps) {
   const { t } = useTranslation();
   const [menu, setMenu] = useState(false);
   const menuRef = useRef<HTMLDivElement>(null);
@@ -294,6 +310,7 @@ function Detail({ p, all, findings, busy, onAction, onDismiss, onSelect }: Detai
   const open = () => void window.api.openPath(p.installPath);
   const act = (a: ActionKind) => {
     setMenu(false);
+    if (a === 'update') return onUpdate(p);
     onAction({ kind: a, key: p.key }, p.name);
   };
 
