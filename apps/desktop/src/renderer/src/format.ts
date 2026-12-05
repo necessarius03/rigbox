@@ -1,0 +1,50 @@
+import type { TFunction } from 'i18next';
+import type { Agent, Finding, InstalledPackage } from '@rigbox/shared';
+import claudeIcon from './assets/claude.svg';
+import codexIcon from './assets/codex.svg';
+
+export const AGENT_ICON: Record<Agent, { src: string; ink: boolean; label: string }> = {
+  'claude-code': { src: claudeIcon, ink: false, label: 'Claude Code' },
+  codex: { src: codexIcon, ink: true, label: 'Codex' },
+};
+
+export function sourceLabel(t: TFunction, p: InstalledPackage): string {
+  return t(`source.${p.sourceKind}`, { loc: p.sourceLocator });
+}
+
+export type StatusKind = 'on' | 'off' | 'always' | 'readOnly';
+export function statusOf(p: InstalledPackage): StatusKind {
+  if (p.readOnly) return 'readOnly';
+  if (p.enabled === null) return 'always';
+  return p.enabled ? 'on' : 'off';
+}
+
+export function findingText(t: TFunction, f: Finding): string {
+  switch (f.kind) {
+    case 'duplicate':
+      return t('finding.duplicate', {
+        skill: f.params.skill,
+        count: f.targets.length,
+        origin: f.params.origin ? t('finding.duplicateOrigin', { origin: f.params.origin }) : '',
+      });
+    case 'orphan_plugin':
+      return t(`finding.orphan_plugin_${f.params.reason}`, f.params);
+    default:
+      return t(`finding.${f.kind}`, f.params);
+  }
+}
+
+const SEVERITY_RANK = { high: 0, warn: 1, info: 2 } as const;
+export const bySeverity = (a: Finding, b: Finding) => SEVERITY_RANK[a.severity] - SEVERITY_RANK[b.severity];
+
+/** Worst finding severity per package key. */
+export function worstByPackage(findings: Finding[]): Map<string, Finding['severity']> {
+  const m = new Map<string, Finding['severity']>();
+  for (const f of findings) {
+    for (const k of f.targets) {
+      const cur = m.get(k);
+      if (!cur || SEVERITY_RANK[f.severity] < SEVERITY_RANK[cur]) m.set(k, f.severity);
+    }
+  }
+  return m;
+}
