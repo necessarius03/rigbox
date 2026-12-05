@@ -5,6 +5,7 @@ import { AGENT_ICON } from './format';
 import githubIcon from './assets/github.svg';
 import { CloseIcon, FolderIcon } from './Icons';
 import { Select } from './Select';
+import { FILE_ICON_FALLBACK, FILE_ICON_RULES, FILE_ICONS } from './fileIcons';
 
 export const cleanError = (m: string) => m.replace(/^Error invoking remote method '[^']+': (Error: )?/, '');
 
@@ -450,43 +451,10 @@ export function CommandLines({ lines }: { lines: string[] }) {
 }
 
 const BINARY = /\.(exe|dll|so|dylib|bin|node|wasm|jar|pyc|class)$/i;
-/** File type → icon class and its short label. First match wins; names before extensions. */
-const KIND: [RegExp, string, string][] = [
-  [/(^|\/)(LICEN[CS]E|COPYING|NOTICE)(\.[a-z]+)?$/i, 'lic', '§'],
-  [/(^|\/)(Dockerfile|Makefile)$/i, 'sh', '$'],
-  [/\.(md|mdx)$/i, 'md', 'M'],
-  [/\.(txt|rst|log)$/i, 'txt', 'T'],
-  [/\.(sh|bash|zsh|fish|ps1|psm1|bat|cmd)$/i, 'sh', '$'],
-  [/\.py$/i, 'py', 'Py'],
-  [/\.(ts|tsx|mts|cts)$/i, 'ts', 'TS'],
-  [/\.(js|mjs|cjs|jsx)$/i, 'js', 'JS'],
-  [/\.(css|scss|sass|less)$/i, 'css', '#'],
-  [/\.(html?|vue|svelte)$/i, 'html', '<>'],
-  [/\.json[c5]?$/i, 'json', '{}'],
-  [/\.(ya?ml|toml|ini|cfg|conf|env)$/i, 'cfg', '≡'],
-  [/\.(xml|xsd|xsl|plist)$/i, 'xml', '<>'],
-  [/\.(csv|tsv|xlsx?)$/i, 'csv', '⊞'],
-  [/\.svg$/i, 'svg', 'Sv'],
-  [/\.(png|jpe?g|gif|webp|ico|icns|bmp|avif)$/i, 'img', '▣'],
-  [/\.(woff2?|ttf|otf|eot)$/i, 'font', 'Aa'],
-  [/\.(rb)$/i, 'rb', 'Rb'],
-  [/\.(go)$/i, 'go', 'Go'],
-  [/\.(rs)$/i, 'rs', 'Rs'],
-  [/\.(java|kt|swift|c|h|cc|cpp|hpp|cs)$/i, 'src', '{ }'],
-  [/\.(sql|db|sqlite)$/i, 'db', 'DB'],
-  [/\.(zip|tar|gz|tgz|7z|rar)$/i, 'zip', 'Zp'],
-  [/\.(pdf|docx?|pptx?)$/i, 'doc', 'D'],
-  [BINARY, 'bin', '01'],
-];
-
-/** A small coloured file icon, by type: scripts stand out from documents. */
+/** The file's type as VS Code shows it (Material Icon Theme). The SVGs are our own generated, static file. */
 export function FileIcon({ path }: { path: string }) {
-  const [, kind, label] = KIND.find(([re]) => re.test(path)) ?? [null, 'other', '·'];
-  return (
-    <span className={`ficon ${kind}`} aria-hidden>
-      {label}
-    </span>
-  );
+  const name = FILE_ICON_RULES.find(([re]) => re.test(path))?.[1] ?? FILE_ICON_FALLBACK;
+  return <span className="ficon" aria-hidden dangerouslySetInnerHTML={{ __html: FILE_ICONS[name] ?? FILE_ICONS[FILE_ICON_FALLBACK]! }} />;
 }
 
 /** What kinds of thing the package carries, the way the mockup lists them under the files. */
