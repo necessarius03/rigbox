@@ -6,6 +6,6 @@ import { app } from 'electron';
 const dev = (name: string) => (app.isPackaged ? undefined : process.env[name]);
 
 export const GITHUB_APP = {
-  clientId: dev('RIGBOX_GITHUB_CLIENT_ID') ?? '',
-  slug: dev('RIGBOX_GITHUB_APP') ?? 'rigbox',
+  clientId: dev('RIGBOX_GITHUB_CLIENT_ID') ?? 'Iv23liloVRVkYDzQOvXB',
+  slug: dev('RIGBOX_GITHUB_APP') ?? 'rigbox-publish',
 };
