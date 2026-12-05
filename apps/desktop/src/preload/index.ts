@@ -1,0 +1,37 @@
+import { contextBridge, ipcRenderer, type IpcRendererEvent } from 'electron';
+import type { Api } from './api';
+
+// The renderer's only door to the system. Each call maps to one validated handler in main.
+const api: Api = {
+  getLibrary: () => ipcRenderer.invoke('library:get'),
+  scan: () => ipcRenderer.invoke('library:scan'),
+  search: (q) => ipcRenderer.invoke('library:search', q),
+  openPath: (p) => ipcRenderer.invoke('shell:openPath', p),
+  getDevice: () => ipcRenderer.invoke('device:get'),
+  getSettings: () => ipcRenderer.invoke('settings:get'),
+  setSettings: (patch) => ipcRenderer.invoke('settings:set', patch),
+  setModal: (open) => ipcRenderer.invoke('window:modal', open),
+  rebuildIndex: () => ipcRenderer.invoke('index:rebuild'),
+  listCatalog: (source) => ipcRenderer.invoke('explore:list', source),
+  searchSkillsSh: (q) => ipcRenderer.invoke('explore:search', q),
+  preview: (id) => ipcRenderer.invoke('explore:preview', id),
+  previewFile: (id, path) => ipcRenderer.invoke('explore:file', id, path),
+  installPlan: (req) => ipcRenderer.invoke('explore:installPlan', req),
+  install: (req) => ipcRenderer.invoke('explore:install', req),
+  previewAction: (req) => ipcRenderer.invoke('manage:preview', req),
+  runAction: (req) => ipcRenderer.invoke('manage:run', req),
+  undo: (id) => ipcRenderer.invoke('manage:undo', id),
+  history: () => ipcRenderer.invoke('manage:history'),
+  dismissFinding: (fp) => ipcRenderer.invoke('findings:dismiss', fp),
+  restoreFindings: () => ipcRenderer.invoke('findings:restore'),
+  addProject: () => ipcRenderer.invoke('projects:add'),
+  removeProject: (p) => ipcRenderer.invoke('projects:remove', p),
+  onLibraryChanged: (cb) => {
+    const listener = (_e: IpcRendererEvent, r: Parameters<typeof cb>[0]) => cb(r);
+    ipcRenderer.on('library:changed', listener);
+    return () => ipcRenderer.removeListener('library:changed', listener);
+  },
+  platform: process.platform,
+};
+
+contextBridge.exposeInMainWorld('api', api);

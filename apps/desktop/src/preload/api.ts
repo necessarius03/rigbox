@@ -1,0 +1,51 @@
+import type { ActionRequest, ActionResult, CatalogItem, CatalogPreview, FileContent, HistoryEntry, InstallRequest, ScanResult } from '@rigbox/shared';
+
+export interface AppSettings {
+  language: 'vi' | 'en';
+  theme: 'light' | 'dark' | 'system';
+  projects: string[];
+}
+
+export interface ProjectsChange {
+  settings: AppSettings;
+  library: ScanResult;
+}
+
+export interface DeviceView {
+  deviceId: string;
+  name: string;
+  createdAt: string;
+  indexPath: string;
+  dataDir: string;
+}
+
+export interface Api {
+  getLibrary(): Promise<ScanResult>;
+  scan(): Promise<ScanResult>;
+  search(query: string): Promise<string[]>;
+  openPath(path: string): Promise<void>;
+  /** Tints the window's caption buttons to match a dialog's overlay. */
+  setModal(open: boolean): Promise<void>;
+  getDevice(): Promise<DeviceView>;
+  getSettings(): Promise<AppSettings>;
+  setSettings(patch: Partial<Pick<AppSettings, 'language' | 'theme'>>): Promise<AppSettings>;
+  rebuildIndex(): Promise<ScanResult>;
+  listCatalog(source: 'claude' | 'codex'): Promise<CatalogItem[]>;
+  searchSkillsSh(query: string): Promise<CatalogItem[]>;
+  preview(id: string): Promise<CatalogPreview>;
+  /** One file of a package being previewed. */
+  previewFile(id: string, path: string): Promise<FileContent>;
+  /** The exact commands an install would run. */
+  installPlan(req: InstallRequest): Promise<string[]>;
+  install(req: InstallRequest): Promise<ActionResult>;
+  previewAction(req: ActionRequest): Promise<string[]>;
+  runAction(req: ActionRequest): Promise<ActionResult>;
+  undo(historyId: string): Promise<ActionResult>;
+  history(): Promise<HistoryEntry[]>;
+  dismissFinding(fingerprint: string): Promise<ScanResult>;
+  restoreFindings(): Promise<ScanResult>;
+  addProject(): Promise<ProjectsChange>;
+  removeProject(path: string): Promise<ProjectsChange>;
+  onLibraryChanged(cb: (r: ScanResult) => void): () => void;
+  platform: string;
+}
