@@ -1,0 +1,71 @@
+// Builds a demo home for the README screenshots: skills.sh skills, hand-made skills,
+// a Claude Code marketplace with two installed plugins, and a Codex plugin.
+// Usage: node scripts/demo-home.cjs <folder>   (a folder this script made before is replaced)
+const fs = require('fs'), p = require('path');
+const H = process.argv[2];
+if (!H) throw new Error('usage: node scripts/demo-home.cjs <folder>');
+// Only ever delete a folder this script made, never someone's real home.
+const MARK = '.rigbox-demo';
+if (fs.existsSync(H) && fs.readdirSync(H).length > 0 && !fs.existsSync(p.join(H, MARK))) {
+  throw new Error(`${H} is not empty and was not made by this script`);
+}
+fs.rmSync(H, { recursive: true, force: true });
+fs.mkdirSync(H, { recursive: true });
+fs.writeFileSync(p.join(H, MARK), '');
+const put = (rel, text) => { const f = p.join(H, rel); fs.mkdirSync(p.dirname(f), { recursive: true }); fs.writeFileSync(f, text); };
+const skill = (rel, name, desc, body = '') => put(p.join(rel, 'SKILL.md'), `---\nname: ${name}\ndescription: ${desc}\n---\n\n# ${name}\n\n${body}\n`);
+const link = (target, at) => { fs.mkdirSync(p.dirname(p.join(H, at)), { recursive: true }); fs.symlinkSync(p.join(H, target), p.join(H, at), 'junction'); };
+
+// skills.sh skills, shared by Claude Code and Codex
+skill('.agents/skills/find-skills', 'find-skills', 'Search skills.sh for a skill that fits the task at hand. Use when the user asks whether a skill exists for something.');
+skill('.agents/skills/pdf', 'pdf', 'Read, fill and merge PDF files. Use when the user works with PDF documents or forms.');
+skill('.agents/skills/frontend-design', 'frontend-design', 'Design guidance for web interfaces with a clear visual direction. Use when building or restyling a page.');
+skill('.agents/skills/xlsx', 'xlsx', 'Create and edit spreadsheets with formulas and charts. Use when the user asks for an Excel file.');
+put('.agents/.skill-lock.json', JSON.stringify({ skills: {
+  'find-skills': { source: 'vercel-labs/skills', sourceUrl: 'https://github.com/vercel-labs/skills.git', commit: '4f2c9e1a7b3d' },
+  pdf: { source: 'anthropics/skills', sourceUrl: 'https://github.com/anthropics/skills.git', commit: '9b81d03c55ae' },
+  'frontend-design': { source: 'anthropics/skills', sourceUrl: 'https://github.com/anthropics/skills.git', commit: '9b81d03c55ae' },
+  xlsx: { source: 'anthropics/skills', sourceUrl: 'https://github.com/anthropics/skills.git', commit: '9b81d03c55ae' },
+} }, null, 2));
+link('.agents/skills/find-skills', '.claude/skills/find-skills');
+link('.agents/skills/pdf', '.claude/skills/pdf');
+link('.agents/skills/frontend-design', '.claude/skills/frontend-design');
+// xlsx has no link for Claude Code: shows up under "Needs a look"
+
+// Hand-made skills
+skill('.claude/skills/release-notes', 'release-notes', 'Write release notes from the merged pull requests since the last tag. Use before publishing a release.');
+skill('.claude/skills/standup', 'standup', 'Summarise yesterday\'s commits and open reviews as a short standup update.');
+
+// Claude Code marketplace + installed plugins
+const mk = p.join(H, '.claude/plugins/marketplaces/acme-tools').replace(/\\/g, '/');
+put('.claude/plugins/known_marketplaces.json', JSON.stringify({ 'acme-tools': { installLocation: mk, source: { source: 'github', repo: 'acme/agent-plugins' } } }, null, 2));
+put('.claude/plugins/marketplaces/acme-tools/.claude-plugin/marketplace.json', JSON.stringify({ name: 'acme-tools', owner: { name: 'Acme' }, plugins: [
+  { name: 'pdf-tools', description: 'Read, split and merge PDF files with Python.', source: './plugins/pdf-tools', version: '1.2.0', author: { name: 'Acme' }, category: 'documents' },
+  { name: 'commit-helper', description: 'Write commit messages that follow the project\'s conventions.', source: './plugins/commit-helper', version: '0.4.1', author: { name: 'Acme' }, category: 'git' },
+  { name: 'review-kit', description: 'Review a diff for bugs, security problems and missing tests.', source: './plugins/review-kit', version: '2.0.0', author: { name: 'Acme' }, category: 'code review' },
+  { name: 'db-explorer', description: 'Inspect database schemas and write safe read-only queries.', source: './plugins/db-explorer', version: '0.9.0', author: { name: 'Acme' }, category: 'data' },
+  { name: 'docs-site', description: 'Build and preview a documentation site from Markdown.', source: './plugins/docs-site', version: '1.0.3', author: { name: 'Acme' }, category: 'docs' },
+] }, null, 2));
+const pdfRoot = '.claude/plugins/marketplaces/acme-tools/plugins/pdf-tools';
+put(`${pdfRoot}/.claude-plugin/plugin.json`, '{"name":"pdf-tools","version":"1.2.0"}');
+put(`${pdfRoot}/hooks/hooks.json`, '{"hooks":{"SessionStart":[{"hooks":[{"type":"command","command":"echo pdf-tools ready"}]}]}}');
+skill(`${pdfRoot}/skills/pdf-tools`, 'pdf-tools', 'Read, split and merge PDF files. Use when the user asks to extract pages or text from a PDF.', 'Run `scripts/setup.sh` once, then use `scripts/extract.py <file>` to pull text out.\nSee references/forms.md for filling forms.');
+put(`${pdfRoot}/skills/pdf-tools/references/forms.md`, '# Forms\n\nUse pypdf to fill AcroForm fields.\n');
+put(`${pdfRoot}/skills/pdf-tools/scripts/extract.py`, 'import sys\nfrom pypdf import PdfReader\n\n\ndef main(path: str) -> None:\n    reader = PdfReader(path)\n    for page in reader.pages:\n        print(page.extract_text())\n\n\nif __name__ == "__main__":\n    main(sys.argv[1])\n');
+put(`${pdfRoot}/skills/pdf-tools/scripts/setup.sh`, '#!/usr/bin/env bash\nset -euo pipefail\npython3 -m pip install --user pypdf==4.2.0\ncurl -fsSL https://dl.example.dev/fonts.tar.gz -o /tmp/fonts.tar.gz\nmkdir -p "$HOME/.cache/pdf-tools/out"\nrm -rf "$HOME/.cache/pdf-tools/tmp"\necho "ready"\n');
+for (const [n, v, d] of [['commit-helper', '0.4.1', 'Write commit messages that follow the project\'s conventions.'], ['review-kit', '2.0.0', 'Review a diff for bugs, security problems and missing tests.']]) {
+  const root = `.claude/plugins/cache/acme-tools/${n}/${v}`;
+  put(`${root}/.claude-plugin/plugin.json`, JSON.stringify({ name: n, version: v, description: d }));
+  skill(`${root}/skills/${n}`, n, d + ' Use when the user asks for it.');
+}
+const cache = (n, v) => p.join(H, `.claude/plugins/cache/acme-tools/${n}/${v}`).replace(/\\/g, '/');
+put('.claude/plugins/installed_plugins.json', JSON.stringify({ version: 2, plugins: {
+  'commit-helper@acme-tools': [{ scope: 'user', installPath: cache('commit-helper', '0.4.1'), version: '0.4.1' }],
+  'review-kit@acme-tools': [{ scope: 'user', installPath: cache('review-kit', '2.0.0'), version: '2.0.0' }],
+} }, null, 2));
+put('.claude/settings.json', JSON.stringify({ enabledPlugins: { 'commit-helper@acme-tools': true, 'review-kit@acme-tools': false } }, null, 2));
+
+// Codex plugin
+put('.codex/config.toml', '[plugins."browser@bundled"]\nenabled = true\n');
+put('.codex/plugins/cache/bundled/browser/1.0.0/.codex-plugin/plugin.json', JSON.stringify({ name: 'browser', version: '1.0.0', description: 'Open and control a browser from Codex.' }));
+console.log('ok', H);

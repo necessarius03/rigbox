@@ -23,6 +23,7 @@ export async function runCapture(win: BrowserWindow, outDir: string, scenario?: 
   await js(`window.addEventListener('error', (e) => console.error('STACK ' + (e.error && e.error.stack)))`);
   if (scenario === 'manage') return manageScenario(win, outDir, shot, js, click, wait);
   if (scenario === 'review') return reviewScenario(outDir, shot, js, click, wait);
+  if (scenario === 'readme') return readmeScenario(win, shot, js, click, wait);
   await wait(1500);
   await shot('library-light');
   // The window itself must never scroll: only lists and panels inside it.
@@ -167,5 +168,42 @@ async function reviewScenario(
   await shot('r7-dark');
   await js(`document.querySelectorAll('.segmented')[0]?.click()`);
   fs.writeFileSync(path.join(outDir, 'done'), 'ok');
+  app.quit();
+}
+
+/**
+ * The screenshots in docs/screenshots, for the README. Run it in English against a demo home
+ * (SKM_HOME) so no real paths or installs show up.
+ */
+async function readmeScenario(
+  win: BrowserWindow,
+  shot: (n: string) => Promise<void>,
+  js: Js,
+  click: (sel: string, i?: number) => Promise<unknown>,
+  wait: (ms: number) => Promise<unknown>,
+): Promise<void> {
+  const pick = (sel: string, text: string) =>
+    js(`[...document.querySelectorAll(${JSON.stringify(sel)})].find((r) => r.textContent.includes(${JSON.stringify(text)}))?.click()`);
+  await js(`window.api.setSettings({ language: 'en', theme: 'light' })`);
+  win.webContents.reload();
+  await wait(2500);
+  await pick('.row', 'commit-helper');
+  await shot('library');
+  await click('.rail-item', 1); // Explore, Claude Code tab
+  await wait(1000);
+  await pick('.ex-row', 'pdf-tools');
+  await shot('explore');
+  await click('.detail .btn.primary'); // open the review only; never install
+  await wait(1500);
+  await click('.hits button', 1); // a finding in setup.sh
+  await wait(500);
+  await shot('install-review');
+  await click('.review-foot .btn:not(.primary)');
+  await js(`window.api.setSettings({ theme: 'dark' })`);
+  win.webContents.reload();
+  await wait(2500);
+  await click('.segmented button', 3); // Needs a look
+  await pick('.row', 'xlsx');
+  await shot('library-dark');
   app.quit();
 }
