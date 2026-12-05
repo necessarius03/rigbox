@@ -36,7 +36,7 @@ Planned: a Skill Studio to write and improve skills with Claude, and publishing 
 
 ## Run it
 
-You need Node.js 22 or later, and Claude Code and/or Codex installed if you want to manage them.
+You need Node.js 22.13 or later (for the built-in `node:sqlite`), and Claude Code and/or Codex installed if you want to manage them.
 
 ```sh
 npm install
