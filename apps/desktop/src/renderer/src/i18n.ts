@@ -51,6 +51,8 @@ const vi = {
     noDescription: 'Không có mô tả.',
     readOnlyNote: 'Mục này do {{who}} quản lý, ứng dụng chỉ hiển thị.',
     access: 'Quyền',
+    moreUpdate: 'Thêm thao tác, có bản cập nhật',
+    updateReady: 'có bản mới',
     readOnlyShort: 'Chỉ xem · do {{who}} quản lý',
   },
   finding: {
@@ -355,6 +357,8 @@ const en: typeof vi = {
     noDescription: 'No description.',
     readOnlyNote: 'Managed by {{who}}; shown here for reference.',
     access: 'Access',
+    moreUpdate: 'More actions, an update is ready',
+    updateReady: 'update ready',
     readOnlyShort: 'View only · managed by {{who}}',
   },
   finding: {

@@ -300,6 +300,9 @@ h1 { margin: 0; font-size: 30px; font-weight: 700; letter-spacing: -.022em; }
 }
 .select-list { position: fixed; z-index: 40; overflow-y: auto; overscroll-behavior: contain; font-size: 13px; color: var(--ink); }
 .select-opt { display: flex; align-items: center; gap: 6px; min-height: 30px; padding: 5px 12px 5px 6px; border-radius: 6px; cursor: default; user-select: none; }
+/* File-type icons (Material Icon Theme, the VS Code one). */
+.ficon { flex: none; width: 16px; height: 16px; display: block; }
+.ficon svg { display: block; width: 100%; height: 100%; }
 .select-opt .check { flex: none; width: 16px; display: grid; place-items: center; color: var(--accent); }
 .select-opt .label { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .select-opt.active { background: var(--accent-bg); color: var(--on-accent); }
@@ -340,32 +343,6 @@ h1 { margin: 0; font-size: 30px; font-weight: 700; letter-spacing: -.022em; }
 .review-files .name { display: flex; align-items: center; gap: 8px; min-width: 0; white-space: nowrap; }
 .review-files .name .base { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .review-files .name .dir { flex: 1 1 0; min-width: 0; color: var(--muted); font-size: 11.5px; overflow: hidden; text-overflow: ellipsis; margin-left: -2px; }
-.ficon { flex: none; width: 16px; height: 16px; border-radius: 4px; display: grid; place-items: center; font: 700 8.5px/1 -apple-system, 'Segoe UI', sans-serif; color: #fff; background: #8e8e93; letter-spacing: -.02em; }
-.ficon.md { background: #0a84ff; }
-.ficon.sh { background: #3a3a3c; color: #30d158; }
-.ficon.py { background: #3776ab; color: #ffd43b; }
-.ficon.js { background: #f0db4f; color: #323330; }
-.ficon.json { background: #8e8e93; }
-.ficon.txt { background: #636366; }
-.ficon.lic { background: #a2845e; }
-.ficon.ts { background: #3178c6; }
-.ficon.css { background: #663399; }
-.ficon.html { background: #e34c26; }
-.ficon.cfg { background: #6e6e73; font-size: 10px; }
-.ficon.xml { background: #8e6b3a; }
-.ficon.csv { background: #1d7a45; font-size: 10px; }
-.ficon.svg { background: #ff9500; color: #fff; }
-.ficon.img { background: #34c759; font-size: 10px; }
-.ficon.font { background: #5e5ce6; }
-.ficon.rb { background: #cc342d; }
-.ficon.go { background: #00add8; }
-.ficon.rs { background: #b7410e; }
-.ficon.src { background: #5856d6; font-size: 7px; letter-spacing: -.08em; }
-.ficon.db { background: #0071a4; font-size: 7.5px; }
-.ficon.zip { background: #8e8e93; }
-.ficon.doc { background: #2b579a; }
-.ficon.bin { background: #1c1c1e; color: #98989d; }
-.ficon.other { background: #aeaeb2; font-size: 12px; }
 .contains { margin-top: 16px; display: flex; flex-direction: column; gap: 4px; font-size: 12.5px; color: var(--ink3); line-height: 1.5; }
 .contains .head { padding-top: 6px; }
 .warn-text { color: var(--warn-ink); }
@@ -429,6 +406,11 @@ h1 { margin: 0; font-size: 30px; font-weight: 700; letter-spacing: -.022em; }
 .icon-btn.bare { border: 0; background: transparent; color: var(--muted2); width: 32px; height: 32px; }
 .icon-btn.bare:hover:not(:disabled), .icon-btn.bare[aria-expanded='true'] { background: rgba(var(--line), .1); }
 .menu-wrap { position: relative; flex: none; }
+.menu-wrap > .icon-btn { position: relative; }
+.more-dot { position: absolute; top: 4px; right: 4px; background: var(--accent-bg); box-shadow: 0 0 0 2px var(--card); }
+.menu button.has-news { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.menu button.has-news .dot { background: var(--accent-bg); }
+.menu button.has-news:hover .dot, .menu button.has-news:focus-visible .dot { background: var(--on-accent); }
 .menu { position: absolute; top: 36px; right: 0; min-width: 210px; z-index: 5; display: flex; flex-direction: column; }
 .menu button { border: 0; background: transparent; text-align: left; min-height: 30px; padding: 5px 10px; border-radius: 6px; font-size: 13px; color: var(--ink); white-space: nowrap; }
 .menu button:hover:not(:disabled), .menu button:focus-visible { background: var(--accent-bg); color: var(--on-accent); outline: none; }
