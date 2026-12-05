@@ -123,4 +123,28 @@ describe('scan', () => {
       fs.rmSync(empty, { recursive: true });
     }
   });
+
+  it('records how to check each package for updates', () => {
+    w('.agents/.skill-lock.json', JSON.stringify({
+      skills: {
+        'design-taste-frontend': {
+          source: 'Leonxlnx/taste-skill', sourceType: 'github', sourceUrl: 'https://github.com/Leonxlnx/taste-skill.git',
+          commit: 'abc', skillPath: 'skills/taste-skill/SKILL.md', skillFolderHash: '90f92ba7',
+        },
+        'find-skills': { source: 'vercel-labs/skills' },
+      },
+    }));
+    // The marketplace lists the plugin by a relative path: its version is in that folder's manifest.
+    w('.claude/plugins/marketplaces/taste/.claude-plugin/plugin.json', JSON.stringify({ name: 'taste-skill', version: '2.6.0' }));
+    const by = Object.fromEntries(scan({ home, deviceId: DEVICE }).packages.map((p) => [p.key, p]));
+
+    expect(by['skill:skills_sh:leonxlnx/taste-skill:design-taste-frontend']!.update).toEqual({
+      via: 'github_tree', repo: 'leonxlnx/taste-skill', path: 'skills/taste-skill', hash: '90f92ba7',
+    });
+    expect(by['skill:skills_sh:vercel-labs/skills:find-skills']!.update).toBeUndefined(); // no folder hash to compare
+    expect(by['plugin:claude_marketplace:taste:taste-skill']!.update).toEqual({
+      via: 'marketplace', latestVersion: '2.6.0', latestCommit: null, installedCommit: null,
+    });
+    expect(by['plugin:codex_marketplace:bundled:browser']!.update).toBeUndefined();
+  });
 });

@@ -1,5 +1,5 @@
 import path from 'node:path';
-import { inProject, normaliseRepo, packageKey, type InstallScope, type InstalledPackage, type ProjectRef, type SkillComponent } from '@rigbox/shared';
+import { inProject, normaliseRepo, packageKey, type InstallScope, type InstalledPackage, type ProjectRef, type SkillComponent, type UpdateSource } from '@rigbox/shared';
 import { exists, pluginSkills, readJson, readSkillMd, type Problems } from './fsutil';
 import { projectRef } from './projects';
 
@@ -22,7 +22,7 @@ interface MarketplaceEntry {
   name?: string;
   description?: string;
   version?: string;
-  source?: string | { source?: string; repo?: string; url?: string };
+  source?: string | { source?: string; repo?: string; url?: string; sha?: string };
   skills?: string[];
 }
 interface PluginManifest {
@@ -48,11 +48,11 @@ export function scanClaudePlugins(claudeDir: string, problems: Problems): Claude
   const settings = readJson<{ enabledPlugins?: Record<string, boolean> }>(path.join(claudeDir, 'settings.json'), problems);
   const enabledMap = settings?.enabledPlugins ?? {};
 
+  const marketDir = (market: string) => known[market]?.installLocation ?? path.join(pluginsDir, 'marketplaces', market);
   const marketCache = new Map<string, MarketplaceEntry[]>();
   const marketEntries = (market: string): MarketplaceEntry[] => {
     if (!marketCache.has(market)) {
-      const loc = known[market]?.installLocation ?? path.join(pluginsDir, 'marketplaces', market);
-      const mf = readJson<{ plugins?: MarketplaceEntry[] }>(path.join(loc, '.claude-plugin', 'marketplace.json'), problems);
+      const mf = readJson<{ plugins?: MarketplaceEntry[] }>(path.join(marketDir(market), '.claude-plugin', 'marketplace.json'), problems);
       marketCache.set(market, Array.isArray(mf?.plugins) ? mf.plugins : []);
     }
     return marketCache.get(market)!;
@@ -70,6 +70,16 @@ export function scanClaudePlugins(claudeDir: string, problems: Problems): Claude
       projectEnabled.set(file, readJson<{ enabledPlugins?: Record<string, boolean> }>(file, problems)?.enabledPlugins ?? {});
     }
     return projectEnabled.get(file)!;
+  };
+
+  /** What the marketplace clone lists now: its version, or the version in the plugin's own manifest, and a pinned commit. */
+  const latestOf = (market: string, entry: MarketplaceEntry): { version: string | null; commit: string | null } => {
+    const src = entry.source;
+    let version = entry.version ?? null;
+    if (!version && typeof src === 'string' && src.startsWith('./')) {
+      version = readJson<PluginManifest>(path.join(marketDir(market), src, '.claude-plugin', 'plugin.json'))?.version ?? null;
+    }
+    return { version, commit: typeof src === 'object' ? (src.sha ?? null) : null };
   };
 
   for (const [id, entries] of Object.entries(installed?.plugins ?? {})) {
@@ -123,6 +133,7 @@ export function scanClaudePlugins(claudeDir: string, problems: Problems): Claude
         skills,
         scope,
         project,
+        ...(mEntry ? { update: marketplaceUpdate(latestOf(market, mEntry), entry.gitCommitSha ?? null) } : {}),
       });
     }
   }
@@ -133,3 +144,10 @@ export function scanClaudePlugins(claudeDir: string, problems: Problems): Claude
 
   return { packages, enabledNotInstalled, missingInstallPaths, projectPaths };
 }
+
+const marketplaceUpdate = (latest: { version: string | null; commit: string | null }, installedCommit: string | null): UpdateSource => ({
+  via: 'marketplace',
+  latestVersion: latest.version,
+  latestCommit: latest.commit,
+  installedCommit,
+});
