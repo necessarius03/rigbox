@@ -24,6 +24,7 @@ export async function runCapture(win: BrowserWindow, outDir: string, scenario?: 
   if (scenario === 'manage') return manageScenario(win, outDir, shot, js, click, wait);
   if (scenario === 'review') return reviewScenario(outDir, shot, js, click, wait);
   if (scenario === 'readme') return readmeScenario(win, shot, js, click, wait);
+  if (scenario === 'dropdowns') return dropdownScenario(win, shot, js, click, wait);
   await wait(1500);
   await shot('library-light');
   // The window itself must never scroll: only lists and panels inside it.
@@ -205,5 +206,65 @@ async function readmeScenario(
   await click('.segmented button', 3); // Needs a look
   await pick('.row', 'xlsx');
   await shot('library-dark');
+  app.quit();
+}
+
+/**
+ * Every dropdown: the scope select (mouse and keyboard), the action menu, the select inside the
+ * install review (Escape must close only the list), and dark mode. Needs a demo home whose two
+ * projects are listed in userData/settings.json.
+ */
+async function dropdownScenario(
+  win: BrowserWindow,
+  shot: (n: string) => Promise<void>,
+  js: Js,
+  click: (sel: string, i?: number) => Promise<unknown>,
+  wait: (ms: number) => Promise<unknown>,
+): Promise<void> {
+  const key = async (keyCode: string) => {
+    win.webContents.sendInputEvent({ type: 'keyDown', keyCode });
+    win.webContents.sendInputEvent({ type: 'keyUp', keyCode });
+    await wait(150);
+  };
+  const pick = (sel: string, text: string) =>
+    js(`[...document.querySelectorAll(${JSON.stringify(sel)})].find((r) => r.textContent.includes(${JSON.stringify(text)}))?.click()`);
+  const openSelect = (scope: string) => js(`(() => { const b = document.querySelector(${JSON.stringify(scope + ' .select')}); b?.focus(); b?.click(); })()`);
+  await js(`window.api.setSettings({ language: 'en', theme: 'light' })`);
+  win.webContents.reload();
+  await wait(2500);
+  await pick('.row', 'commit-helper');
+  await openSelect('.filters');
+  await shot('d1-scope-open');
+  await key('Down');
+  await key('Down');
+  await shot('d2-scope-keys');
+  await key('Return');
+  await shot('d3-scope-chosen');
+  await openSelect('.filters');
+  await key('Home');
+  await key('Return');
+  await pick('.row', 'commit-helper');
+  await js(`document.querySelector('.detail [aria-haspopup="menu"]')?.click()`);
+  await wait(200);
+  await key('Down');
+  await shot('d4-menu-keys');
+  await key('Escape');
+  await click('.rail-item', 1);
+  await wait(800);
+  await pick('.ex-row', 'pdf-tools');
+  await click('.detail .btn.primary'); // open the review only; never install
+  await wait(1500);
+  await openSelect('.field-inline.scope');
+  await shot('d5-review-select');
+  await key('Escape');
+  await shot('d6-review-after-escape');
+  await click('.review-foot .btn:not(.primary)');
+  await js(`window.api.setSettings({ theme: 'dark' })`);
+  win.webContents.reload();
+  await wait(2500);
+  await pick('.row', 'deploy');
+  await openSelect('.filters');
+  await key('Down');
+  await shot('d7-dark');
   app.quit();
 }
