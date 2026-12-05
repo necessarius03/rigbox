@@ -209,7 +209,8 @@ function resolveLocal(home: string, id: string): { dir: string | null; descripti
   return { dir, description: man?.interface?.longDescription ?? man?.description ?? '' };
 }
 
-const localPluginDir = (home: string, id: string): string | null => {
+/** The plugin's folder in the local marketplace clone, or null when it lives elsewhere. */
+export const localPluginDir = (home: string, id: string): string | null => {
   const { dir } = resolveLocal(home, id);
   return dir && exists(dir) ? dir : null;
 };
@@ -240,7 +241,7 @@ export function previewLocal(home: string, id: string): CatalogPreview {
   };
 }
 
-const MAX_TEXT = 512 * 1024;
+export const MAX_TEXT = 512 * 1024;
 
 /** One file of a marketplace plugin, read from its local clone. The path must stay inside it. */
 export function localFile(home: string, id: string, rel: string): FileContent {
