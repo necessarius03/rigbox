@@ -19,6 +19,7 @@ import { installPlan, installRequestSchema } from './explore/install';
 import { describeStep } from './manage/actions';
 import { previewSkillsSh, searchSkillsSh, skillsShFile } from './explore/skillsSh';
 import { UpdateChecker } from './updates';
+import { AppUpdater, RELEASES } from './appUpdate';
 import { resolveBin, runCli } from './cli';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
@@ -35,6 +36,8 @@ let settings: SettingsStore;
 let last: ScanResult | null = null;
 let manager: Manager;
 let updates: UpdateChecker;
+let appUpdater: AppUpdater;
+let appCheckedAt = 0;
 const DAY = 24 * 60 * 60_000;
 let stopWatching: () => void = () => {};
 
@@ -116,6 +119,14 @@ function registerIpc(): void {
   ipcMain.handle('settings:get', () => settings.get());
   ipcMain.handle('updates:get', () => updates.status());
   ipcMain.handle('updates:check', () => updates.check(true));
+  ipcMain.handle('app:update:get', () => appUpdater.get());
+  ipcMain.handle('app:update:check', () => {
+    appCheckedAt = Date.now();
+    return appUpdater.check();
+  });
+  ipcMain.handle('app:update:install', () => appUpdater.install());
+  // A fixed address: the renderer cannot ask main to open anything else.
+  ipcMain.handle('app:openReleases', () => shell.openExternal(RELEASES));
   ipcMain.handle('window:modal', (_e, open: unknown) => {
     modalOpen = z.boolean().parse(open);
     applyTheme(settings.get());
@@ -276,6 +287,7 @@ app.whenReady().then(() => {
       win?.webContents.send('library:changed', view(current()));
     },
   });
+  appUpdater = new AppUpdater((s) => win?.webContents.send('app:update', s));
   registerIpc();
   createWindow();
   if (captureDir && win) win.webContents.once('did-finish-load', () => void runCapture(win!, captureDir, process.env.SKM_SCENARIO));
@@ -286,7 +298,12 @@ app.whenReady().then(() => {
 
   // Look for updates a little after start, then whenever the last check is a day old.
   const autoCheck = () => {
-    if (!captureDir && settings.get().autoCheckUpdates && updates.due(DAY)) void updates.check(false);
+    if (captureDir || !settings.get().autoCheckUpdates) return;
+    if (updates.due(DAY)) void updates.check(false);
+    if (Date.now() - appCheckedAt > DAY) {
+      appCheckedAt = Date.now();
+      void appUpdater.check();
+    }
   };
   setTimeout(autoCheck, 10_000);
   setInterval(autoCheck, 60 * 60_000);
