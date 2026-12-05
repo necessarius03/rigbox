@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { HistoryEntry, ScanResult } from '@rigbox/shared';
-import type { AppSettings, DeviceView, ProjectsChange } from '../../preload/api';
+import type { AppSettings, DeviceView, ProjectsChange, UpdateStatus } from '../../preload/api';
 import { AGENT_ICON } from './format';
 import { CloseIcon, FolderIcon } from './Icons';
 import { inScope } from './Library';
@@ -11,7 +11,7 @@ interface Props {
   settings: AppSettings;
   library: ScanResult | null;
   busy: boolean;
-  onChange(patch: Partial<Pick<AppSettings, 'language' | 'theme'>>): void;
+  onChange(patch: Partial<Pick<AppSettings, 'language' | 'theme' | 'autoCheckUpdates'>>): void;
   onLibrary(r: ScanResult): void;
   onProjects(c: ProjectsChange): void;
   onUndo(id: string): void;
@@ -25,9 +25,12 @@ export function Settings({ settings, library, busy, onChange, onLibrary, onProje
   const [rebuilding, setRebuilding] = useState(false);
   const [rebuiltMsg, setRebuiltMsg] = useState('');
   const [history, setHistory] = useState<HistoryEntry[]>([]);
+  const [updates, setUpdates] = useState<UpdateStatus | null>(null);
 
   useEffect(() => {
     void window.api.getDevice().then(setDevice);
+    void window.api.getUpdateStatus().then(setUpdates);
+    return window.api.onUpdateStatus(setUpdates);
   }, []);
   // History changes after every action, which also rescans; reload it with the library.
   useEffect(() => {
@@ -60,6 +63,7 @@ export function Settings({ settings, library, busy, onChange, onLibrary, onProje
   };
 
   const projects = library?.projects ?? [];
+  const available = library?.findings.filter((f) => f.kind === 'outdated').length ?? 0;
   const fmt = new Intl.DateTimeFormat(i18n.language, { dateStyle: 'short', timeStyle: 'short' });
 
   return (
@@ -100,6 +104,45 @@ export function Settings({ settings, library, busy, onChange, onLibrary, onProje
                     </button>
                   ))}
                 </div>
+              </div>
+            </div>
+          </section>
+
+          <section className="group">
+            <h2>{t('settings.updates')}</h2>
+            <div className="card">
+              <div className="set-row">
+                <div className="label">
+                  <span>{t('settings.autoCheck')}</span>
+                  <span className="hint">{t('settings.autoCheckHint')}</span>
+                </div>
+                <button
+                  type="button"
+                  role="switch"
+                  className="switch"
+                  aria-checked={settings.autoCheckUpdates}
+                  aria-label={t('settings.autoCheck')}
+                  onClick={() => onChange({ autoCheckUpdates: !settings.autoCheckUpdates })}
+                >
+                  <span />
+                </button>
+              </div>
+              <div className="set-row">
+                <div className="label">
+                  <span>
+                    {updates?.checkedAt ? (available ? t('settings.available', { count: available }) : t('settings.upToDate')) : t('settings.neverChecked')}
+                  </span>
+                  <span className="hint">
+                    {updates?.checkedAt ? `${t('settings.lastChecked', { time: fmt.format(new Date(updates.checkedAt)) })} · ` : ''}
+                    {t('settings.checkHint')}
+                  </span>
+                  {updates && updates.errors.length > 0 && (
+                    <span className="hint warn-text">{t('settings.checkErrors', { list: updates.errors.join('; ') })}</span>
+                  )}
+                </div>
+                <button type="button" className="btn text" disabled={updates?.checking} onClick={() => void window.api.checkUpdates()}>
+                  {updates?.checking ? t('settings.checking') : t('settings.checkNow')}
+                </button>
               </div>
             </div>
           </section>
