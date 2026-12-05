@@ -1,7 +1,7 @@
 import { useEffect, useState, type ReactElement } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { ScanResult } from '@rigbox/shared';
-import type { AppSettings, ProjectsChange } from '../../preload/api';
+import type { AppSettings, AppUpdateState, ProjectsChange } from '../../preload/api';
 import { useActionRunner } from './Actions';
 import { CompassIcon, GearIcon, GridIcon, PenIcon, UploadIcon } from './Icons';
 import { Explore } from './Explore';
@@ -34,6 +34,12 @@ export function App() {
   const { t, i18n } = useTranslation();
   const [page, setPage] = useState<Page>('library');
   const [settings, setSettings] = useState<AppSettings | null>(null);
+  const [appUpdate, setAppUpdate] = useState<AppUpdateState | null>(null);
+  useEffect(() => {
+    void window.api.getAppUpdate().then(setAppUpdate);
+    return window.api.onAppUpdate(setAppUpdate);
+  }, []);
+  const appNews = appUpdate?.status === 'ready' || appUpdate?.status === 'available';
   const [library, setLibrary] = useState<ScanResult | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [scope, setScope] = useState<Scope>('all');
@@ -92,6 +98,7 @@ export function App() {
         <div className="spacer" />
         <button type="button" className="rail-item" title={t('nav.settings')} aria-current={page === 'settings' ? 'page' : undefined} onClick={() => setPage('settings')}>
           <GearIcon />
+          {appNews && <i className="dot rail-dot" aria-label={t('settings.appNew')} />}
           <span>{t('nav.settings')}</span>
         </button>
       </nav>
@@ -111,6 +118,7 @@ export function App() {
         {page === 'settings' && settings && (
           <Settings
             settings={settings}
+            appUpdate={appUpdate}
             library={library}
             busy={actions.busy}
             onChange={(p) => void changeSettings(p)}
