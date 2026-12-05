@@ -1,0 +1,6 @@
+{
+  "extends": "../../tsconfig.base.json",
+  "compilerOptions": { "jsx": "react-jsx", "lib": ["ES2023", "DOM", "DOM.Iterable"], "types": [] },
+  "include": ["src/renderer/src/**/*", "src/preload/api.ts", "../../packages/shared/src/**/*"],
+  "exclude": ["**/*.test.ts"]
+}
