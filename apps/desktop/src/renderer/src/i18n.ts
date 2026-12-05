@@ -3,7 +3,7 @@ import { initReactI18next } from 'react-i18next';
 
 const vi = {
   nav: { projects: 'Project', library: 'Thư viện', explore: 'Khám phá', studio: 'Studio', publish: 'Xuất bản', settings: 'Cài đặt', agents: 'Agent', soon: 'Sắp có', label: 'Điều hướng chính', menu: 'Menu' },
-  notify: { title: 'Thông báo', label_one: 'Thông báo, {{count}} mục mới', label_other: 'Thông báo, {{count}} mục mới', empty: 'Không có gì mới. Mọi thứ đều ổn.', updates_one: '{{count}} bản cập nhật', updates_other: '{{count}} bản cập nhật', reviewAll: 'Xem lại tất cả', attention: 'Cần xem', attention_one: 'Cần xem ({{count}})', attention_other: 'Cần xem ({{count}})', seeAll: 'Xem trong Thư viện', changed: 'Đã đổi trên GitHub' },
+  notify: { title: 'Thông báo', label_one: 'Thông báo, {{count}} mục mới', label_other: 'Thông báo, {{count}} mục mới', empty: 'Không có thông báo nào.', update: 'Có bản mới của {{name}}', app_ready: 'Rigbox {{version}} đã sẵn sàng. Bấm để khởi động lại.', app_available: 'Đã có Rigbox {{version}}. Bấm để mở trang tải.', updates_one: '{{count}} bản cập nhật', updates_other: '{{count}} bản cập nhật', reviewAll: 'Xem lại tất cả', attention: 'Cần xem', attention_one: 'Cần xem ({{count}})', attention_other: 'Cần xem ({{count}})', seeAll: 'Xem trong Thư viện', changed: 'Đã đổi trên GitHub' },
   library: {
     title: 'Thư viện',
     lead_one: '{{count}} skill và plugin trên máy này · tự cập nhật khi thư mục thay đổi',
@@ -309,7 +309,7 @@ const vi = {
 
 const en: typeof vi = {
   nav: { projects: 'Projects', library: 'Library', explore: 'Explore', studio: 'Studio', publish: 'Publish', settings: 'Settings', agents: 'Agents', soon: 'Soon', label: 'Main navigation', menu: 'Menu' },
-  notify: { title: 'Notifications', label_one: 'Notifications, {{count}} new', label_other: 'Notifications, {{count}} new', empty: 'Nothing new. All good.', updates_one: '{{count}} update', updates_other: '{{count}} updates', reviewAll: 'Review all', attention: 'Needs a look', attention_one: 'Needs a look ({{count}})', attention_other: 'Needs a look ({{count}})', seeAll: 'Show in Library', changed: 'Changed on GitHub' },
+  notify: { title: 'Notifications', label_one: 'Notifications, {{count}} new', label_other: 'Notifications, {{count}} new', empty: 'No notifications.', update: 'A new version of {{name}} is out', app_ready: 'Rigbox {{version}} is ready. Click to restart.', app_available: 'Rigbox {{version}} is out. Click to open downloads.', updates_one: '{{count}} update', updates_other: '{{count}} updates', reviewAll: 'Review all', attention: 'Needs a look', attention_one: 'Needs a look ({{count}})', attention_other: 'Needs a look ({{count}})', seeAll: 'Show in Library', changed: 'Changed on GitHub' },
   library: {
     title: 'Library',
     lead_one: '{{count}} skill or plugin on this machine · updates itself when folders change',
