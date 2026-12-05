@@ -1,0 +1,22 @@
+{
+  "name": "rigbox",
+  "license": "MIT",
+  "private": true,
+  "workspaces": [
+    "apps/*",
+    "packages/*"
+  ],
+  "scripts": {
+    "dev": "npm run dev -w @rigbox/desktop",
+    "build": "npm run build -w @rigbox/desktop",
+    "start": "npm run start -w @rigbox/desktop",
+    "test": "vitest run",
+    "typecheck": "tsc -p packages/shared && npm run typecheck -w @rigbox/desktop"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.11",
+    "typescript": "^7.0.2",
+    "vitest": "^5.1.2"
+  },
+  "type": "module"
+}

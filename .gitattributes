@@ -1,0 +1,8 @@
+# One line ending in the repository, whatever the contributor's OS.
+* text=auto eol=lf
+
+# Binary assets
+*.png binary
+*.ico binary
+*.icns binary
+*.woff2 binary

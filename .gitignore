@@ -1,0 +1,10 @@
+node_modules/
+out/
+dist/
+*.log
+.taste-skill/
+.DS_Store
+*.tsbuildinfo
+
+# Mockups live on the design canvas, not in the public repo
+design/
