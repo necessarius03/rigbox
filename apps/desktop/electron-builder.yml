@@ -14,6 +14,19 @@ files:
   - package.json
 npmRebuild: false
 
+# Electron fuses, flipped in the packaged binary. The app only runs its own code from app.asar, and
+# (Windows, macOS) checks app.asar against a hash built into the executable, so an edited app.asar
+# does not start. The binary cannot be borrowed as a Node runtime or opened for a debugger.
+electronFuses:
+  runAsNode: false
+  enableNodeOptionsEnvironmentVariable: false
+  enableNodeCliInspectArguments: false
+  enableEmbeddedAsarIntegrityValidation: true
+  onlyLoadAppFromAsar: true
+  enableCookieEncryption: true
+  # The macOS build is not signed yet: re-sign it ad hoc after the fuses change, or Apple Silicon refuses it.
+  resetAdHocDarwinSignature: true
+
 artifactName: ${productName}-${version}-${os}-${arch}.${ext}
 
 win:
