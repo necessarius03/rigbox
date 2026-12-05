@@ -50,6 +50,8 @@ img.ink { filter: var(--ink-icon); }
   background: transparent; color: var(--muted2); font-size: 10.5px; font-weight: 500; line-height: 1.2; text-align: center; transition: background .15s, color .15s;
 }
 .rail-item svg { width: 20px; height: 20px; stroke-width: 1.7; }
+.rail-item { position: relative; }
+.rail-item .rail-dot { position: absolute; top: 7px; right: calc(50% - 15px); background: var(--accent); }
 .rail-item:hover { background: rgba(var(--line), .07); color: var(--ink); }
 .rail-item[aria-current='page'] { background: rgba(var(--acc), .12); color: var(--accent); font-weight: 600; }
 .spacer { flex: 1; min-height: 24px; }

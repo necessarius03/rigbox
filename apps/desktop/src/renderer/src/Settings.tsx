@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { HistoryEntry, ScanResult } from '@rigbox/shared';
-import type { AppSettings, DeviceView, ProjectsChange, UpdateStatus } from '../../preload/api';
+import type { AppSettings, AppUpdateState, DeviceView, ProjectsChange, UpdateStatus } from '../../preload/api';
 import { AGENT_ICON } from './format';
 import { CloseIcon, FolderIcon } from './Icons';
 import { inScope } from './Library';
@@ -9,6 +9,7 @@ import githubIcon from './assets/github.svg';
 
 interface Props {
   settings: AppSettings;
+  appUpdate: AppUpdateState | null;
   library: ScanResult | null;
   busy: boolean;
   onChange(patch: Partial<Pick<AppSettings, 'language' | 'theme' | 'autoCheckUpdates'>>): void;
@@ -19,7 +20,7 @@ interface Props {
 
 const samePath = (a: string, b: string) => a.replace(/[\\/]+$/, '').toLowerCase() === b.replace(/[\\/]+$/, '').toLowerCase();
 
-export function Settings({ settings, library, busy, onChange, onLibrary, onProjects, onUndo }: Props) {
+export function Settings({ settings, appUpdate, library, busy, onChange, onLibrary, onProjects, onUndo }: Props) {
   const { t, i18n } = useTranslation();
   const [device, setDevice] = useState<DeviceView | null>(null);
   const [rebuilding, setRebuilding] = useState(false);
@@ -111,6 +112,25 @@ export function Settings({ settings, library, busy, onChange, onLibrary, onProje
           <section className="group">
             <h2>{t('settings.updates')}</h2>
             <div className="card">
+              {appUpdate && (
+                <div className="set-row">
+                  <div className="label">
+                    <span>Rigbox {appUpdate.current}</span>
+                    <span className={appUpdate.status === 'error' ? 'hint warn-text' : 'hint'}>
+                      {t(`settings.app.${appUpdate.status}`, { version: appUpdate.latest ?? '', error: appUpdate.error ?? '' })}
+                    </span>
+                  </div>
+                  {appUpdate.status === 'ready' ? (
+                    <button type="button" className="btn primary" onClick={() => void window.api.installAppUpdate()}>
+                      {t('settings.appRestart')}
+                    </button>
+                  ) : appUpdate.status === 'available' ? (
+                    <button type="button" className="btn text" onClick={() => void window.api.openReleases()}>
+                      {t('settings.appDownload')}
+                    </button>
+                  ) : null}
+                </div>
+              )}
               <div className="set-row">
                 <div className="label">
                   <span>{t('settings.autoCheck')}</span>
@@ -140,8 +160,17 @@ export function Settings({ settings, library, busy, onChange, onLibrary, onProje
                     <span className="hint warn-text">{t('settings.checkErrors', { list: updates.errors.join('; ') })}</span>
                   )}
                 </div>
-                <button type="button" className="btn text" disabled={updates?.checking} onClick={() => void window.api.checkUpdates()}>
-                  {updates?.checking ? t('settings.checking') : t('settings.checkNow')}
+                {/* One button for both: Rigbox itself and what it manages. */}
+                <button
+                  type="button"
+                  className="btn text"
+                  disabled={updates?.checking || appUpdate?.status === 'checking'}
+                  onClick={() => {
+                    void window.api.checkUpdates();
+                    void window.api.checkAppUpdate();
+                  }}
+                >
+                  {updates?.checking || appUpdate?.status === 'checking' ? t('settings.checking') : t('settings.checkNow')}
                 </button>
               </div>
             </div>
