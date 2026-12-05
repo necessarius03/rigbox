@@ -8,6 +8,7 @@ import {
   type InstalledPackage,
   type ProjectRef,
   type SourceKind,
+  type UpdateSource,
 } from '@rigbox/shared';
 import { entryKind, listDirs, readJson, readSkillMd, realpath, samePath, type Problems } from './fsutil';
 
@@ -18,6 +19,8 @@ export interface LockEntry {
   skillPath?: string;
   commit?: string;
   pluginName?: string;
+  /** Git tree hash of the skill folder at install time. */
+  skillFolderHash?: string;
 }
 
 export interface SkillScan {
@@ -38,6 +41,7 @@ interface SkillDirInput {
   agents: Agent[];
   readOnly: boolean;
   project: ProjectRef | null;
+  update?: UpdateSource;
 }
 
 function skillPackage(input: SkillDirInput, problems: Problems): InstalledPackage | null {
@@ -58,6 +62,7 @@ function skillPackage(input: SkillDirInput, problems: Problems): InstalledPackag
     enabled: null,
     readOnly: input.readOnly,
     skills: [{ name: meta.name, description: meta.description, relPath: '' }],
+    ...(input.update ? { update: input.update } : {}),
     scope: input.project ? 'project' : 'user',
     project: input.project,
   };
@@ -127,7 +132,7 @@ function scanPair(
     const dir = path.join(agentsDir, name);
     const pkg = skillPackage(
       lockEntry
-        ? { dir, name, sourceKind: 'skills_sh', locator: repo ?? lockEntry.source ?? 'unknown', originRepo: repo, commit: lockEntry.commit ?? null, agents, readOnly: false, project }
+        ? { dir, name, sourceKind: 'skills_sh', locator: repo ?? lockEntry.source ?? 'unknown', originRepo: repo, commit: lockEntry.commit ?? null, agents, readOnly: false, project, update: treeUpdate(lockEntry, repo) }
         : { dir, name, sourceKind: 'local', locator: `${prefix}.agents/skills`, originRepo: null, commit: null, agents, readOnly: false, project },
       problems,
     );
@@ -135,6 +140,13 @@ function scanPair(
     out.packages.push(pkg);
     if (!seenByClaude) out.missingLinks.push(pkg.key);
   }
+}
+
+/** A skills.sh skill from GitHub can be checked by its folder's tree hash. */
+function treeUpdate(e: LockEntry, repo: string | null): UpdateSource | undefined {
+  if (!repo || !e.skillFolderHash || !e.skillPath || (e.sourceType && e.sourceType !== 'github')) return undefined;
+  const dir = e.skillPath.replace(/\\/g, '/').replace(/(^|\/)SKILL\.md$/i, '').replace(/\/+$/, '');
+  return { via: 'github_tree', repo, path: dir, hash: e.skillFolderHash };
 }
 
 export function scanSkills(home: string, problems: Problems, projects: ProjectRef[] = []): SkillScan {
