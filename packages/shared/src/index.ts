@@ -4,3 +4,4 @@ export * from './state';
 export * from './catalog';
 export * from './actions';
 export * from './updates';
+export * from './diff';
