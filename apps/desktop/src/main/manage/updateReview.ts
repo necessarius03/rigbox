@@ -15,16 +15,28 @@ import {
 import { isExecutable, listFiles, localPluginDir, MAX_TEXT } from '../explore/catalog';
 import { asText, riskOf, scanText, sortHits } from '../explore/riskScan';
 import { fetchSkillsSh, REPO_RE } from '../explore/skillsSh';
+import { fetchGithubFolder, gitBlobSha, type GithubFile } from '../explore/githubFolder';
 
 // Before an update: the installed files next to the ones the update would bring, so a package that
 // was clean when it was installed cannot slip a script or a hook in later without being seen.
 
 /** One side of the comparison: each file's text (null for binary or too large) and a content hash. */
 export interface Side {
-  files: Map<string, { text: string | null; hash: string; bytes: number; reason?: FileContent['reason'] }>;
+  files: Map<string, { text: string | null; hash: string; bytes: number; reason?: FileContent['reason']; gitSha?: string }>;
 }
 
 const hashOf = (b: Buffer) => crypto.createHash('sha256').update(b).digest('hex');
+type Entry = Side['files'] extends Map<string, infer E> ? E : never;
+
+/**
+ * One file's entry. Text is hashed with LF line ends: a skill checked out on Windows may have CRLF
+ * where the repo has LF, and that is not a change worth showing.
+ */
+function entryOf(buf: Buffer): Entry {
+  const text = asText(buf);
+  const canon = text === null ? buf : Buffer.from(text.replace(/\r\n/g, '\n'), 'utf8');
+  return { text, hash: hashOf(canon), bytes: buf.length, reason: text === null ? 'binary' : null, gitSha: gitBlobSha(canon) };
+}
 
 /** Reads a folder as one side. Same caps as the install preview. */
 export function readSide(dir: string): Side {
@@ -35,18 +47,31 @@ export function readSide(dir: string): Side {
       files.set(f.path, { text: null, hash: `size:${f.bytes}`, bytes: f.bytes, reason: 'too_large' });
       continue;
     }
-    const buf = fs.readFileSync(full);
-    const text = asText(buf);
-    files.set(f.path, { text, hash: hashOf(buf), bytes: f.bytes, reason: text === null ? 'binary' : null });
+    files.set(f.path, entryOf(fs.readFileSync(full)));
   }
   return { files };
 }
 
 export function textSide(files: Map<string, string>): Side {
   const out: Side['files'] = new Map();
-  for (const [p, text] of files) {
-    const buf = Buffer.from(text, 'utf8');
-    out.set(p, { text, hash: hashOf(buf), bytes: buf.length, reason: null });
+  for (const [p, text] of files) out.set(p, entryOf(Buffer.from(text, 'utf8')));
+  return { files: out };
+}
+
+/** The GitHub side; files GitHub has the same as the installed copy are taken from it, not downloaded. */
+export function githubSide(files: GithubFile[], old: Side): Side {
+  const out: Side['files'] = new Map();
+  for (const f of files) {
+    const same = f.same ? old.files.get(f.path) : undefined;
+    if (same) {
+      out.set(f.path, same);
+      continue;
+    }
+    if (!f.data) {
+      out.set(f.path, { text: null, hash: `size:${f.bytes}`, bytes: f.bytes, reason: 'too_large' });
+      continue;
+    }
+    out.set(f.path, entryOf(f.data));
   }
   return { files: out };
 }
@@ -99,9 +124,21 @@ export class UpdateReviewer {
     let audits: SkillAudit[] = [];
     if (p.sourceKind === 'skills_sh') {
       if (!REPO_RE.test(p.sourceLocator)) throw new Error('unknown source repo');
-      const got = await fetchSkillsSh(p.sourceLocator, p.name, this.deps.fetch);
-      next = got.files.size ? textSide(got.files) : null;
-      audits = got.preview.audits;
+      let failure: unknown = null;
+      try {
+        const got = await fetchSkillsSh(p.sourceLocator, p.name, this.deps.fetch);
+        next = got.files.size ? textSide(got.files) : null;
+        audits = got.preview.audits;
+      } catch (e) {
+        failure = e;
+      }
+      // skills.sh does not serve every skill it lists; the lock says where the folder is on GitHub.
+      if (!next && p.update?.via === 'github_tree') {
+        const local = new Map([...old.files].flatMap(([rel, x]) => (x.gitSha ? [[rel, x.gitSha] as [string, string]] : [])));
+        next = githubSide(await fetchGithubFolder(p.update.repo, p.update.path, local, this.deps.fetch), old);
+      } else if (failure) {
+        throw failure;
+      }
     } else if (p.sourceKind === 'claude_marketplace') {
       const dir = localPluginDir(this.deps.home, `claude:${p.name}@${p.sourceLocator}`);
       next = dir ? readSide(dir) : null;
