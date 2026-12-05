@@ -51,3 +51,11 @@ export function worstByPackage(findings: Finding[]): Map<string, Finding['severi
   }
   return m;
 }
+
+/** A finding in a few words, for places with little room (the detail facts, the bell). */
+export function findingShort(t: TFunction, f: Finding): string {
+  if (f.kind === 'outdated') return f.params.latest ? t('findingShort.outdated', f.params) : t('findingShort.outdated_github', f.params);
+  if (f.kind === 'duplicate') return t('findingShort.duplicate', { count: f.targets.length });
+  if (f.kind === 'orphan_plugin') return t(`findingShort.orphan_plugin_${f.params.reason}`);
+  return t(`findingShort.${f.kind}`, f.params);
+}
