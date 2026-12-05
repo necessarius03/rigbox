@@ -59,7 +59,18 @@ export interface InstalledPackage {
   skills: SkillComponent[];
   scope: InstallScope;
   project: ProjectRef | null;
+  /** How to tell whether a newer version exists; absent when there is no way to know. */
+  update?: UpdateSource;
 }
+
+/**
+ * What an update check compares against.
+ * - github_tree: a skills.sh skill: its folder's git tree hash at install time, against the repo's HEAD now.
+ * - marketplace: a Claude Code plugin: what the marketplace's local clone lists now, read during the scan.
+ */
+export type UpdateSource =
+  | { via: 'github_tree'; repo: string; path: string; hash: string }
+  | { via: 'marketplace'; latestVersion: string | null; latestCommit: string | null; installedCommit: string | null };
 
 export type FindingKind =
   | 'duplicate'
@@ -67,7 +78,8 @@ export type FindingKind =
   | 'broken_link'
   | 'orphan_plugin'
   | 'weak_description'
-  | 'parse_error';
+  | 'parse_error'
+  | 'outdated';
 
 export type Severity = 'info' | 'warn' | 'high';
 
