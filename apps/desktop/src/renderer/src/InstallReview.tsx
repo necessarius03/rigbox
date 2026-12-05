@@ -450,18 +450,38 @@ export function CommandLines({ lines }: { lines: string[] }) {
 }
 
 const BINARY = /\.(exe|dll|so|dylib|bin|node|wasm|jar|pyc|class)$/i;
-const KIND: [RegExp, 'md' | 'sh' | 'py' | 'js' | 'json' | 'other'][] = [
-  [/\.(md|mdx|txt)$/i, 'md'],
-  [/\.(sh|bash|zsh|ps1|bat|cmd)$/i, 'sh'],
-  [/\.py$/i, 'py'],
-  [/\.(js|mjs|cjs|ts|tsx|jsx)$/i, 'js'],
-  [/\.(json|toml|ya?ml)$/i, 'json'],
+/** File type → icon class and its short label. First match wins; names before extensions. */
+const KIND: [RegExp, string, string][] = [
+  [/(^|\/)(LICEN[CS]E|COPYING|NOTICE)(\.[a-z]+)?$/i, 'lic', '§'],
+  [/(^|\/)(Dockerfile|Makefile)$/i, 'sh', '$'],
+  [/\.(md|mdx)$/i, 'md', 'M'],
+  [/\.(txt|rst|log)$/i, 'txt', 'T'],
+  [/\.(sh|bash|zsh|fish|ps1|psm1|bat|cmd)$/i, 'sh', '$'],
+  [/\.py$/i, 'py', 'Py'],
+  [/\.(ts|tsx|mts|cts)$/i, 'ts', 'TS'],
+  [/\.(js|mjs|cjs|jsx)$/i, 'js', 'JS'],
+  [/\.(css|scss|sass|less)$/i, 'css', '#'],
+  [/\.(html?|vue|svelte)$/i, 'html', '<>'],
+  [/\.json[c5]?$/i, 'json', '{}'],
+  [/\.(ya?ml|toml|ini|cfg|conf|env)$/i, 'cfg', '≡'],
+  [/\.(xml|xsd|xsl|plist)$/i, 'xml', '<>'],
+  [/\.(csv|tsv|xlsx?)$/i, 'csv', '⊞'],
+  [/\.svg$/i, 'svg', 'Sv'],
+  [/\.(png|jpe?g|gif|webp|ico|icns|bmp|avif)$/i, 'img', '▣'],
+  [/\.(woff2?|ttf|otf|eot)$/i, 'font', 'Aa'],
+  [/\.(rb)$/i, 'rb', 'Rb'],
+  [/\.(go)$/i, 'go', 'Go'],
+  [/\.(rs)$/i, 'rs', 'Rs'],
+  [/\.(java|kt|swift|c|h|cc|cpp|hpp|cs)$/i, 'src', '{ }'],
+  [/\.(sql|db|sqlite)$/i, 'db', 'DB'],
+  [/\.(zip|tar|gz|tgz|7z|rar)$/i, 'zip', 'Zp'],
+  [/\.(pdf|docx?|pptx?)$/i, 'doc', 'D'],
+  [BINARY, 'bin', '01'],
 ];
 
 /** A small coloured file icon, by type: scripts stand out from documents. */
 export function FileIcon({ path }: { path: string }) {
-  const kind = KIND.find(([re]) => re.test(path))?.[1] ?? 'other';
-  const label = { md: 'M', sh: '$', py: 'Py', js: 'JS', json: '{}', other: '' }[kind];
+  const [, kind, label] = KIND.find(([re]) => re.test(path)) ?? [null, 'other', '·'];
   return (
     <span className={`ficon ${kind}`} aria-hidden>
       {label}
