@@ -25,6 +25,7 @@ export async function runCapture(win: BrowserWindow, outDir: string, scenario?: 
   if (scenario === 'review') return reviewScenario(outDir, shot, js, click, wait);
   if (scenario === 'readme') return readmeScenario(win, shot, js, click, wait);
   if (scenario === 'dropdowns') return dropdownScenario(win, shot, js, click, wait);
+  if (scenario === 'updates') return updatesScenario(win, shot, js, click, wait);
   await wait(1500);
   await shot('library-light');
   // The window itself must never scroll: only lists and panels inside it.
@@ -206,6 +207,38 @@ async function readmeScenario(
   await click('.segmented button', 3); // Needs a look
   await pick('.row', 'xlsx');
   await shot('library-dark');
+  app.quit();
+}
+
+/**
+ * Updates: the Updates tab, a plugin's update note, and the Settings section. Needs the demo home
+ * and a userData/updates.json holding a newer tree hash for anthropics/skills.
+ */
+async function updatesScenario(
+  win: BrowserWindow,
+  shot: (n: string) => Promise<void>,
+  js: Js,
+  click: (sel: string, i?: number) => Promise<unknown>,
+  wait: (ms: number) => Promise<unknown>,
+): Promise<void> {
+  const pick = (sel: string, text: string) =>
+    js(`[...document.querySelectorAll(${JSON.stringify(sel)})].find((r) => r.textContent.includes(${JSON.stringify(text)}))?.click()`);
+  await js(`window.api.setSettings({ language: 'en', theme: 'light' })`);
+  win.webContents.reload();
+  await wait(2500);
+  await pick('.segmented button', 'Updates');
+  await pick('.row', 'commit-helper');
+  await shot('u1-updates-plugin');
+  await pick('.row', 'xlsx');
+  await shot('u2-updates-skill');
+  await click('.rail-item[title="Settings"]');
+  await wait(800);
+  await shot('u3-settings');
+  await js(`window.api.setSettings({ language: 'vi', theme: 'dark' })`);
+  win.webContents.reload();
+  await wait(2500);
+  await pick('.segmented button', 'Bản mới');
+  await shot('u4-updates-dark-vi');
   app.quit();
 }
 
