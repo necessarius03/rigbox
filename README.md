@@ -12,7 +12,7 @@ The interface is in English and Vietnamese, with light and dark themes.
 
 ![The Library: every skill and plugin for Claude Code and Codex, with a detail panel](docs/screenshots/library.png)
 
-> Status: early. Developed and tested on Windows. macOS and Linux builds are not tested yet, and there are no installers yet: run it from source.
+> Status: early (0.0.x). Developed and tested on Windows. The macOS and Linux builds are made by CI but have had little testing.
 
 ## What it does
 
@@ -42,7 +42,25 @@ The static scan only matches text patterns. It runs nothing, and a clean result 
 
 Planned: a Skill Studio to write and improve skills with Claude, and publishing your own skills to GitHub.
 
-## Run it
+## Install
+
+Download the installer for your system from [Releases](https://github.com/necessarius03/rigbox/releases):
+
+| System | File |
+| --- | --- |
+| Windows | `Rigbox-<version>-win-x64.exe` |
+| macOS (Apple silicon / Intel) | `Rigbox-<version>-mac-arm64.dmg` / `Rigbox-<version>-mac-x64.dmg` |
+| Linux | `Rigbox-<version>-linux-x86_64.AppImage` or `Rigbox-<version>-linux-amd64.deb` |
+
+The builds are not code-signed yet, so the system warns the first time you open them:
+
+- **Windows:** SmartScreen says it protected your PC. Click **More info**, then **Run anyway**.
+- **macOS:** the app is blocked as coming from an unidentified developer. Right-click Rigbox in Applications and choose **Open**, or run `xattr -dr com.apple.quarantine /Applications/Rigbox.app`.
+- **Linux:** make the AppImage executable with `chmod +x` before running it.
+
+Each push to `main` also builds installers, kept for 7 days under the **Artifacts** of that run in the Actions tab.
+
+## Run from source
 
 You need Node.js 22.13 or later (for the built-in `node:sqlite`), and Claude Code and/or Codex installed if you want to manage them.
 
@@ -58,6 +76,7 @@ Other scripts:
 | `npm test` | Unit tests (Vitest) |
 | `npm run typecheck` | TypeScript checks for every package |
 | `npm run build` | Production build into `apps/desktop/out` |
+| `npm run dist -w @rigbox/desktop` | Build an installer for the current system into `apps/desktop/dist` |
 | `npm run icons -w @rigbox/desktop` | Regenerate the app icons from `apps/desktop/build/icon.svg` |
 
 To regenerate the screenshots in `docs/screenshots`, build a demo home and run the capture scenario from `apps/desktop`:
