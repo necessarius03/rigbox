@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SignPath artifact configuration "app": the unpacked Windows app (electron-builder --dir), signed
+     before the installer is built so the installed Rigbox.exe carries the signature too. Only our own
+     executable is signed; Electron's DLLs are left as they ship. Paste into the SignPath project. -->
+<artifact-configuration xmlns="http://signpath.io/artifact-configuration/v1">
+  <zip-file>
+    <pe-file path="Rigbox.exe" product-name="Rigbox">
+      <authenticode-sign/>
+    </pe-file>
+  </zip-file>
+</artifact-configuration>
