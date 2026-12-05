@@ -89,7 +89,7 @@ async function manageScenario(
   // Fix a missing link from the finding.
   await pick('find-skills');
   await shot('m3-missing-link');
-  await click('.detail .note-actions .strong');
+  await click('.detail .issue-actions .strong');
   await wait(1500);
   await shot('m4-linked-toast');
   // Delete a hand-made skill: confirm dialog, then run.
@@ -231,9 +231,17 @@ async function updatesScenario(
   await shot('u1-updates-plugin');
   await pick('.row', 'xlsx');
   await shot('u2-updates-skill');
+  // The bell: everything new in one list; an entry opens its package in the Library.
+  await click('.bell-wrap .tb-btn');
+  await wait(900);
+  await shot('u0-bell');
+  await click('.notify .n-item', 2);
+  await wait(400);
+  await shot('u0-bell-picked');
+  await pick('.segmented button', 'Updates');
   // The review before an update. Never press its Update button: it would run the real CLI.
   await pick('.row', 'commit-helper');
-  await click('.detail .note-actions .strong');
+  await click('.detail .issue-actions .strong');
   await wait(1500);
   await shot('u5-review-plugin');
   await pick('.review-files button', 'SKILL.md');
