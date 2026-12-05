@@ -6,12 +6,12 @@ import { AGENT_ICON, bySeverity, findingText, sourceLabel, statusOf, worstByPack
 import { MoreIcon, SearchIcon } from './Icons';
 import { Select } from './Select';
 
-type Filter = 'all' | Agent | 'attention';
+type Filter = 'all' | Agent | 'attention' | 'updates';
 /** 'all', 'user', or a project key. */
 export type Scope = string;
 
 const sevRank = (s?: Finding['severity']) => (s === 'high' ? 0 : s === 'warn' ? 1 : s === 'info' ? 2 : 3);
-const FILTERS: Filter[] = ['all', 'claude-code', 'codex', 'attention'];
+const FILTERS: Filter[] = ['all', 'claude-code', 'codex', 'attention', 'updates'];
 
 interface Props {
   library: ScanResult | null;
@@ -42,7 +42,9 @@ export function Library({ library, error, scope, busy, onScope, onAction, onDism
   const all = library?.packages ?? [];
   const packages = useMemo(() => all.filter((p) => inScope(p, scope)), [all, scope]);
   const findings = useMemo(() => [...(library?.findings ?? [])].sort(bySeverity), [library]);
-  const worst = useMemo(() => worstByPackage(findings), [findings]);
+  // An update is news, not a problem: it gets its own tab and tag, not the attention dot.
+  const worst = useMemo(() => worstByPackage(findings.filter((f) => f.kind !== 'outdated')), [findings]);
+  const outdated = useMemo(() => new Set(findings.filter((f) => f.kind === 'outdated').flatMap((f) => f.targets)), [findings]);
 
   // Ctrl/Cmd+K focuses search.
   useEffect(() => {
@@ -86,18 +88,26 @@ export function Library({ library, error, scope, busy, onScope, onAction, onDism
       'claude-code': packages.filter((p) => p.agents.includes('claude-code')).length,
       codex: packages.filter((p) => p.agents.includes('codex')).length,
       attention: packages.filter((p) => worst.has(p.key)).length,
+      updates: packages.filter((p) => outdated.has(p.key)).length,
     }),
-    [packages, worst],
+    [packages, worst, outdated],
   );
 
   const rows = useMemo(
     () =>
       packages
-        .filter((p) => (filter === 'all' ? true : filter === 'attention' ? worst.has(p.key) : p.agents.includes(filter)))
+        .filter((p) =>
+          filter === 'all' ? true : filter === 'attention' ? worst.has(p.key) : filter === 'updates' ? outdated.has(p.key) : p.agents.includes(filter),
+        )
         .filter((p) => !hits || hits.has(p.key))
         .sort((a, b) => (filter === 'attention' ? sevRank(worst.get(a.key)) - sevRank(worst.get(b.key)) : 0) || order(a, b)),
-    [packages, filter, hits, worst],
+    [packages, filter, hits, worst, outdated],
   );
+
+  // The updates tab goes away once everything is up to date.
+  useEffect(() => {
+    if (filter === 'updates' && counts.updates === 0) setFilter('all');
+  }, [filter, counts.updates]);
 
   // A filter, scope or search that hides the selected item moves the detail to the first row.
   // Not on every change of rows: "see other copies" may select a copy the filter hides.
@@ -127,7 +137,7 @@ export function Library({ library, error, scope, busy, onScope, onAction, onDism
 
       <div className="filters">
         <div className="segmented" role="tablist" aria-label={t('library.title')}>
-          {FILTERS.map((f) => (
+          {FILTERS.filter((f) => f !== 'updates' || counts.updates > 0).map((f) => (
             <button key={f} type="button" role="tab" aria-selected={filter === f} onClick={() => setFilter(f)}>
               {f === 'attention' && counts.attention > 0 && <i className="dot" aria-hidden />}
               {t(`library.filters.${f}`)}
@@ -163,7 +173,7 @@ export function Library({ library, error, scope, busy, onScope, onAction, onDism
           </div>
           <div className="tbody" role="listbox" aria-label={t('library.title')}>
             {rows.map((p) => (
-              <Row key={p.key} p={p} severity={worst.get(p.key)} selected={current?.key === p.key} showProject={scope === 'all'} onPick={() => setSelected(p.key)} />
+              <Row key={p.key} p={p} severity={worst.get(p.key)} outdated={outdated.has(p.key)} selected={current?.key === p.key} showProject={scope === 'all'} onPick={() => setSelected(p.key)} />
             ))}
             {rows.length === 0 && library && <div className="empty">{packages.length ? t('library.empty') : t('library.emptyAll')}</div>}
             {/* Findings that are not about one package (broken links, unreadable files). */}
@@ -197,7 +207,16 @@ export function Library({ library, error, scope, busy, onScope, onAction, onDism
   );
 }
 
-function Row({ p, severity, selected, showProject, onPick }: { p: InstalledPackage; severity?: Finding['severity']; selected: boolean; showProject: boolean; onPick(): void }) {
+interface RowProps {
+  p: InstalledPackage;
+  severity?: Finding['severity'];
+  outdated: boolean;
+  selected: boolean;
+  showProject: boolean;
+  onPick(): void;
+}
+
+function Row({ p, severity, outdated, selected, showProject, onPick }: RowProps) {
   const { t } = useTranslation();
   const status = statusOf(p);
   const sub = p.kind === 'plugin' ? `${t('kind.plugin')} · ${t('library.skills', { count: p.skills.length })}` : t('kind.skill');
@@ -208,6 +227,7 @@ function Row({ p, severity, selected, showProject, onPick }: { p: InstalledPacka
           {severity && <i className={`dot ${severity}`} aria-hidden />}
           {p.name}
           {showProject && p.project && <span className="tag">{p.project.name}</span>}
+          {outdated && <span className="tag update">{t('library.updateTag')}</span>}
         </b>
         <small>{sub}</small>
       </span>
@@ -337,6 +357,11 @@ function Detail({ p, all, findings, busy, onAction, onDismiss, onSelect }: Detai
         <div key={f.fingerprint} className={`note ${f.severity}`}>
           {findingText(t, f)}
           <div className="note-actions text">
+            {f.kind === 'outdated' && actions.includes('update') && (
+              <button type="button" className="strong" disabled={busy} onClick={() => act('update')}>
+                {t('findingAction.update')}
+              </button>
+            )}
             {f.kind === 'missing_link' && fixLink && (
               <button type="button" className="strong" disabled={busy} onClick={() => act('link_claude')}>
                 {t('findingAction.fixLink')}

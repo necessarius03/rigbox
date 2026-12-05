@@ -27,6 +27,9 @@ export function findingText(t: TFunction, f: Finding): string {
         count: f.targets.length,
         origin: f.params.origin ? t('finding.duplicateOrigin', { origin: f.params.origin }) : '',
       });
+    case 'outdated':
+      // skills.sh has no version numbers: only "changed since your copy".
+      return t(f.params.latest ? 'finding.outdated' : 'finding.outdated_github', f.params);
     case 'orphan_plugin':
       return t(`finding.orphan_plugin_${f.params.reason}`, f.params);
     default:

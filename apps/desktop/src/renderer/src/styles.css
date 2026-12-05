@@ -292,6 +292,7 @@ h1 { margin: 0; font-size: 30px; font-weight: 700; letter-spacing: -.022em; }
 .select-opt.active .check { color: var(--on-accent); }
 .filters { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; }
 .tag { font-size: 11px; padding: 1px 7px; border-radius: 999px; background: rgba(var(--acc), .1); color: var(--accent); font-weight: 500; white-space: nowrap; }
+.tag.update { background: var(--accent); color: #fff; }
 .hist { display: flex; flex-direction: column; }
 .hist-row { display: flex; align-items: center; gap: 12px; padding: 0 16px; height: 44px; border-top: 1px solid rgba(var(--line), .08); font-size: 13px; }
 .hist-row:first-child { border-top: 0; }
