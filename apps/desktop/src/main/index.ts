@@ -1,0 +1,269 @@
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { app, BrowserWindow, dialog, ipcMain, nativeTheme, shell } from 'electron';
+import { z } from 'zod';
+import type { ScanResult } from '@rigbox/shared';
+import { loadOrCreateDevice, type DeviceInfo } from './device';
+import { migrateDataDir } from './migrate';
+import { IndexDb } from './index-db';
+import { scan } from './scanner';
+import { SettingsStore, settingsPatchSchema, type Settings } from './settings';
+import { watchFolders, watchTargets } from './watch';
+import { Manager } from './manage/service';
+import { LocalFileStateStore } from './state/store';
+import { runCapture } from './capture';
+import { listClaudeCatalog, listCodexCatalog, localFile, previewLocal } from './explore/catalog';
+import { installPlan, installRequestSchema } from './explore/install';
+import { describeStep } from './manage/actions';
+import { previewSkillsSh, searchSkillsSh, skillsShFile } from './explore/skillsSh';
+
+const here = path.dirname(fileURLToPath(import.meta.url));
+/** The taskbar and window icon (build/, made by `npm run icons`). macOS takes the Dock icon from the app bundle. */
+const windowIcon = (): string | undefined => {
+  if (process.platform === 'darwin') return undefined;
+  const file = path.join(here, '../../build', process.platform === 'win32' ? 'icon.ico' : 'icon.png');
+  return fs.existsSync(file) ? file : undefined;
+};
+let win: BrowserWindow | null = null;
+let db: IndexDb;
+let device: DeviceInfo;
+let settings: SettingsStore;
+let last: ScanResult | null = null;
+let manager: Manager;
+let stopWatching: () => void = () => {};
+
+// Dev-only: capture runs can point the app at a fixture home so actions never touch the real one.
+const home = !app.isPackaged && process.env.SKM_CAPTURE && process.env.SKM_HOME ? process.env.SKM_HOME : os.homedir();
+const dataDir = () => app.getPath('userData');
+const indexFile = () => path.join(dataDir(), 'index.db');
+
+// The Windows caption buttons sit on the page background, or on the dimmed overlay while a dialog
+// is open (the overlay colour from styles.css, blended over the page background).
+const TITLEBAR = {
+  light: { color: '#ffffff', modal: '#eaeaee', symbolColor: '#1d1d1f' },
+  dark: { color: '#1e1e1e', modal: '#121213', symbolColor: '#f5f5f7' },
+};
+let modalOpen = false;
+
+function applyTheme(s: Settings): void {
+  nativeTheme.themeSource = s.theme;
+  const dark = s.theme === 'dark' || (s.theme === 'system' && nativeTheme.shouldUseDarkColors);
+  const c = TITLEBAR[dark ? 'dark' : 'light'];
+  if (win && process.platform !== 'darwin') win.setTitleBarOverlay({ color: modalOpen ? c.modal : c.color, symbolColor: c.symbolColor, height: 40 });
+}
+
+function rescan(): ScanResult {
+  last = scan({ home, deviceId: device.deviceId, projects: settings.get().projects });
+  db.save(last);
+  return last;
+}
+
+const current = (): ScanResult => last ?? db.load() ?? rescan();
+
+/** What the renderer sees: the scan minus findings the user dismissed. */
+function view(r: ScanResult): ScanResult {
+  const hidden = manager.dismissed();
+  const findings = r.findings.filter((f) => !hidden.has(f.fingerprint));
+  return { ...r, findings, dismissedCount: r.findings.length - findings.length };
+}
+
+/** Rescan and push the result to the window. */
+function rescanAndNotify(): ScanResult {
+  const r = view(rescan());
+  win?.webContents.send('library:changed', r);
+  return r;
+}
+
+function restartWatcher(): void {
+  stopWatching();
+  stopWatching = watchFolders(watchTargets(home, current().projects.map((p) => p.path)), rescanAndNotify);
+}
+
+function openIndex(): IndexDb {
+  try {
+    return new IndexDb(indexFile());
+  } catch (e) {
+    // The index is a cache: if it is unreadable, start over rather than fail.
+    console.error('index unreadable, rebuilding', e);
+    for (const ext of ['', '-wal', '-shm']) fs.rmSync(indexFile() + ext, { force: true });
+    return new IndexDb(indexFile());
+  }
+}
+
+function registerIpc(): void {
+  const str = z.string().max(500);
+
+  ipcMain.handle('library:get', () => view(current()));
+  ipcMain.handle('library:scan', () => view(rescan()));
+  ipcMain.handle('library:search', (_e, q: unknown) => db.search(str.parse(q)));
+  ipcMain.handle('shell:openPath', async (_e, p: unknown) => {
+    const target = str.parse(p);
+    // Only folders the last scan reported; the renderer never names arbitrary paths.
+    const r = current();
+    const known = r.packages.some((pkg) => pkg.installPath === target) || r.projects.some((p) => p.path === target);
+    if (!known) throw new Error('unknown path');
+    const err = await shell.openPath(target);
+    if (err) throw new Error(err);
+  });
+  ipcMain.handle('device:get', () => ({ ...device, indexPath: indexFile(), dataDir: dataDir() }));
+  ipcMain.handle('settings:get', () => settings.get());
+  ipcMain.handle('window:modal', (_e, open: unknown) => {
+    modalOpen = z.boolean().parse(open);
+    applyTheme(settings.get());
+  });
+  ipcMain.handle('settings:set', (_e, patch: unknown) => {
+    const next = settings.update(settingsPatchSchema.parse(patch));
+    applyTheme(next);
+    return next;
+  });
+  ipcMain.handle('explore:list', (_e, source: unknown) =>
+    z.enum(['claude', 'codex']).parse(source) === 'claude' ? listClaudeCatalog(home) : listCodexCatalog(home),
+  );
+  ipcMain.handle('explore:search', (_e, q: unknown) => searchSkillsSh(z.string().max(100).parse(q)));
+  ipcMain.handle('explore:preview', (_e, id: unknown) => {
+    const v = str.parse(id);
+    const sh = /^skills_sh:([^/]+\/[^/]+)\/([^/]+)$/.exec(v);
+    return sh ? previewSkillsSh(sh[1]!, sh[2]!) : previewLocal(home, v);
+  });
+  // Installs: main resolves the project and builds the commands; the renderer only names them.
+  const planInstall = (raw: unknown) => {
+    const req = installRequestSchema.parse(raw);
+    // Marketplace installs must name something the catalog actually lists.
+    if (req.source !== 'skills_sh') {
+      const list = req.source === 'claude' ? listClaudeCatalog(home) : listCodexCatalog(home);
+      if (!list.some((i) => i.id === `${req.source}:${req.name}@${req.market}`)) throw new Error('not in catalog');
+    }
+    const key = req.source === 'codex' ? undefined : req.project;
+    const project = key ? current().projects.find((p) => p.key === key) : null;
+    if (key && !project) throw new Error('unknown project; rescan');
+    return installPlan(req, project ?? null);
+  };
+  ipcMain.handle('explore:installPlan', (_e, raw: unknown) => planInstall(raw).steps.map(describeStep));
+  ipcMain.handle('explore:install', async (_e, raw: unknown) => {
+    return manager.runPlan(planInstall(raw)); // records it in History and rescans
+  });
+  ipcMain.handle('explore:file', (_e, id: unknown, file: unknown) => {
+    const v = str.parse(id);
+    const f = z.string().min(1).max(500).parse(file);
+    const sh = /^skills_sh:([^/]+\/[^/]+)\/([^/]+)$/.exec(v);
+    return sh ? skillsShFile(sh[1]!, sh[2]!, f) : localFile(home, v, f);
+  });
+  ipcMain.handle('index:rebuild', () => {
+    db.close();
+    for (const ext of ['', '-wal', '-shm']) fs.rmSync(indexFile() + ext, { force: true });
+    db = openIndex();
+    last = null;
+    return view(rescan());
+  });
+
+  // Managing installed packages. The renderer names a package key or finding; main builds the plan.
+  const actionReq = z.union([
+    z.object({ kind: z.enum(['enable', 'disable', 'update', 'uninstall', 'link_claude', 'delete']), key: str }).strict(),
+    z.object({ kind: z.literal('remove_broken_link'), fingerprint: str }).strict(),
+  ]);
+  ipcMain.handle('manage:preview', (_e, raw: unknown) => manager.preview(actionReq.parse(raw)));
+  ipcMain.handle('manage:run', (_e, raw: unknown) => manager.run(actionReq.parse(raw)));
+  ipcMain.handle('manage:undo', (_e, id: unknown) => manager.undo(str.parse(id)));
+  ipcMain.handle('manage:history', () => manager.history());
+  ipcMain.handle('findings:dismiss', (_e, fp: unknown) => {
+    manager.dismiss(str.parse(fp));
+    return view(current());
+  });
+  ipcMain.handle('findings:restore', () => {
+    manager.restoreDismissed();
+    return view(current());
+  });
+
+  // Project folders.
+  ipcMain.handle('projects:add', async () => {
+    const opts = { title: 'Project', properties: ['openDirectory' as const] };
+    const res = win ? await dialog.showOpenDialog(win, opts) : await dialog.showOpenDialog(opts);
+    const dir = res.canceled ? undefined : res.filePaths[0];
+    if (!dir) return { settings: settings.get(), library: view(current()) };
+    const projects = settings.get().projects;
+    if (!projects.some((p) => path.resolve(p).toLowerCase() === path.resolve(dir).toLowerCase())) {
+      settings.setProjects([...projects, dir]);
+    }
+    const library = rescanAndNotify();
+    restartWatcher();
+    return { settings: settings.get(), library };
+  });
+  ipcMain.handle('projects:remove', (_e, dir: unknown) => {
+    const target = str.parse(dir);
+    settings.setProjects(settings.get().projects.filter((p) => p !== target));
+    const library = rescanAndNotify();
+    restartWatcher();
+    return { settings: settings.get(), library };
+  });
+}
+
+function createWindow(): void {
+  const s = settings.get();
+  const dark = s.theme === 'dark' || (s.theme === 'system' && nativeTheme.shouldUseDarkColors);
+  win = new BrowserWindow({
+    width: 1360,
+    height: 880,
+    minWidth: 960,
+    minHeight: 600,
+    show: false,
+    title: 'Rigbox',
+    ...(windowIcon() ? { icon: windowIcon() } : {}),
+    backgroundColor: dark ? '#1e1e1e' : '#ffffff',
+    titleBarStyle: 'hidden',
+    ...(process.platform === 'darwin' ? {} : { titleBarOverlay: { color: TITLEBAR[dark ? 'dark' : 'light'].color, symbolColor: TITLEBAR[dark ? 'dark' : 'light'].symbolColor, height: 40 } }),
+    webPreferences: {
+      preload: path.join(here, '../preload/index.cjs'),
+      sandbox: true,
+      contextIsolation: true,
+      nodeIntegration: false,
+      webSecurity: true,
+    },
+  });
+  win.once('ready-to-show', () => win?.show());
+  // No pop-ups, no navigation away from the app.
+  win.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
+  win.webContents.on('will-navigate', (e) => e.preventDefault());
+
+  if (process.env.ELECTRON_RENDERER_URL) void win.loadURL(process.env.ELECTRON_RENDERER_URL);
+  else void win.loadFile(path.join(here, '../renderer/index.html'));
+}
+
+const captureDir = !app.isPackaged ? process.env.SKM_CAPTURE : undefined;
+app.setName('Rigbox');
+if (captureDir) app.setPath('userData', path.join(captureDir, 'userData'));
+else {
+  // Data lives in %APPDATA%/Rigbox; bring it over from the folder the app used before its rename.
+  const appData = app.getPath('appData');
+  const dir = path.join(appData, 'Rigbox');
+  app.setPath('userData', dir);
+  migrateDataDir(path.join(appData, '@skill-manager', 'desktop'), dir);
+}
+
+app.whenReady().then(() => {
+  device = loadOrCreateDevice(dataDir());
+  settings = new SettingsStore(dataDir());
+  nativeTheme.themeSource = settings.get().theme;
+  db = openIndex();
+  manager = new Manager({
+    home,
+    dataDir: dataDir(),
+    deviceId: device.deviceId,
+    state: new LocalFileStateStore(path.join(dataDir(), 'state')),
+    current,
+    rescan: rescanAndNotify,
+  });
+  registerIpc();
+  createWindow();
+  if (captureDir && win) win.webContents.once('did-finish-load', () => void runCapture(win!, captureDir, process.env.SKM_SCENARIO));
+
+  // Re-scan when an agent's or a project's folders change (an install from the CLI, a skills.sh update…).
+  restartWatcher();
+  nativeTheme.on('updated', () => applyTheme(settings.get()));
+});
+
+app.on('window-all-closed', () => {
+  db?.close();
+  app.quit();
+});
