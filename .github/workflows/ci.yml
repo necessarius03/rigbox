@@ -37,3 +37,9 @@ jobs:
       - run: npm run typecheck
       - run: npm test
       - run: npm run build
+
+  # Installers for every push to main, kept for 7 days under the run's Artifacts.
+  package:
+    needs: check
+    if: github.event_name == 'push'
+    uses: ./.github/workflows/package.yml
