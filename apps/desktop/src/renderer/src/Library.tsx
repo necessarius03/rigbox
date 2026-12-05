@@ -1,9 +1,10 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { actionsFor, DESTRUCTIVE, type ActionKind, type Agent, type Finding, type InstalledPackage, type ScanResult } from '@rigbox/shared';
 import type { RunAction } from './Actions';
 import { AGENT_ICON, bySeverity, findingText, sourceLabel, statusOf, worstByPackage } from './format';
 import { MoreIcon, SearchIcon } from './Icons';
+import { Select } from './Select';
 
 type Filter = 'all' | Agent | 'attention';
 /** 'all', 'user', or a project key. */
@@ -36,6 +37,7 @@ export function Library({ library, error, scope, busy, onScope, onAction, onDism
   const [hits, setHits] = useState<Set<string> | null>(null);
   const [selected, setSelected] = useState<string | null>(null);
   const searchRef = useRef<HTMLInputElement>(null);
+  const scopeLabel = useId();
 
   const all = library?.packages ?? [];
   const packages = useMemo(() => all.filter((p) => inScope(p, scope)), [all, scope]);
@@ -128,16 +130,19 @@ export function Library({ library, error, scope, busy, onScope, onAction, onDism
           ))}
         </div>
         {(library?.projects.length ?? 0) > 0 && (
-          <label className="field-inline">
-            {t('detail.scope')}
-            <select className="select" value={scope} onChange={(e) => onScope(e.target.value)}>
-            <option value="all">{t('scope.all')}</option>
-            <option value="user">{t('scope.user')}</option>
-            {library!.projects.map((p) => (
-              <option key={p.key} value={p.key}>{t('scope.project', { name: p.name })}</option>
-            ))}
-            </select>
-          </label>
+          <div className="field-inline">
+            <span id={scopeLabel}>{t('detail.scope')}</span>
+            <Select
+              labelledBy={scopeLabel}
+              value={scope}
+              onChange={onScope}
+              options={[
+                { value: 'all', label: t('scope.all') },
+                { value: 'user', label: t('scope.user') },
+                ...library!.projects.map((p) => ({ value: p.key, label: t('scope.project', { name: p.name }) })),
+              ]}
+            />
+          </div>
         )}
       </div>
 

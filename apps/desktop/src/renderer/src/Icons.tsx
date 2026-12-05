@@ -39,3 +39,9 @@ export const MoreIcon = () => (
 export const CloseIcon = () => (
   <svg {...base} strokeWidth={2}><path d="M6 6l12 12M18 6 6 18" /></svg>
 );
+export const ChevronIcon = () => (
+  <svg {...base} width={12} height={12} strokeWidth={2.2}><path d="m6 9 6 6 6-6" /></svg>
+);
+export const CheckIcon = () => (
+  <svg {...base} width={14} height={14} strokeWidth={2.4}><path d="m5 12.5 4.5 4.5L19 7.5" /></svg>
+);
