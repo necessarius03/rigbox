@@ -45,6 +45,9 @@ export interface DeviceView {
   dataDir: string;
 }
 
+/** What a menu item asks the window to do. */
+export type MenuCommand = 'rescan' | 'addProject' | 'library' | 'explore' | 'settings';
+
 export interface Api {
   getLibrary(): Promise<ScanResult>;
   scan(): Promise<ScanResult>;
@@ -65,6 +68,9 @@ export interface Api {
   installAppUpdate(): Promise<void>;
   openReleases(): Promise<void>;
   onAppUpdate(cb: (s: AppUpdateState) => void): () => void;
+  /** Opens the application menu at (x, y) in the window (Windows and Linux; macOS has the menu bar). */
+  openMenu(x: number, y: number): Promise<void>;
+  onMenuCommand(cb: (c: MenuCommand) => void): () => void;
   rebuildIndex(): Promise<ScanResult>;
   listCatalog(source: 'claude' | 'codex'): Promise<CatalogItem[]>;
   searchSkillsSh(query: string): Promise<CatalogItem[]>;

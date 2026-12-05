@@ -22,6 +22,7 @@ import { UpdateChecker } from './updates';
 import { AppUpdater, RELEASES } from './appUpdate';
 import { UpdateReviewer } from './manage/updateReview';
 import { resolveBin, runCli } from './cli';
+import { installMenu } from './menu';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 /** The taskbar and window icon (build/, made by `npm run icons`). macOS takes the Dock icon from the app bundle. */
@@ -40,6 +41,10 @@ let updates: UpdateChecker;
 let appUpdater: AppUpdater;
 let appCheckedAt = 0;
 let reviewer: UpdateReviewer;
+let menu: Electron.Menu | null = null;
+const setMenu = (lang: 'vi' | 'en') => {
+  menu = installMenu(lang, () => win);
+};
 const DAY = 24 * 60 * 60_000;
 let stopWatching: () => void = () => {};
 
@@ -133,9 +138,16 @@ function registerIpc(): void {
     modalOpen = z.boolean().parse(open);
     applyTheme(settings.get());
   });
+  // The ☰ button of the title row: the application menu, under the button.
+  ipcMain.handle('app:menu', (_e, x: unknown, y: unknown) => {
+    const at = z.number().int().min(0).max(10_000);
+    if (win && menu) menu.popup({ window: win, x: at.parse(x), y: at.parse(y) });
+  });
   ipcMain.handle('settings:set', (_e, patch: unknown) => {
+    const before = settings.get().language;
     const next = settings.update(settingsPatchSchema.parse(patch));
     applyTheme(next);
+    if (next.language !== before) setMenu(next.language);
     return next;
   });
   ipcMain.handle('explore:list', (_e, source: unknown) =>
@@ -239,7 +251,8 @@ function createWindow(): void {
     ...(windowIcon() ? { icon: windowIcon() } : {}),
     backgroundColor: dark ? '#1e1e1e' : '#ffffff',
     titleBarStyle: 'hidden',
-    ...(process.platform === 'darwin' ? {} : { titleBarOverlay: { color: TITLEBAR[dark ? 'dark' : 'light'].color, symbolColor: TITLEBAR[dark ? 'dark' : 'light'].symbolColor, height: 40 } }),
+    // macOS: the traffic lights centred in the 40px title row, over the 72px rail.
+    ...(process.platform === 'darwin' ? { trafficLightPosition: { x: 10, y: 14 } } : { titleBarOverlay: { color: TITLEBAR[dark ? 'dark' : 'light'].color, symbolColor: TITLEBAR[dark ? 'dark' : 'light'].symbolColor, height: 40 } }),
     webPreferences: {
       preload: path.join(here, '../preload/index.cjs'),
       sandbox: true,
@@ -303,6 +316,7 @@ app.whenReady().then(() => {
   });
   appUpdater = new AppUpdater((s) => win?.webContents.send('app:update', s));
   registerIpc();
+  setMenu(settings.get().language);
   createWindow();
   if (captureDir && win) win.webContents.once('did-finish-load', () => void runCapture(win!, captureDir, process.env.SKM_SCENARIO));
 
