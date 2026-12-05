@@ -85,3 +85,35 @@ export type InstallRequest =
   | { source: 'claude'; name: string; market: string; project?: string }
   | { source: 'codex'; name: string; market: string }
   | { source: 'skills_sh'; repo: string; skill: string; agents: Agent[]; project?: string };
+
+/** How a file differs between the installed version and the one an update would bring. */
+export interface UpdateFile {
+  path: string;
+  status: 'added' | 'removed' | 'changed' | 'same';
+  executable: boolean;
+  /** Size in the new version, or the old one for a removed file. */
+  bytes: number;
+}
+
+/** The review before an update: what changes, and what the scan finds in the new version. */
+export interface UpdatePreview {
+  key: string;
+  name: string;
+  current: string | null;
+  latest: string | null;
+  files: UpdateFile[];
+  /** Scan of the new version. `isNew`: the installed version has no such line. */
+  hits: (ScanHit & { isNew: boolean })[];
+  audits: SkillAudit[];
+  risk: RiskLevel;
+  /** remote_source: the new files are not on this machine, so there is nothing to compare. */
+  note: 'remote_source' | 'no_files' | null;
+  steps: string[];
+}
+
+/** Both sides of one file, for the diff. */
+export interface FileChange {
+  path: string;
+  old: FileContent;
+  new: FileContent;
+}
