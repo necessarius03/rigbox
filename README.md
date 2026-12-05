@@ -58,7 +58,7 @@ The builds are not code-signed yet, so the system warns the first time you open 
 - **macOS:** the app is blocked as coming from an unidentified developer. Right-click Rigbox in Applications and choose **Open**, or run `xattr -dr com.apple.quarantine /Applications/Rigbox.app`.
 - **Linux:** make the AppImage executable with `chmod +x` before running it.
 
-Each push to `main` also builds installers, kept for 7 days under the **Artifacts** of that run in the Actions tab.
+Each push to `main` and each pull request also builds installers, kept for 7 days under the **Artifacts** of that run in the Actions tab.
 
 ## Run from source
 
