@@ -132,6 +132,12 @@ function remember(id: string, download: unknown): void {
   if (contents.size > 20) contents.delete(contents.keys().next().value!);
 }
 
+/** The preview and every downloaded file's text, by path. */
+export async function fetchSkillsSh(repo: string, skill: string, f: Fetch = fetch): Promise<{ preview: CatalogPreview; files: Map<string, string> }> {
+  const preview = await previewSkillsSh(repo, skill, f);
+  return { preview, files: contents.get(preview.id) ?? new Map() };
+}
+
 export async function skillsShFile(repo: string, skill: string, file: string): Promise<FileContent> {
   const id = `skills_sh:${repo}/${skill}`;
   if (!contents.has(id)) await previewSkillsSh(repo, skill);
