@@ -4,7 +4,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { app, BrowserWindow, dialog, ipcMain, nativeTheme, shell } from 'electron';
 import { z } from 'zod';
-import { findUpdates, updateFindings, type ScanResult } from '@rigbox/shared';
+import { actionsFor, findUpdates, updateFindings, type ScanResult } from '@rigbox/shared';
 import { loadOrCreateDevice, type DeviceInfo } from './device';
 import { migrateDataDir } from './migrate';
 import { IndexDb } from './index-db';
@@ -20,6 +20,7 @@ import { describeStep } from './manage/actions';
 import { previewSkillsSh, searchSkillsSh, skillsShFile } from './explore/skillsSh';
 import { UpdateChecker } from './updates';
 import { AppUpdater, RELEASES } from './appUpdate';
+import { UpdateReviewer } from './manage/updateReview';
 import { resolveBin, runCli } from './cli';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
@@ -38,6 +39,7 @@ let manager: Manager;
 let updates: UpdateChecker;
 let appUpdater: AppUpdater;
 let appCheckedAt = 0;
+let reviewer: UpdateReviewer;
 const DAY = 24 * 60 * 60_000;
 let stopWatching: () => void = () => {};
 
@@ -183,6 +185,13 @@ function registerIpc(): void {
   ]);
   ipcMain.handle('manage:preview', (_e, raw: unknown) => manager.preview(actionReq.parse(raw)));
   ipcMain.handle('manage:run', (_e, raw: unknown) => manager.run(actionReq.parse(raw)));
+  // The review before an update: installed files next to the new ones.
+  ipcMain.handle('manage:updatePreview', (_e, key: unknown) => {
+    const p = current().packages.find((x) => x.key === str.parse(key));
+    if (!p || !actionsFor(p).includes('update')) throw new Error('nothing to update; rescan');
+    return reviewer.preview(p);
+  });
+  ipcMain.handle('manage:updateFile', (_e, key: unknown, file: unknown) => reviewer.file(str.parse(key), z.string().min(1).max(500).parse(file)));
   ipcMain.handle('manage:undo', (_e, id: unknown) => manager.undo(str.parse(id)));
   ipcMain.handle('manage:history', () => manager.history());
   ipcMain.handle('findings:dismiss', (_e, fp: unknown) => {
@@ -286,6 +295,11 @@ app.whenReady().then(() => {
       win?.webContents.send('updates:status', updates.status());
       win?.webContents.send('library:changed', view(current()));
     },
+  });
+  reviewer = new UpdateReviewer({
+    home,
+    trees: () => updates.trees(),
+    steps: (p) => manager.preview({ kind: 'update', key: p.key }),
   });
   appUpdater = new AppUpdater((s) => win?.webContents.send('app:update', s));
   registerIpc();

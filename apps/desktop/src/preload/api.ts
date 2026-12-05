@@ -1,4 +1,15 @@
-import type { ActionRequest, ActionResult, CatalogItem, CatalogPreview, FileContent, HistoryEntry, InstallRequest, ScanResult } from '@rigbox/shared';
+import type {
+  ActionRequest,
+  ActionResult,
+  CatalogItem,
+  CatalogPreview,
+  FileChange,
+  FileContent,
+  HistoryEntry,
+  InstallRequest,
+  ScanResult,
+  UpdatePreview,
+} from '@rigbox/shared';
 
 export interface AppSettings {
   language: 'vi' | 'en';
@@ -66,6 +77,9 @@ export interface Api {
   previewAction(req: ActionRequest): Promise<string[]>;
   runAction(req: ActionRequest): Promise<ActionResult>;
   undo(historyId: string): Promise<ActionResult>;
+  /** What an update would change, before running it. */
+  updatePreview(key: string): Promise<UpdatePreview>;
+  updateFile(key: string, path: string): Promise<FileChange>;
   history(): Promise<HistoryEntry[]>;
   dismissFinding(fingerprint: string): Promise<ScanResult>;
   restoreFindings(): Promise<ScanResult>;
