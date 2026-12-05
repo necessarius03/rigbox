@@ -1,9 +1,8 @@
 import { useEffect, useId, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
-import type { TFunction } from 'i18next';
 import { actionsFor, DESTRUCTIVE, type ActionKind, type Agent, type Finding, type InstalledPackage, type ScanResult } from '@rigbox/shared';
 import type { RunAction } from './Actions';
-import { AGENT_ICON, bySeverity, findingText, sourceLabel, statusOf, worstByPackage } from './format';
+import { AGENT_ICON, bySeverity, findingShort, findingText, sourceLabel, statusOf, worstByPackage } from './format';
 import { MoreIcon, SearchIcon } from './Icons';
 import type { Focus } from './Notifications';
 import { Select } from './Select';
@@ -106,7 +105,13 @@ export function Library({ library, error, scope, focus, busy, onScope, onAction,
           filter === 'all' ? true : filter === 'attention' ? worst.has(p.key) : filter === 'updates' ? outdated.has(p.key) : p.agents.includes(filter),
         )
         .filter((p) => !hits || hits.has(p.key))
-        .sort((a, b) => (filter === 'attention' ? sevRank(worst.get(a.key)) - sevRank(worst.get(b.key)) : 0) || order(a, b)),
+        .sort(
+          (a, b) =>
+            // Updates first: they are what is new.
+            Number(outdated.has(b.key)) - Number(outdated.has(a.key)) ||
+            (filter === 'attention' ? sevRank(worst.get(a.key)) - sevRank(worst.get(b.key)) : 0) ||
+            order(a, b),
+        ),
     [packages, filter, hits, worst, outdated],
   );
 
@@ -487,9 +492,3 @@ function FindingRow({ f, children }: { f: Finding; children: ReactNode }) {
   );
 }
 
-function findingShort(t: TFunction, f: Finding): string {
-  if (f.kind === 'outdated') return f.params.latest ? t('findingShort.outdated', f.params) : t('findingShort.outdated_github', f.params);
-  if (f.kind === 'duplicate') return t('findingShort.duplicate', { count: f.targets.length });
-  if (f.kind === 'orphan_plugin') return t(`findingShort.orphan_plugin_${f.params.reason}`);
-  return t(`findingShort.${f.kind}`, f.params);
-}
