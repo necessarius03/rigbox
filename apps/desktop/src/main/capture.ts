@@ -204,6 +204,19 @@ async function readmeScenario(
   await wait(500);
   await shot('install-review');
   await click('.review-foot .btn:not(.primary)');
+  await wait(500);
+  await click('.rail-item', 3); // Publish: checks and the GitHub part; never publishes
+  await wait(1500);
+  await pick('.ex-row', 'release-notes');
+  await wait(1500);
+  await shot('publish');
+  await click('.rail-item', 0);
+  await wait(800);
+  await click('.bell-wrap .tb-btn'); // notifications
+  await wait(600);
+  await shot('notifications');
+  await click('.bell-wrap .tb-btn');
+  await wait(800);
   await js(`window.api.setSettings({ theme: 'dark' })`);
   win.webContents.reload();
   await wait(2500);

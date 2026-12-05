@@ -44,7 +44,15 @@ The static scan only matches text patterns. It runs nothing, and a clean result 
 
 **Review before updating.** A package that was clean when you installed it can add a script or a hook later. Before an update runs you see which files it adds, changes or removes, each as a diff, and what the static scan finds that the installed version did not have. Then the agent's own update command runs.
 
-**Publish your own skills.** A skill you wrote is checked first: a kebab-case name that matches its folder, a description, no secret files or keys, a reasonable size. Then Rigbox shows the repository it will push (the skill under `skills/<name>`, a README, and a Claude Code marketplace if you want one), tries it with `npx skills add --list` and `claude plugin validate`, and makes one commit through the GitHub API. Afterwards anyone can install it with `npx skills add <you>/<repo>`. Publishing again to the same repository replaces only that skill's folder. A skill can also be saved as a .zip to upload to claude.ai.
+**Publish your own skills.** The Publish page lists the skills you wrote. Each is checked first: a kebab-case name that matches its folder, a description, no secret files or keys, a reasonable size. To put one on GitHub, sign in once with the Rigbox GitHub App (you type a short code on github.com, and pick the repositories it may write to). Rigbox then shows every file the commit will add, change or remove (the skill under `skills/<name>`, a README, and a Claude Code marketplace if you want one), tries the result with `npx skills add --list` and `claude plugin validate`, and makes one commit through the GitHub API. Afterwards anyone can install it with `npx skills add <you>/<repo>`. Publishing again to the same repository replaces only that skill's folder, and each publish is kept in History. A skill can also be saved as a .zip to upload to claude.ai, with no sign-in.
+
+![Publish: a skill you wrote, its check, and where it can go](docs/screenshots/publish.png)
+
+**Notifications.** The bell in the title row gathers what needs you: Rigbox updates and package updates first, then findings such as a skill an agent cannot see. Click one to jump to it.
+
+![The bell: an update and a finding, each a click away](docs/screenshots/notifications.png)
+
+**Menu and shortcuts.** The menu button in the title row holds the commands: F5 rescans, Ctrl+O adds a project folder, Ctrl+1 / 2 / 3 open Library, Explore and Publish, and Ctrl+, opens Settings (Cmd on macOS). Ctrl+K searches the Library.
 
 Planned: a Skill Studio to write and improve skills with Claude.
 
@@ -70,7 +78,7 @@ Get Rigbox only from this repository's [Releases](https://github.com/necessarius
 
 ```sh
 # Windows (PowerShell): compare with the line for this file in SHA256SUMS.txt
-Get-FileHash .Rigbox-<version>-win-x64.exe -Algorithm SHA256
+Get-FileHash .\Rigbox-<version>-win-x64.exe -Algorithm SHA256
 # macOS / Linux
 shasum -a 256 Rigbox-<version>-*.dmg   # or sha256sum on Linux
 # Any system with the GitHub CLI: proves the file was built by this repository's release workflow
@@ -120,7 +128,7 @@ SKM_CAPTURE=<output-folder> SKM_HOME=<demo-folder> SKM_SCENARIO=readme npx elect
 ## Project layout
 
 ```
-apps/desktop      Electron app: main process (scanner, actions, install), preload, React renderer
+apps/desktop      Electron app: main process (scanner, actions, install, updates, publish, GitHub sign-in), preload, React renderer
 packages/shared   Types and helpers shared by main and renderer
 docs/SPEC.md      Product spec
 ```
