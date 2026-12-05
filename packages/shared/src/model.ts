@@ -1,0 +1,96 @@
+// Data model shared by the desktop app (and, later, the server). See docs/SPEC.md §3.
+
+export const AGENTS = ['claude-code', 'codex'] as const;
+export type Agent = (typeof AGENTS)[number];
+
+export type PackageKind = 'plugin' | 'skill';
+
+/** Where a package came from. Determines how it can be managed. */
+export type SourceKind =
+  | 'claude_marketplace' // Claude Code plugin from a marketplace
+  | 'codex_marketplace' // Codex plugin from a marketplace
+  | 'skills_sh' // skill installed by `npx skills` into ~/.agents/skills
+  | 'local' // a skill folder the user created or copied by hand
+  | 'claude_ai_synced' // skill synced down from claude.ai (read-only)
+  | 'codex_system'; // skill bundled with Codex (read-only)
+
+export const READ_ONLY_SOURCES: ReadonlySet<SourceKind> = new Set(['claude_ai_synced', 'codex_system']);
+
+/** A skill inside a plugin, or the skill a skill-package is. */
+export interface SkillComponent {
+  name: string;
+  description: string;
+  /** Path relative to the package's install path ('' for a skill package). */
+  relPath: string;
+}
+
+/** A project folder the user added, or one an agent installed something into. */
+export interface ProjectRef {
+  /** Stable across machines when the folder is a git repo: its origin "owner/repo"; else `local:<name>-<hash>`. */
+  key: string;
+  name: string;
+  /** Absolute path on this machine. Index only. */
+  path: string;
+}
+
+/** user: the person's own folders. project: shared with the repo. local: this checkout only (not committed). */
+export type InstallScope = 'user' | 'project' | 'local';
+
+export interface InstalledPackage {
+  /** Stable identity, independent of machine paths (§3.2). */
+  key: string;
+  kind: PackageKind;
+  name: string;
+  sourceKind: SourceKind;
+  /** marketplace name, "owner/repo", or a folder, depending on sourceKind. */
+  sourceLocator: string;
+  /** GitHub "owner/repo" the content ultimately comes from, lower-cased, if known. */
+  originRepo: string | null;
+  version: string | null;
+  commit: string | null;
+  description: string;
+  /** Absolute path on this machine. Index only: never synced. */
+  installPath: string;
+  /** Agents that can see this package on this machine. */
+  agents: Agent[];
+  /** null when the agent has no on/off notion for it. */
+  enabled: boolean | null;
+  readOnly: boolean;
+  skills: SkillComponent[];
+  scope: InstallScope;
+  project: ProjectRef | null;
+}
+
+export type FindingKind =
+  | 'duplicate'
+  | 'missing_link'
+  | 'broken_link'
+  | 'orphan_plugin'
+  | 'weak_description'
+  | 'parse_error';
+
+export type Severity = 'info' | 'warn' | 'high';
+
+export interface Finding {
+  /** Stable across scans so a dismissal sticks (§3.4). */
+  fingerprint: string;
+  kind: FindingKind;
+  severity: Severity;
+  /** Package keys the finding is about. */
+  targets: string[];
+  /** Message parameters; the renderer turns kind + params into text. */
+  params: Record<string, string>;
+}
+
+export interface ScanResult {
+  scannedAt: string;
+  deviceId: string;
+  packages: InstalledPackage[];
+  findings: Finding[];
+  /** Folders that were looked at, for the watcher and for display. */
+  roots: Record<string, string>;
+  /** Projects that were scanned: the ones in Settings plus any an agent installed into. */
+  projects: ProjectRef[];
+  /** Findings hidden by the user (only in what main sends to the window). */
+  dismissedCount?: number;
+}
