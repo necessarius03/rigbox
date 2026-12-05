@@ -27,6 +27,10 @@ export function Settings({ settings, appUpdate, library, busy, onChange, onLibra
   const [rebuiltMsg, setRebuiltMsg] = useState('');
   const [history, setHistory] = useState<HistoryEntry[]>([]);
   const [updates, setUpdates] = useState<UpdateStatus | null>(null);
+  const [gh, setGh] = useState<{ state: 'ok' | 'no_gh' | 'signed_out'; login: string | null } | null>(null);
+  useEffect(() => {
+    void window.api.publishAccount().then(setGh);
+  }, []);
 
   useEffect(() => {
     void window.api.getDevice().then(setDevice);
@@ -181,6 +185,14 @@ export function Settings({ settings, appUpdate, library, busy, onChange, onLibra
             <div className="card">
               {agentRow('claude-code', library?.roots.claude)}
               {agentRow('codex', library?.roots.codex)}
+              <div className="set-row">
+                <img src={githubIcon} alt="" className="ink" />
+                <div className="label">
+                  <span>{t('settings.github')}</span>
+                  <span className="hint">{t('settings.githubHint')}</span>
+                </div>
+                <span className="value mono">{!gh ? '…' : gh.state === 'ok' ? gh.login : gh.state === 'no_gh' ? t('settings.ghMissing') : t('settings.ghSignedOut')}</span>
+              </div>
             </div>
           </section>
 
@@ -228,14 +240,6 @@ export function Settings({ settings, appUpdate, library, busy, onChange, onLibra
                 <div className="label">
                   <span>{t('settings.apiKey')}</span>
                   <span className="hint">{t('settings.apiKeyHint')}</span>
-                </div>
-                <span className="badge">{t('nav.soon')}</span>
-              </div>
-              <div className="set-row disabled">
-                <img src={githubIcon} alt="" className="ink" />
-                <div className="label">
-                  <span>{t('settings.github')}</span>
-                  <span className="hint">{t('settings.githubHint')}</span>
                 </div>
                 <span className="badge">{t('nav.soon')}</span>
               </div>

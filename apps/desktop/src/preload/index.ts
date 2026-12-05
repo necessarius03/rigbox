@@ -55,6 +55,15 @@ const api: Api = {
     ipcRenderer.on('library:changed', listener);
     return () => ipcRenderer.removeListener('library:changed', listener);
   },
+  publishList: () => ipcRenderer.invoke('publish:list'),
+  publishCheck: (key) => ipcRenderer.invoke('publish:check', key),
+  publishAccount: () => ipcRenderer.invoke('publish:account'),
+  publishPreview: (key, target) => ipcRenderer.invoke('publish:preview', key, target),
+  publishFile: (key, path) => ipcRenderer.invoke('publish:file', key, path),
+  publish: (key, target) => ipcRenderer.invoke('publish:run', key, target),
+  exportZip: (key) => ipcRenderer.invoke('publish:zip', key),
+  openRepo: (url) => ipcRenderer.invoke('publish:open', url),
+  showZip: (file) => ipcRenderer.invoke('publish:showZip', file),
   platform: process.platform,
 };
 
