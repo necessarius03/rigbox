@@ -50,7 +50,7 @@ jobs:
         run: npx electron-vite build && npx electron-builder --win --dir --publish never
       - name: Upload the app for signing
         id: app-unsigned
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: app-unsigned
           path: apps/desktop/dist/win-unpacked/
@@ -73,7 +73,7 @@ jobs:
         run: npx electron-builder --win nsis --prepackaged dist/app-signed --publish never
       - name: Upload the installer for signing
         id: installer-unsigned
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: installer-unsigned
           path: apps/desktop/dist/Rigbox-*-win-x64.exe
@@ -96,7 +96,7 @@ jobs:
         run: |
           cp -f dist/installer-signed/*.exe dist/
           node scripts/after-sign.cjs dist
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: rigbox-windows-signed
           path: |
