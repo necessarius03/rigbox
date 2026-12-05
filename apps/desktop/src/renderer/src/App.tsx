@@ -65,7 +65,7 @@ export function App() {
     if (scope !== 'all' && scope !== 'user' && !c.library.projects.some((p) => p.key === scope)) setScope('all');
   };
 
-  const changeSettings = async (patch: Partial<Pick<AppSettings, 'language' | 'theme'>>) => {
+  const changeSettings = async (patch: Partial<Pick<AppSettings, 'language' | 'theme' | 'autoCheckUpdates'>>) => {
     const next = await window.api.setSettings(patch);
     setSettings(next);
     if (patch.language) void i18n.changeLanguage(next.language);
