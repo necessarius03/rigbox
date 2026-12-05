@@ -6,6 +6,8 @@ import type {
   FileChange,
   FileContent,
   HistoryEntry,
+  GithubAccount,
+  GithubRepo,
   InstallRequest,
   PublishCheck,
   PublishPreview,
@@ -51,8 +53,8 @@ export interface DeviceView {
 }
 
 export interface PublishMemory {
+  /** "owner/name". */
   repo: string;
-  owner: string;
   marketplace: boolean;
   at: string;
 }
@@ -107,13 +109,21 @@ export interface Api {
   /** Your own skills (package keys) and where each was published last. */
   publishList(): Promise<{ keys: string[]; remembered: Record<string, PublishMemory> }>;
   publishCheck(key: string): Promise<PublishCheck>;
-  publishAccount(): Promise<{ state: PublishPreview['account']; login: string | null }>;
   publishPreview(key: string, target: PublishTarget): Promise<PublishPreview>;
   publishFile(key: string, path: string): Promise<FileContent>;
   publish(key: string, target: PublishTarget): Promise<PublishResult>;
   /** Asks where to save, then writes the .zip for claude.ai. */
   exportZip(key: string): Promise<ZipResult>;
-  openRepo(url: string): Promise<void>;
   showZip(file: string): Promise<void>;
+  /** Rigbox's own GitHub sign-in (device flow). */
+  githubAccount(): Promise<GithubAccount>;
+  githubSignIn(): Promise<GithubAccount>;
+  githubCancel(): Promise<void>;
+  githubSignOut(): Promise<GithubAccount>;
+  onGithubAccount(cb: (a: GithubAccount) => void): () => void;
+  /** Repositories the user installed the Rigbox app on. */
+  githubRepos(): Promise<GithubRepo[]>;
+  /** A fixed page on github.com: install the app, manage it, revoke it, a new repo (prefilled name), a repo. */
+  openGithub(page: 'device' | 'install' | 'manage' | 'authorizations' | 'newRepo' | 'repo', arg?: string): Promise<void>;
   platform: string;
 }

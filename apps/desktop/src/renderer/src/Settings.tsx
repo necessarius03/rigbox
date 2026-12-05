@@ -6,6 +6,7 @@ import { AGENT_ICON } from './format';
 import { CloseIcon, FolderIcon } from './Icons';
 import { inScope } from './Library';
 import githubIcon from './assets/github.svg';
+import { GithubSignIn, useGithub } from './Github';
 
 interface Props {
   settings: AppSettings;
@@ -27,10 +28,7 @@ export function Settings({ settings, appUpdate, library, busy, onChange, onLibra
   const [rebuiltMsg, setRebuiltMsg] = useState('');
   const [history, setHistory] = useState<HistoryEntry[]>([]);
   const [updates, setUpdates] = useState<UpdateStatus | null>(null);
-  const [gh, setGh] = useState<{ state: 'ok' | 'no_gh' | 'signed_out'; login: string | null } | null>(null);
-  useEffect(() => {
-    void window.api.publishAccount().then(setGh);
-  }, []);
+  const gh = useGithub();
 
   useEffect(() => {
     void window.api.getDevice().then(setDevice);
@@ -190,8 +188,23 @@ export function Settings({ settings, appUpdate, library, busy, onChange, onLibra
                 <div className="label">
                   <span>{t('settings.github')}</span>
                   <span className="hint">{t('settings.githubHint')}</span>
+                  {gh.account?.status === 'signed_in' && (
+                    <span className="f-actions">
+                      <button type="button" onClick={() => void window.api.openGithub('install')}>{t('github.chooseRepos')}</button>
+                      <button type="button" onClick={() => void window.api.openGithub('authorizations')}>{t('github.revoke')}</button>
+                    </span>
+                  )}
+                  {gh.account && gh.account.status !== 'signed_in' && gh.account.status !== 'signed_out' && <GithubSignIn gh={gh} />}
                 </div>
-                <span className="value mono">{!gh ? '…' : gh.state === 'ok' ? gh.login : gh.state === 'no_gh' ? t('settings.ghMissing') : t('settings.ghSignedOut')}</span>
+                {gh.account?.status === 'signed_in' && (
+                  <>
+                    <span className="value mono">{gh.account.login}</span>
+                    <button type="button" className="btn text" onClick={gh.signOut}>{t('github.signOut')}</button>
+                  </>
+                )}
+                {gh.account?.status === 'signed_out' && (
+                  <button type="button" className="btn text" onClick={gh.signIn}>{t('github.signIn')}</button>
+                )}
               </div>
             </div>
           </section>

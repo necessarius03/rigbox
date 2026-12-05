@@ -26,7 +26,7 @@ Rigbox sends no telemetry and transfers no information to other networked system
 
 - **skills.sh** when you search, preview or install a skill from it.
 - **GitHub** (`api.github.com`, `raw.githubusercontent.com`) to check for a newer Rigbox and for changes to the repositories your skills.sh skills came from (only repository names are sent), and to read a skill's files for the review before an update. The automatic daily check can be turned off in Settings.
-- **GitHub, through the GitHub CLI** (`gh`, `git`) when you publish one of your own skills: the files you reviewed go to a repository on your account.
+- **GitHub, as the Rigbox GitHub App**, only after you sign in, when you publish one of your own skills: the files you reviewed go to a repository you let the app write to. The app can read and write contents in those repositories and nothing else.
 - **The CLIs it runs** for you (`claude`, `codex`, `npx skills`) reach their own servers, under their own privacy policies.
 
 Everything else stays on your machine: see [What it touches on your machine](README.md#what-it-touches-on-your-machine).

@@ -58,9 +58,9 @@ export function marketplaceJson(i: RepoInfo): string {
   )}\n`;
 }
 
-/** README and marketplace.json: written for a new repo, and only where missing in one that exists. */
-export function generatedFiles(i: RepoInfo, exists: boolean): GeneratedFile[] {
-  const out: GeneratedFile[] = [{ path: 'README.md', text: readme(i), ifMissing: exists }];
-  if (i.marketplace) out.push({ path: '.claude-plugin/marketplace.json', text: marketplaceJson(i), ifMissing: exists });
+/** README and marketplace.json, written only where the repo has none: a README of yours stays yours. */
+export function generatedFiles(i: RepoInfo): GeneratedFile[] {
+  const out: GeneratedFile[] = [{ path: 'README.md', text: readme(i), ifMissing: true }];
+  if (i.marketplace) out.push({ path: '.claude-plugin/marketplace.json', text: marketplaceJson(i), ifMissing: true });
   return out;
 }

@@ -5,6 +5,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { checkSkill } from './check';
 import { generatedFiles, installCommand, marketplaceJson, marketplaceName } from './generate';
 import { unzip, zip } from './zip';
+import { blobSha, planCommit } from '../github/repo';
 
 const dirs: string[] = [];
 function skill(name: string, files: Record<string, string>): string {
@@ -70,16 +71,16 @@ describe('generated files', () => {
   const info = { owner: 'sam', repo: 'My_Skills', skill: 'pdf-tools', description: 'Fill PDF forms.', marketplace: true };
 
   it('says how to install, with skills.sh and as a plugin', () => {
-    const [readme, market] = generatedFiles(info, false);
+    const [readme, market] = generatedFiles(info);
     expect(readme!.path).toBe('README.md');
     expect(readme!.text).toContain(installCommand(info));
     expect(readme!.text).toContain('claude plugin install my-skills@my-skills');
     expect(market!.path).toBe('.claude-plugin/marketplace.json');
-    expect(readme!.ifMissing).toBe(false);
+    expect(readme!.ifMissing).toBe(true);
   });
 
-  it('only fills gaps in a repo that exists', () => {
-    expect(generatedFiles({ ...info, marketplace: false }, true).map((g) => [g.path, g.ifMissing])).toEqual([['README.md', true]]);
+  it('has no marketplace unless asked', () => {
+    expect(generatedFiles({ ...info, marketplace: false }).map((g) => g.path)).toEqual(['README.md']);
   });
 
   it('makes one plugin of the whole repo', () => {
@@ -103,5 +104,52 @@ describe('zip', () => {
     const back = unzip(zip(entries));
     expect(back.map((e) => e.name)).toEqual(entries.map((e) => e.name));
     expect(back.map((e) => e.data.toString('hex'))).toEqual(entries.map((e) => e.data.toString('hex')));
+  });
+});
+
+describe('planCommit', () => {
+  const blob = (path: string, text: string, mode = '100644') => ({ path, mode, type: 'blob', sha: blobSha(Buffer.from(text)) });
+
+  it('computes git blob ids', () => {
+    expect(blobSha(Buffer.from('hello\n'))).toBe('ce013625030ba8dba906f756967f9e9ca394464a');
+  });
+
+  it('adds, changes, keeps and removes only inside the skill folder', () => {
+    const existing = [
+      blob('README.md', 'their readme'),
+      blob('LICENSE', 'MIT'),
+      blob('skills/pdf/SKILL.md', 'old'),
+      blob('skills/pdf/run.sh', 'echo', '100755'),
+      blob('skills/pdf/gone.md', 'x'),
+      blob('skills/other/SKILL.md', 'y'),
+    ];
+    const plan = planCommit(
+      existing,
+      [
+        { path: 'README.md', data: Buffer.from('ours'), ifMissing: true },
+        { path: '.claude-plugin/marketplace.json', data: Buffer.from('{}'), ifMissing: true },
+        { path: 'skills/pdf/SKILL.md', data: Buffer.from('new') },
+        { path: 'skills/pdf/run.sh', data: Buffer.from('echo 2') },
+        { path: 'skills/pdf/LICENSE', data: Buffer.from('MIT') },
+      ],
+      'skills/pdf',
+    );
+    expect(plan.changes).toEqual({
+      'README.md': 'keep',
+      '.claude-plugin/marketplace.json': 'add',
+      'skills/pdf/SKILL.md': 'change',
+      'skills/pdf/run.sh': 'change',
+      'skills/pdf/LICENSE': 'add',
+      'skills/pdf/gone.md': 'remove',
+    });
+    expect(plan.remove).toEqual(['skills/pdf/gone.md']);
+    expect(plan.write.find((w) => w.path === 'skills/pdf/run.sh')?.mode).toBe('100755');
+  });
+
+  it('has nothing to do when the repo already matches', () => {
+    const plan = planCommit([blob('skills/pdf/SKILL.md', 'same')], [{ path: 'skills/pdf/SKILL.md', data: Buffer.from('same') }], 'skills/pdf');
+    expect(plan.write).toEqual([]);
+    expect(plan.remove).toEqual([]);
+    expect(plan.changes).toEqual({ 'skills/pdf/SKILL.md': 'same' });
   });
 });

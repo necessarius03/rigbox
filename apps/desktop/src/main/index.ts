@@ -24,6 +24,8 @@ import { UpdateReviewer } from './manage/updateReview';
 import { resolveBin, runCli } from './cli';
 import { installMenu } from './menu';
 import { isOwnSkill, publishTargetSchema, Publisher } from './publish/service';
+import { GithubAuth } from './github/auth';
+import { GITHUB_APP } from './github/app';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 /** The taskbar and window icon (build/, made by `npm run icons`). macOS takes the Dock icon from the app bundle. */
@@ -43,6 +45,7 @@ let appUpdater: AppUpdater;
 let appCheckedAt = 0;
 let reviewer: UpdateReviewer;
 let publisher: Publisher;
+let github: GithubAuth;
 let menu: Electron.Menu | null = null;
 const setMenu = (lang: 'vi' | 'en') => {
   menu = installMenu(lang, () => win);
@@ -217,10 +220,9 @@ function registerIpc(): void {
     return view(current());
   });
 
-  // Publishing your own skills (§6.5).
+  // Publishing your own skills (§6.5), through Rigbox's own GitHub sign-in.
   ipcMain.handle('publish:list', () => ({ keys: current().packages.filter(isOwnSkill).map((p) => p.key), remembered: publisher.remembered() }));
   ipcMain.handle('publish:check', (_e, key: unknown) => publisher.check(str.parse(key)));
-  ipcMain.handle('publish:account', () => publisher.whoami());
   ipcMain.handle('publish:preview', (_e, key: unknown, target: unknown) => publisher.preview(str.parse(key), publishTargetSchema.parse(target)));
   ipcMain.handle('publish:file', (_e, key: unknown, file: unknown) => publisher.file(str.parse(key), z.string().min(1).max(500).parse(file)));
   ipcMain.handle('publish:run', (_e, key: unknown, target: unknown) => publisher.publish(str.parse(key), publishTargetSchema.parse(target)));
@@ -232,18 +234,32 @@ function registerIpc(): void {
     fs.writeFileSync(res.filePath, data);
     return { file: res.filePath, bytes: data.length };
   });
-  // Only a repo page of the signed-in account, or the folder a zip was saved in.
-  ipcMain.handle('publish:open', async (_e, url: unknown) => {
-    const u = str.parse(url);
-    const me = await publisher.whoami();
-    const m = /^https:\/\/github\.com\/([A-Za-z0-9-]+)\/[A-Za-z0-9._-]+$/.exec(u);
-    if (!m || m[1] !== me.login) throw new Error('not a repo of yours');
-    await shell.openExternal(u);
-  });
   ipcMain.handle('publish:showZip', (_e, file: unknown) => {
     const f = str.parse(file);
     if (!/\.zip$/i.test(f) || !fs.existsSync(f)) throw new Error('no such zip');
     shell.showItemInFolder(f);
+  });
+  ipcMain.handle('github:account', () => github.account());
+  ipcMain.handle('github:signIn', () => github.signIn());
+  ipcMain.handle('github:cancel', () => github.cancel());
+  ipcMain.handle('github:signOut', () => github.signOut());
+  ipcMain.handle('github:repos', () => publisher.repos());
+  // Fixed pages on github.com only: the renderer picks which, never the address.
+  ipcMain.handle('github:open', (_e, page: unknown, arg: unknown) => {
+    const which = z.enum(['device', 'install', 'manage', 'authorizations', 'newRepo', 'repo']).parse(page);
+    const a = z.string().max(400).optional().parse(arg) ?? '';
+    const slug = encodeURIComponent(GITHUB_APP.slug);
+    const urls = {
+      device: 'https://github.com/login/device',
+      install: `https://github.com/apps/${slug}/installations/new`,
+      manage: 'https://github.com/settings/installations',
+      authorizations: 'https://github.com/settings/apps/authorizations',
+      newRepo: `https://github.com/new?${new URLSearchParams({ name: a.replace(/[^A-Za-z0-9._-]/g, '-').slice(0, 100), visibility: 'public', owner: '@me' })}`,
+      repo: /^[A-Za-z0-9-]{1,39}\/[A-Za-z0-9._-]{1,100}$/.test(a) ? `https://github.com/${a}` : null,
+    };
+    const url = urls[which];
+    if (!url) throw new Error('bad page');
+    return shell.openExternal(url);
   });
 
   // Project folders.
@@ -345,7 +361,14 @@ app.whenReady().then(() => {
     trees: () => updates.trees(),
     steps: (p) => manager.preview({ kind: 'update', key: p.key }),
   });
-  publisher = new Publisher({ dataDir: dataDir(), packages: () => current().packages });
+  github = new GithubAuth(path.join(dataDir(), 'github.bin'), (a) => win?.webContents.send('github:account', a));
+  void github.init().then(() => win?.webContents.send('github:account', github.account()));
+  publisher = new Publisher({
+    dataDir: dataDir(),
+    github,
+    packages: () => current().packages,
+    record: (name, ok, command, output) => manager.note('publish', name, ok, command, output),
+  });
   appUpdater = new AppUpdater((s) => win?.webContents.send('app:update', s));
   registerIpc();
   setMenu(settings.get().language);

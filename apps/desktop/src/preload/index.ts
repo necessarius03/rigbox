@@ -57,13 +57,22 @@ const api: Api = {
   },
   publishList: () => ipcRenderer.invoke('publish:list'),
   publishCheck: (key) => ipcRenderer.invoke('publish:check', key),
-  publishAccount: () => ipcRenderer.invoke('publish:account'),
   publishPreview: (key, target) => ipcRenderer.invoke('publish:preview', key, target),
   publishFile: (key, path) => ipcRenderer.invoke('publish:file', key, path),
   publish: (key, target) => ipcRenderer.invoke('publish:run', key, target),
   exportZip: (key) => ipcRenderer.invoke('publish:zip', key),
-  openRepo: (url) => ipcRenderer.invoke('publish:open', url),
   showZip: (file) => ipcRenderer.invoke('publish:showZip', file),
+  githubAccount: () => ipcRenderer.invoke('github:account'),
+  githubSignIn: () => ipcRenderer.invoke('github:signIn'),
+  githubCancel: () => ipcRenderer.invoke('github:cancel'),
+  githubSignOut: () => ipcRenderer.invoke('github:signOut'),
+  onGithubAccount: (cb) => {
+    const listener = (_e: IpcRendererEvent, a: Parameters<typeof cb>[0]) => cb(a);
+    ipcRenderer.on('github:account', listener);
+    return () => ipcRenderer.removeListener('github:account', listener);
+  },
+  githubRepos: () => ipcRenderer.invoke('github:repos'),
+  openGithub: (page, arg) => ipcRenderer.invoke('github:open', page, arg),
   platform: process.platform,
 };
 

@@ -1,14 +1,15 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import type { FileContent, InstalledPackage, PublishCheck, PublishPreview, PublishProblem, PublishResult, PublishTarget, ScanResult, ZipResult } from '@rigbox/shared';
+import type { FileContent, GithubRepo, RepoChange, InstalledPackage, PublishCheck, PublishPreview, PublishProblem, PublishResult, PublishTarget, ScanResult, ZipResult } from '@rigbox/shared';
 import type { PublishMemory } from '../../preload/api';
 import githubIcon from './assets/github.svg';
 import { sourceLabel } from './format';
 import { CloseIcon, FolderIcon } from './Icons';
 import { cleanError, CommandLines, FileIcon, useModalChrome } from './InstallReview';
 import { Loading, SkeletonRows, Spinner } from './Loading';
+import { GithubSignIn, useGithub } from './Github';
+import { Select } from './Select';
 
-const REPO_NAME = /^[A-Za-z0-9._-]{1,100}$/;
 const fmtSize = (b: number) => (b < 1024 ? `${b} B` : b < 1024 * 1024 ? `${(b / 1024).toFixed(1)} KB` : `${(b / 1024 / 1024).toFixed(1)} MB`);
 
 interface Props {
@@ -59,7 +60,7 @@ export function Publish({ library }: Props) {
                     {p.description && <span className="desc">{p.description}</span>}
                     <span className="facts">
                       {sourceLabel(t, p)}
-                      {r && ` · ${t('publish.publishedTo', { repo: `${r.owner}/${r.repo}` })}`}
+                      {r && ` · ${t('publish.publishedTo', { repo: r.repo })}`}
                     </span>
                   </span>
                 </button>
@@ -86,8 +87,11 @@ function Detail({ p, memory, onReview }: { p: InstalledPackage; memory?: Publish
   const { t } = useTranslation();
   const [check, setCheck] = useState<PublishCheck | null>(null);
   const [checkError, setCheckError] = useState<string | null>(null);
-  const [account, setAccount] = useState<{ state: PublishPreview['account']; login: string | null } | null>(null);
-  const [repo, setRepo] = useState(memory?.repo ?? p.name);
+  const gh = useGithub();
+  const signedIn = gh.account?.status === 'signed_in';
+  const [repos, setRepos] = useState<GithubRepo[] | null>(null);
+  const [reposError, setReposError] = useState<string | null>(null);
+  const [repo, setRepo] = useState(memory?.repo ?? '');
   const [marketplace, setMarketplace] = useState(memory?.marketplace ?? true);
   const [zip, setZip] = useState<ZipResult | null>(null);
   const [zipError, setZipError] = useState<string | null>(null);
@@ -101,14 +105,26 @@ function Detail({ p, memory, onReview }: { p: InstalledPackage; memory?: Publish
       .catch((e: Error) => setCheckError(cleanError(e.message)));
   };
   useEffect(recheck, [p.key]);
+  // The repositories the Rigbox app may write to; asked again when the window comes back from GitHub.
   useEffect(() => {
-    void window.api.publishAccount().then(setAccount);
-  }, []);
+    if (!signedIn) return setRepos(null);
+    const load = () =>
+      window.api
+        .githubRepos()
+        .then((r) => {
+          setRepos(r);
+          setReposError(null);
+        })
+        .catch((e: Error) => setReposError(cleanError(e.message)));
+    void load();
+    window.addEventListener('focus', load);
+    return () => window.removeEventListener('focus', load);
+  }, [signedIn]);
+  const chosen = repos?.find((r) => r.fullName === repo) ?? (repos?.length === 1 ? repos[0] : undefined);
 
   const errors = check?.problems.filter((x) => x.level === 'error') ?? [];
   const warnings = check?.problems.filter((x) => x.level === 'warn') ?? [];
-  const repoOk = REPO_NAME.test(repo) && !/^\.+$/.test(repo);
-  const canPublish = !!check?.ok && account?.state === 'ok' && repoOk;
+  const canPublish = !!check?.ok && signedIn && !!chosen;
 
   const exportZip = async () => {
     setZipError(null);
@@ -153,34 +169,39 @@ function Detail({ p, memory, onReview }: { p: InstalledPackage; memory?: Publish
 
         <div className="section">
           <h3>{t('publish.github')}</h3>
-          {!account && <Loading text={t('publish.account')} />}
-          {account?.state === 'no_gh' && <div className="note warn">{t('publish.noGh')}</div>}
-          {account?.state === 'signed_out' && (
-            <div className="note warn">
-              {t('publish.signedOut')}
-              <div className="cmd mono" style={{ marginTop: 8 }}>gh auth login</div>
-            </div>
-          )}
-          {account?.state === 'ok' && (
+          {gh.account && !signedIn && <GithubSignIn gh={gh} />}
+          {signedIn && (
             <>
-              <label className="repo-field">
-                <img src={githubIcon} alt="" width={14} height={14} className="ink" />
-                <span className="mono owner">{account.login}/</span>
-                <input
-                  className="mono"
-                  value={repo}
-                  spellCheck={false}
-                  aria-label={t('publish.repo')}
-                  aria-invalid={!repoOk}
-                  onChange={(e) => setRepo(e.target.value.trim())}
-                />
-              </label>
-              {!repoOk && <span className="f-line high">{t('publish.repoInvalid')}</span>}
+              <span className="meta">
+                {t('github.signedInAs', { login: gh.account!.login })}
+                {repos && ` · ${t('github.repoCount', { count: repos.length })}`}
+              </span>
+              {reposError && <div className="note warn">{reposError}</div>}
+              {!repos && !reposError && <Loading text={t('github.loadingRepos')} />}
+              {repos && repos.length === 0 && <div className="note">{t('github.noRepos')}</div>}
+              {repos && repos.length > 0 && (
+                <div className="field-inline scope">
+                  <span id={`repo-${p.key}`}>{t('publish.repo')}</span>
+                  <Select
+                    labelledBy={`repo-${p.key}`}
+                    value={chosen?.fullName ?? ''}
+                    onChange={setRepo}
+                    options={[
+                      ...(chosen ? [] : [{ value: '', label: t('github.pickRepo') }]),
+                      ...repos.map((r) => ({ value: r.fullName, label: r.private ? `${r.fullName} · ${t('github.private')}` : r.fullName })),
+                    ]}
+                  />
+                </div>
+              )}
+              <div className="f-actions">
+                <button type="button" onClick={() => void window.api.openGithub('newRepo', p.name)}>{t('github.newRepo')}</button>
+                <button type="button" onClick={() => void window.api.openGithub('install')}>{t('github.chooseRepos')}</button>
+              </div>
               <label className="opt">
                 <input type="checkbox" checked={marketplace} onChange={(e) => setMarketplace(e.target.checked)} />
                 {t('publish.marketplace')}
               </label>
-              <span className="meta small">{t('publish.githubNote')}</span>
+              <span className="meta small">{t('github.scopeNote')}</span>
             </>
           )}
         </div>
@@ -205,7 +226,7 @@ function Detail({ p, memory, onReview }: { p: InstalledPackage; memory?: Publish
         </div>
       </div>
       <div className="detail-foot">
-        <button type="button" className="btn primary wide" disabled={!canPublish} onClick={() => onReview({ repo, marketplace })}>
+        <button type="button" className="btn primary wide" disabled={!canPublish} onClick={() => chosen && onReview({ repo: chosen.fullName, marketplace })}>
           {memory ? t('publish.republish') : t('publish.reviewPublish')}
         </button>
       </div>
@@ -213,20 +234,24 @@ function Detail({ p, memory, onReview }: { p: InstalledPackage; memory?: Publish
   );
 }
 
+const MARK = { add: '+', change: '•', remove: '−' } as const;
+const MARK_CLASS = { add: 'added', change: 'changed', remove: 'removed' } as const;
+
 interface FileEntry {
   /** Path in the repo. */
   path: string;
+  change: RepoChange;
   /** Path in the skill folder, for skill files. */
   rel?: string;
   /** Text of a generated file. */
   text?: string;
-  ifMissing?: boolean;
 }
 
-/** Everything the push will contain and do, before it happens; then the result. */
+/** Everything the commit will contain and do, before it happens; then the result. */
 function PublishReview({ p, target, onClose, onDone }: { p: InstalledPackage; target: PublishTarget; onClose(): void; onDone(): void }) {
   const { t } = useTranslation();
   useModalChrome();
+  const gh = useGithub();
   const [preview, setPreview] = useState<PublishPreview | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [phase, setPhase] = useState<'review' | 'running' | 'done'>('review');
@@ -249,16 +274,20 @@ function PublishReview({ p, target, onClose, onDone }: { p: InstalledPackage; ta
     return () => window.removeEventListener('keydown', esc);
   }, [phase, onClose]);
 
-  const files: FileEntry[] = useMemo(() => {
-    if (!preview) return [];
-    return [
-      ...preview.generated.map((g) => ({ path: g.path, text: g.text, ifMissing: g.ifMissing })),
-      ...preview.check.files.map((f) => ({ path: `${preview.folder}/${f.path}`, rel: f.path })),
-    ];
+  const { generated, skill } = useMemo(() => {
+    if (!preview) return { generated: [] as FileEntry[], skill: [] as FileEntry[] };
+    const prefix = `${preview.folder}/`;
+    const skill: FileEntry[] = Object.entries(preview.changes)
+      .filter(([path]) => path.startsWith(prefix))
+      .map(([path, change]) => ({ path, change, ...(change === 'remove' ? {} : { rel: path.slice(prefix.length) }) }));
+    const generated: FileEntry[] = preview.generated.map((g) => ({ path: g.path, change: preview.changes[g.path] ?? 'add', text: g.text }));
+    return { generated, skill };
   }, [preview]);
-  const shown = files.find((f) => f.path === file) ?? null;
-  const full = preview?.owner ? `${preview.owner}/${preview.repo}` : target.repo;
-  const blocked = !preview || !preview.check.ok || preview.account !== 'ok' || phase !== 'review';
+  const shown = [...generated, ...skill].find((f) => f.path === file) ?? null;
+  const counts = { add: 0, change: 0, remove: 0 };
+  for (const c of Object.values(preview?.changes ?? {})) if (c === 'add' || c === 'change' || c === 'remove') counts[c]++;
+  const nothing = !!preview && counts.add + counts.change + counts.remove === 0;
+  const blocked = !preview || !preview.check.ok || nothing || gh.account?.status !== 'signed_in' || phase !== 'review';
 
   const run = async () => {
     setPhase('running');
@@ -272,6 +301,21 @@ function PublishReview({ p, target, onClose, onDone }: { p: InstalledPackage; ta
     setPhase('done');
   };
 
+  const fileButton = (f: FileEntry, label: string, nested: boolean) => (
+    <button key={f.path} type="button" className={`mono${nested ? ' nested' : ''}`} aria-current={file === f.path} title={f.path} onClick={() => setFile(f.path)}>
+      <span className="name">
+        <FileIcon path={f.path} />
+        <span className={`base${f.change === 'remove' ? ' struck' : ''}`}>{label}</span>
+        {!nested && f.path.includes('/') && <span className="dir">{f.path.slice(0, f.path.lastIndexOf('/'))}</span>}
+      </span>
+      {f.change === 'add' || f.change === 'change' || f.change === 'remove' ? (
+        <span className={`fmark ${MARK_CLASS[f.change]}`} title={t(`publish.change.${f.change}`)}>{MARK[f.change]}</span>
+      ) : (
+        <span className="meta small">{t(`publish.change.${f.change}`)}</span>
+      )}
+    </button>
+  );
+
   return (
     <div className="review-scrim">
       <div className="review" role="dialog" aria-modal="true" aria-labelledby="publish-title">
@@ -281,14 +325,11 @@ function PublishReview({ p, target, onClose, onDone }: { p: InstalledPackage; ta
             <h1 id="publish-title">{p.name}</h1>
             <div className="src mono">
               <img src={githubIcon} alt="GitHub" width={14} height={14} className="ink" />
-              github.com/{full}
+              github.com/{preview?.repo ?? target.repo}
+              {preview && ` · ${preview.branch}`}
             </div>
           </div>
-          {preview && preview.exists !== null && (
-            <span className={`risk ${preview.private ? 'medium' : 'low'}`}>
-              {preview.exists ? (preview.private ? t('publish.existingPrivate') : t('publish.existing')) : t('publish.newRepo')}
-            </span>
-          )}
+          {preview && <span className={`risk ${preview.private ? 'medium' : 'low'}`}>{preview.private ? t('publish.privateRepo') : t('publish.publicRepo')}</span>}
           <button type="button" className="icon-btn bare" aria-label={t('install.close')} onClick={onClose} disabled={phase === 'running'}>
             <CloseIcon />
           </button>
@@ -299,42 +340,21 @@ function PublishReview({ p, target, onClose, onDone }: { p: InstalledPackage; ta
           <nav className="review-files" aria-label={t('review.files')}>
             <div className="head">{t('publish.repoFiles')}</div>
             {!preview && !error && <SkeletonRows n={6} />}
+            {generated.map((f) => fileButton(f, f.path.slice(f.path.lastIndexOf('/') + 1), false))}
             {preview && (
-              <>
-                {preview.generated.map((g) => (
-                  <button key={g.path} type="button" className="mono" aria-current={file === g.path} title={g.path} onClick={() => setFile(g.path)}>
-                    <span className="name">
-                      <FileIcon path={g.path} />
-                      <span className="base">{g.path.slice(g.path.lastIndexOf('/') + 1)}</span>
-                      {g.path.includes('/') && <span className="dir">{g.path.slice(0, g.path.lastIndexOf('/'))}</span>}
-                    </span>
-                    {g.ifMissing && <span className="meta small">{t('publish.ifMissing')}</span>}
-                  </button>
-                ))}
-                <div className="folder">
-                  <div className="dir-head mono" title={preview.folder}>
-                    <FolderIcon />
-                    <span>{preview.folder}/</span>
-                  </div>
-                  {preview.check.files.map((f) => {
-                    const path = `${preview.folder}/${f.path}`;
-                    return (
-                      <button key={path} type="button" className="mono nested" aria-current={file === path} title={f.path} onClick={() => setFile(path)}>
-                        <span className="name">
-                          <FileIcon path={f.path} />
-                          <span className="base">{f.path}</span>
-                        </span>
-                      </button>
-                    );
-                  })}
+              <div className="folder">
+                <div className="dir-head mono" title={preview.folder}>
+                  <FolderIcon />
+                  <span>{preview.folder}/</span>
                 </div>
-              </>
+                {skill.map((f) => fileButton(f, f.path.slice(preview.folder.length + 1), true))}
+              </div>
             )}
           </nav>
 
           <section className="review-code" aria-label={t('review.content')}>
             {phase === 'done' && result ? (
-              <ResultPane result={result} />
+              <ResultPane result={result} repo={preview?.repo ?? target.repo} />
             ) : error ? (
               <div className="note high loose">{error}</div>
             ) : !preview ? (
@@ -355,15 +375,26 @@ function PublishReview({ p, target, onClose, onDone }: { p: InstalledPackage; ta
               </>
             )}
             {preview?.private && <div className="note warn">{t('publish.privateNote')}</div>}
-            {preview && preview.account !== 'ok' && <div className="note warn">{preview.account === 'no_gh' ? t('publish.noGh') : t('publish.signedOut')}</div>}
 
             <div className="side-sec">
-              <h3>{t('install.command')}</h3>
-              <div className="cmd mono">{preview ? <CommandLines lines={preview.commands} /> : '…'}</div>
-              <span className="meta small">{t('publish.commandsNote')}</span>
+              <h3>{t('publish.onGithub')}</h3>
+              {preview ? (
+                <>
+                  <p className="meta">
+                    {nothing
+                      ? t('publish.nothing')
+                      : t('publish.oneCommit', { branch: preview.branch, add: counts.add, change: counts.change, remove: counts.remove })}
+                  </p>
+                  {preview.empty && <p className="meta small">{t('publish.emptyRepo')}</p>}
+                  {!nothing && <div className="cmd mono">{preview.message.split('\n')[0]}</div>}
+                </>
+              ) : (
+                <span className="meta">…</span>
+              )}
+              <span className="meta small">{t('publish.apiNote')}</span>
             </div>
 
-            {preview?.installCommand && (
+            {preview && (
               <div className="side-sec">
                 <h3>{t('publish.afterwards')}</h3>
                 <div className="cmd mono">
@@ -377,10 +408,10 @@ function PublishReview({ p, target, onClose, onDone }: { p: InstalledPackage; ta
         <footer className="review-foot">
           {phase === 'review' && (
             <>
-              <span className="grow meta">{preview?.exists === false ? t('publish.publicNote') : preview?.exists ? t('publish.existingNote', { folder: preview.folder }) : ''}</span>
+              <span className="grow meta">{gh.account?.login ? t('publish.asUser', { login: gh.account.login }) : ''}</span>
               <button type="button" className="btn quiet" onClick={onClose}>{t('install.cancel')}</button>
               <button type="button" className="btn primary" disabled={blocked} onClick={() => void run()}>
-                {t('publish.push', { repo: full })}
+                {t('publish.push', { repo: preview?.repo ?? target.repo })}
               </button>
             </>
           )}
@@ -410,10 +441,11 @@ function CodeView({ skillKey, entry }: { skillKey: string; entry: FileEntry }) {
   useEffect(() => {
     setErr(null);
     if (entry.text !== undefined) return setContent({ path: entry.path, text: entry.text, reason: null });
+    if (!entry.rel) return setContent(null);
     let live = true;
     setContent(null);
     window.api
-      .publishFile(skillKey, entry.rel!)
+      .publishFile(skillKey, entry.rel)
       .then((c) => live && setContent(c))
       .catch((e: Error) => live && setErr(cleanError(e.message)));
     return () => {
@@ -426,29 +458,41 @@ function CodeView({ skillKey, entry }: { skillKey: string; entry: FileEntry }) {
   }, [content]);
 
   const lines = content?.text?.split(/\r?\n/) ?? [];
+  const note =
+    entry.change === 'remove'
+      ? t('publish.removedNote')
+      : entry.change === 'keep'
+        ? t('publish.keptNote')
+        : entry.text !== undefined
+          ? t('publish.generated')
+          : entry.change === 'same'
+            ? t('publish.change.same')
+            : null;
   return (
     <>
       <div className="code-head">
         <FileIcon path={entry.path} />
         <strong className="mono">{entry.path}</strong>
-        {entry.text !== undefined && <span className="meta">{entry.ifMissing ? t('publish.generatedIfMissing') : t('publish.generated')}</span>}
+        {note && <span className="meta">{note}</span>}
       </div>
       <div className="code mono" ref={box}>
         {err && <div className="note high loose">{err}</div>}
-        {!content && !err && <SkeletonRows n={12} code />}
+        {entry.change === 'remove' && <div className="meta pad">{t('publish.removedNote')}</div>}
+        {entry.change !== 'remove' && !content && !err && <SkeletonRows n={12} code />}
         {content && content.text === null && <div className="meta pad">{t(`review.noText.${content.reason ?? 'missing'}`)}</div>}
-        {lines.slice(0, 4000).map((l, i) => (
-          <div key={i} className="ln">
-            <span className="no">{i + 1}</span>
-            <span className="tx">{l || ' '}</span>
-          </div>
-        ))}
+        {entry.change !== 'remove' &&
+          lines.slice(0, 4000).map((l, i) => (
+            <div key={i} className="ln">
+              <span className="no">{i + 1}</span>
+              <span className="tx">{l || ' '}</span>
+            </div>
+          ))}
       </div>
     </>
   );
 }
 
-function ResultPane({ result }: { result: PublishResult }) {
+function ResultPane({ result, repo }: { result: PublishResult; repo: string }) {
   const { t } = useTranslation();
   const [copied, setCopied] = useState(false);
   const commands = [result.installCommand, ...(result.marketplaceCommand ? result.marketplaceCommand.split('\n') : [])].filter((c): c is string => !!c);
@@ -459,9 +503,9 @@ function ResultPane({ result }: { result: PublishResult }) {
     <div className="pad-lg result">
       <div className={`note ${result.ok ? 'info' : 'high'}`}>
         {!result.ok ? t('publish.failed') : result.unchanged ? t('publish.unchanged') : t('publish.done')}
-        {result.ok && result.url && (
+        {result.ok && (
           <div className="note-actions text">
-            <button type="button" className="strong" onClick={() => void window.api.openRepo(result.url!)}>{t('publish.openRepo')}</button>
+            <button type="button" className="strong" onClick={() => void window.api.openGithub('repo', repo)}>{t('publish.openRepo')}</button>
             {commands.length > 0 && <button type="button" onClick={copy}>{copied ? t('publish.copied') : t('publish.copy')}</button>}
           </div>
         )}
