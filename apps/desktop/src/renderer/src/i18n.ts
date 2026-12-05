@@ -142,8 +142,8 @@ const vi = {
     lead: 'Plugin từ các marketplace Claude Code và Codex đã thêm, và skill trên skills.sh.',
     tabs: { claude: 'Plugin Claude Code', codex: 'Plugin Codex', skills_sh: 'skills.sh' },
     search: 'Tìm theo tên, mô tả, tác giả…',
-    searchSh: 'Tìm skill trên skills.sh…',
-    shHint: 'Gõ ít nhất 2 ký tự để tìm trong hàng chục nghìn skill trên skills.sh.',
+    searchSh: 'Tìm skill, hoặc dán owner/repo hay link GitHub…',
+    shHint: 'Gõ ít nhất 2 ký tự để tìm trong hàng chục nghìn skill trên skills.sh. Đã biết repo? Dán owner/repo hoặc link GitHub để xem các skill trong đó.',
     tryThese: 'Thử tìm',
     searching: 'Đang tìm…',
     noResults: 'Không tìm thấy gì.',
@@ -168,6 +168,7 @@ const vi = {
     note: {
       remote_source: 'Plugin này nằm ở một repo khác, nội dung chỉ được tải về khi cài.',
       no_files: 'skills.sh không trả về file nào cho skill này.',
+      github: 'skills.sh chưa có bản của skill này, nên các file được đọc thẳng từ GitHub. Lệnh cài cũng lấy từ đó.',
     },
     pick: 'Chọn một mục để xem trước.',
   },
@@ -187,7 +188,8 @@ const vi = {
     failed: 'Cài không thành công.',
     close: 'Đóng',
   },
-  review: {
+
+  review: {
     kicker: 'Xem trước khi cài',
     aiSummary: 'AI tóm tắt',
     aiSummaryLater: 'Sẽ có cùng Skill Studio, khi bạn thêm khoá Claude API trong Cài đặt.',
@@ -541,8 +543,8 @@ const en: typeof vi = {
     lead: 'Plugins from the Claude Code and Codex marketplaces you have added, and skills on skills.sh.',
     tabs: { claude: 'Claude Code plugins', codex: 'Codex plugins', skills_sh: 'skills.sh' },
     search: 'Search by name, description, author…',
-    searchSh: 'Search skills on skills.sh…',
-    shHint: 'Type at least 2 characters to search tens of thousands of skills on skills.sh.',
+    searchSh: 'Search skills, or paste owner/repo or a GitHub link…',
+    shHint: 'Type at least 2 characters to search tens of thousands of skills on skills.sh. Know the repo? Paste owner/repo or a GitHub link to see the skills in it.',
     tryThese: 'Try',
     searching: 'Searching…',
     noResults: 'Nothing found.',
@@ -567,6 +569,7 @@ const en: typeof vi = {
     note: {
       remote_source: 'This plugin lives in another repo; its content is only downloaded when installed.',
       no_files: 'skills.sh returned no files for this skill.',
+      github: 'skills.sh has no copy of this skill yet, so its files are read straight from GitHub. The install takes them from there too.',
     },
     pick: 'Pick an item to preview it.',
   },

@@ -1,7 +1,9 @@
 import { parse as parseYaml } from 'yaml';
 import { packageKey, type CatalogItem, type CatalogPreview, type FileContent, type SkillAudit } from '@rigbox/shared';
 import { isExecutable } from './catalog';
-import { riskOf, scanText, sortHits } from './riskScan';
+import { fetchGithubFolder } from './githubFolder';
+import { listRepoSkills, parseRepoInput, repoSkillFolder } from './githubRepo';
+import { asText, riskOf, scanText, sortHits } from './riskScan';
 
 // skills.sh public API, the same endpoints `npx skills find/add` uses. Called from main only:
 // the renderer has no network access. No user data is sent, only the search text.
@@ -57,6 +59,9 @@ export function parseSearch(data: unknown): CatalogItem[] {
 export async function searchSkillsSh(query: string, f: Fetch = fetch): Promise<CatalogItem[]> {
   const q = query.trim();
   if (q.length < 2) return [];
+  // A repo pasted in: its skills, read from GitHub, even ones the search would not surface.
+  const repo = parseRepoInput(q);
+  if (repo) return listRepoSkills(repo, f);
   return parseSearch(await getJson(f, `${BASE}/api/search?${new URLSearchParams({ q })}`));
 }
 
@@ -107,17 +112,44 @@ export function parsePreview(id: string, download: unknown, audit: unknown): Cat
   };
 }
 
-export async function previewSkillsSh(repo: string, skill: string, f: Fetch = fetch): Promise<CatalogPreview> {
+/** `github`: read the skill from GitHub when skills.sh has no copy (Explore); the update review reads GitHub itself. */
+export async function previewSkillsSh(repo: string, skill: string, f: Fetch = fetch, github = true): Promise<CatalogPreview> {
   if (!REPO_RE.test(repo) || !SKILL_RE.test(skill)) throw new Error('bad id');
   const [owner, name] = repo.split('/') as [string, string];
   const enc = encodeURIComponent;
-  const [download, audit] = await Promise.all([
-    getJson(f, `${BASE}/api/download/${enc(owner)}/${enc(name)}/${enc(skill)}`, 20_000),
+  const id = `skills_sh:${repo}/${skill}`;
+  const [shDownload, audit] = await Promise.all([
+    getJson(f, `${BASE}/api/download/${enc(owner)}/${enc(name)}/${enc(skill)}`, 20_000).catch((e: Error) => {
+      if (/HTTP 404/.test(e.message)) return null;
+      throw e;
+    }),
     getJson(f, `${BASE}/api/v1/skills/audit/${enc(repo)}/${enc(skill)}`).catch(() => null),
   ]);
-  const id = `skills_sh:${repo}/${skill}`;
+  let download: unknown = shDownload;
+  let fromGithub = false;
+  // skills.sh has not seen this repo yet: read the skill's folder from GitHub, as `npx skills add` will.
+  if (github && !((shDownload as { files?: unknown[] } | null)?.files?.length)) {
+    const files = await githubSkillFiles(repo, id, f);
+    if (files) {
+      download = { files };
+      fromGithub = true;
+    }
+  }
   remember(id, download);
-  return parsePreview(id, download, audit);
+  const preview = parsePreview(id, download, audit);
+  return fromGithub && preview.files.length ? { ...preview, note: 'github' } : preview;
+}
+
+/** The files of one skill of a GitHub repo, in the shape skills.sh's download returns; null when the repo has no such skill. */
+async function githubSkillFiles(repo: string, id: string, f: Fetch): Promise<RawFile[] | null> {
+  let dir = repoSkillFolder(id);
+  if (dir === undefined) {
+    await listRepoSkills({ repo, path: '' }, f);
+    dir = repoSkillFolder(id);
+  }
+  if (dir === undefined) return null;
+  const files = await fetchGithubFolder(repo, dir, new Map(), f);
+  return files.map((x) => ({ path: x.path, contents: x.data ? (asText(x.data) ?? '') : '' }));
 }
 
 // The downloaded files, so the review screen can show each one without fetching again.
@@ -134,7 +166,7 @@ function remember(id: string, download: unknown): void {
 
 /** The preview and every downloaded file's text, by path. */
 export async function fetchSkillsSh(repo: string, skill: string, f: Fetch = fetch): Promise<{ preview: CatalogPreview; files: Map<string, string> }> {
-  const preview = await previewSkillsSh(repo, skill, f);
+  const preview = await previewSkillsSh(repo, skill, f, false);
   return { preview, files: contents.get(preview.id) ?? new Map() };
 }
 
