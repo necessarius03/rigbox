@@ -3,10 +3,11 @@ import { defineConfig } from 'electron-vite';
 import react from '@vitejs/plugin-react';
 
 export default defineConfig({
-  main: { build: { externalizeDeps: { exclude: ['@rigbox/shared'] } } },
+  // Everything is bundled, so the packaged app ships no node_modules.
+  main: { build: { externalizeDeps: false } },
   preload: {
     build: {
-      externalizeDeps: { exclude: ['@rigbox/shared'] },
+      externalizeDeps: false,
       rollupOptions: { output: { format: 'cjs', entryFileNames: '[name].cjs' } },
     },
   },
