@@ -485,10 +485,10 @@ h1 { margin: 0; font-size: 30px; font-weight: 700; letter-spacing: -.022em; }
 .fstat.added { background: rgba(var(--ok), .14); color: var(--ok-ink); }
 .fstat.changed { background: rgba(var(--acc), .12); color: var(--accent); }
 .fstat.removed { background: rgba(var(--del), .1); color: var(--del-ink); }
-.fmark { flex: none; width: 14px; text-align: center; font-family: var(--sans, inherit); font-size: 13px; font-weight: 700; line-height: 1; }
-.fmark.added { color: var(--ok-ink); }
-.fmark.changed { color: var(--muted); }
-.fmark.removed { color: var(--del-ink); }
+.fmark { flex: none; width: 16px; height: 16px; display: grid; place-items: center; border-radius: 4px; font-family: var(--sans, inherit); font-size: 13px; font-weight: 700; line-height: 1; }
+.fmark.added { color: var(--ok-ink); background: rgba(var(--ok), .14); }
+.fmark.changed { color: var(--accent); background: rgba(var(--acc), .12); }
+.fmark.removed { color: var(--del-ink); background: rgba(var(--del), .1); }
 .review-files .struck { text-decoration: line-through; color: var(--muted); }
 .same-files { margin-top: 10px; }
 .same-files summary { cursor: pointer; font-size: 12px; font-weight: 600; color: var(--muted); padding: 4px 8px; list-style: none; }
