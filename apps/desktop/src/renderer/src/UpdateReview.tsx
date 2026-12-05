@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { diffLines, hunks, type ActionResult, type FileChange, type UpdateFile, type UpdatePreview } from '@rigbox/shared';
 import { CloseIcon } from './Icons';
+import { Loading, SkeletonRows, Spinner } from './Loading';
 import { cleanError, CommandLines, FileIcon, sortForReview, useModalChrome } from './InstallReview';
 
 type Hit = UpdatePreview['hits'][number];
@@ -120,10 +121,11 @@ export function UpdateReview({ queue, onClose }: Props) {
           </button>
         </header>
 
+        {((!preview && !error) || phase === 'running') && <div className="progress-bar" role="progressbar" aria-label={t('updateReview.busy')} />}
         <div className="review-body">
           <nav className="review-files" aria-label={t('review.files')}>
             <div className="head">{t('updateReview.changes')}</div>
-            {!preview && !error && <div className="meta pad">{t('explore.loadingPreview')}</div>}
+            {!preview && !error && <SkeletonRows n={7} />}
             {preview && !remote && changed.length === 0 && <div className="meta pad">{t('updateReview.noChanges')}</div>}
             {changed.map((f) => (
               <FileButton key={f.path} f={f} current={file === f.path} sev={perFile.get(f.path)} onClick={() => pick(f.path)} />
@@ -147,7 +149,9 @@ export function UpdateReview({ queue, onClose }: Props) {
               <div className="pad-lg">
                 <div className="note info">{t(`updateReview.note.${preview!.note}`)}</div>
               </div>
-            ) : file && preview ? (
+            ) : !preview ? (
+              <Loading text={t('updateReview.loading', { name: item.name })} />
+            ) : file ? (
               <DiffView itemKey={item.key} f={preview.files.find((x) => x.path === file)!} hits={hits.filter((h) => h.file === file)} focusLine={focusLine} />
             ) : null}
           </section>
@@ -203,7 +207,11 @@ export function UpdateReview({ queue, onClose }: Props) {
               </button>
             </>
           )}
-          {phase === 'running' && <span className="grow meta">{t('install.running')}</span>}
+          {phase === 'running' && (
+            <span className="grow meta loading-inline">
+              <Spinner /> {t('updateReview.running', { name: item.name })}
+            </span>
+          )}
           {phase === 'done' && (
             <>
               <span className="grow" />
@@ -222,16 +230,20 @@ export function UpdateReview({ queue, onClose }: Props) {
 const listNames = (names: string[], more: (n: number) => string) =>
   names.length <= 5 ? names.join(', ') : `${names.slice(0, 5).join(', ')} ${more(names.length - 5)}`;
 
+const MARK = { added: '+', changed: '•', removed: '−' } as const;
+
 function FileButton({ f, current, sev, onClick }: { f: UpdateFile; current: boolean; sev?: Hit['severity']; onClick(): void }) {
   const { t } = useTranslation();
   return (
     <button type="button" className="mono" aria-current={current} title={f.path} onClick={onClick}>
+      {/* The file name whole, its folder after it in grey: the folder is what gets cut short. */}
       <span className="name">
         <FileIcon path={f.path} />
-        {f.path.includes('/') && <span className="dir">{f.path.slice(0, f.path.lastIndexOf('/') + 1)}</span>}
         <span className={`base${f.status === 'removed' ? ' struck' : ''}`}>{f.path.slice(f.path.lastIndexOf('/') + 1)}</span>
+        {f.path.includes('/') && <span className="dir">{f.path.slice(0, f.path.lastIndexOf('/'))}</span>}
       </span>
-      {sev ? <span className={`count ${sev}`}>!</span> : f.status !== 'same' && <span className={`fstat ${f.status}`}>{t(`updateReview.status.${f.status}`)}</span>}
+      {/* In the list a one-letter mark (the word in its tooltip) leaves the name its room. */}
+      {sev ? <span className={`count ${sev}`}>!</span> : f.status !== 'same' && <span className={`fmark ${f.status}`} title={t(`updateReview.status.${f.status}`)}>{MARK[f.status]}</span>}
     </button>
   );
 }
@@ -312,7 +324,7 @@ function DiffView({ itemKey, f, hits, focusLine }: { itemKey: string; f: UpdateF
       </div>
       <div className="code diff mono" ref={box}>
         {err && <div className="note high loose">{err}</div>}
-        {!change && !err && <div className="meta pad">…</div>}
+        {!change && !err && <div className="pad"><SkeletonRows n={12} code /></div>}
         {noText && <div className="meta pad">{t(`review.noText.${(change!.new.text === null ? change!.new.reason : change!.old.reason) ?? 'binary'}`)}</div>}
         {rows.map((r, i) => {
           if (shown >= MAX_DIFF_LINES) return null;

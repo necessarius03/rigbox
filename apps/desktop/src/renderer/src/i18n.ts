@@ -263,6 +263,9 @@ const vi = {
     label: { user: 'Người dùng', project: 'Project · {{name}}', local: 'Riêng máy này · {{name}}' },
   },
   updateReview: {
+    loading: 'Đang lấy bản mới của “{{name}}” và so với bản bạn có…',
+    running: 'Đang cập nhật “{{name}}”…',
+    busy: 'Đang xử lý',
     kicker: 'Xem lại trước khi cập nhật',
     queue: '{{n}}/{{total}}',
     newer: 'bản mới trên GitHub',
@@ -560,6 +563,9 @@ const en: typeof vi = {
     label: { user: 'User', project: 'Project · {{name}}', local: 'This machine only · {{name}}' },
   },
   updateReview: {
+    loading: 'Fetching the new “{{name}}” and comparing it with your copy…',
+    running: 'Updating “{{name}}”…',
+    busy: 'Working',
     kicker: 'Review before updating',
     queue: '{{n}} of {{total}}',
     newer: 'newer on GitHub',
