@@ -232,11 +232,22 @@ function Detail({ p, all, findings, busy, onAction, onDismiss, onSelect }: Detai
   const [menu, setMenu] = useState(false);
   const menuRef = useRef<HTMLDivElement>(null);
 
+  const menuButton = useRef<HTMLButtonElement>(null);
+  const menuItems = () => [...(menuRef.current?.querySelectorAll<HTMLButtonElement>('[role="menuitem"]:not(:disabled)') ?? [])];
+
   useEffect(() => setMenu(false), [p?.key]);
+  // Keyboard users land on the first item, as in a native menu.
+  useEffect(() => {
+    if (menu) menuItems()[0]?.focus();
+  }, [menu]);
   useEffect(() => {
     if (!menu) return;
     const close = (e: MouseEvent | KeyboardEvent) => {
-      if (e instanceof KeyboardEvent ? e.key === 'Escape' : !menuRef.current?.contains(e.target as Node)) setMenu(false);
+      if (e instanceof KeyboardEvent) {
+        if (e.key !== 'Escape') return;
+        setMenu(false);
+        menuButton.current?.focus();
+      } else if (!menuRef.current?.contains(e.target as Node)) setMenu(false);
     };
     window.addEventListener('mousedown', close);
     window.addEventListener('keydown', close);
@@ -283,11 +294,25 @@ function Detail({ p, all, findings, busy, onAction, onDismiss, onSelect }: Detai
           </button>
         )}
         <div className="menu-wrap" ref={menuRef}>
-          <button type="button" className="icon-btn bare" aria-label={t('detail.more')} aria-haspopup="menu" aria-expanded={menu} onClick={() => setMenu(!menu)}>
+          <button ref={menuButton} type="button" className="icon-btn bare" aria-label={t('detail.more')} aria-haspopup="menu" aria-expanded={menu} onClick={() => setMenu(!menu)}>
             <MoreIcon />
           </button>
           {menu && (
-            <div className="menu" role="menu" aria-label={t('detail.more')}>
+            <div
+              className="menu"
+              role="menu"
+              aria-label={t('detail.more')}
+              onKeyDown={(e) => {
+                const items = menuItems();
+                const i = items.indexOf(document.activeElement as HTMLButtonElement);
+                const go = (n: number) => { e.preventDefault(); items[(n + items.length) % items.length]?.focus(); };
+                if (e.key === 'ArrowDown') go(i + 1);
+                else if (e.key === 'ArrowUp') go(i - 1);
+                else if (e.key === 'Home') go(0);
+                else if (e.key === 'End') go(items.length - 1);
+                else if (e.key === 'Tab') setMenu(false);
+              }}
+            >
               {others.map((a) => (
                 <button key={a} type="button" role="menuitem" disabled={busy} onClick={() => act(a)}>{t(`action.${a}`)}</button>
               ))}
