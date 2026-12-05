@@ -4,8 +4,8 @@ import type { TFunction } from 'i18next';
 import { actionsFor, DESTRUCTIVE, type ActionKind, type Agent, type Finding, type InstalledPackage, type ScanResult } from '@rigbox/shared';
 import type { RunAction } from './Actions';
 import { AGENT_ICON, bySeverity, findingText, sourceLabel, statusOf, worstByPackage } from './format';
-import { ArrowUpIcon, MoreIcon, SearchIcon } from './Icons';
-import { SEVERITY_ICON, type Focus } from './Notifications';
+import { MoreIcon, SearchIcon } from './Icons';
+import type { Focus } from './Notifications';
 import { Select } from './Select';
 import { UpdateReview } from './UpdateReview';
 
@@ -461,17 +461,13 @@ function Detail({ p, all, findings, busy, onAction, onDismiss, onSelect, onUpdat
   );
 }
 
-/** One finding as a quiet row: an icon in its colour, the sentence, and small text actions. */
-function Issue({ f, loose, children }: { f: Finding; loose?: boolean; children: ReactNode }) {
+/** A finding that is about no single package, as a row of the list: the sentence and small text actions. */
+function Issue({ f, children }: { f: Finding; loose?: boolean; children: ReactNode }) {
   const { t } = useTranslation();
-  const Icon = f.kind === 'outdated' ? ArrowUpIcon : SEVERITY_ICON[f.severity];
   return (
-    <div className={`issue ${f.kind === 'outdated' ? 'update' : f.severity}${loose ? ' loose' : ''}`}>
-      <span className="issue-icon"><Icon /></span>
-      <div>
-        <p>{findingText(t, f)}</p>
-        <div className="issue-actions">{children}</div>
-      </div>
+    <div className="issue">
+      <p>{findingText(t, f)}</p>
+      <div className="f-actions">{children}</div>
     </div>
   );
 }

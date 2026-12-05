@@ -1,9 +1,9 @@
-import { useEffect, useRef, useState, type ReactElement } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import type { Finding, ScanResult } from '@rigbox/shared';
+import type { ScanResult } from '@rigbox/shared';
 import type { AppUpdateState } from '../../preload/api';
 import { bySeverity, findingText } from './format';
-import { AlertIcon, ArrowUpIcon, BellIcon, InfoIcon } from './Icons';
+import { BellIcon } from './Icons';
 
 /** Where the Library should go when an entry is picked. */
 export interface Focus {
@@ -26,8 +26,6 @@ export function notifications(library: ScanResult | null, appUpdate: AppUpdateSt
   const others = findings.filter((f) => f.kind !== 'outdated');
   return { app, updates, others, count: (app ? 1 : 0) + updates.length + others.filter((f) => f.severity !== 'info').length };
 }
-
-export const SEVERITY_ICON: Record<Finding['severity'], () => ReactElement> = { high: AlertIcon, warn: AlertIcon, info: InfoIcon };
 
 export function Bell({ library, appUpdate, onFocus }: Props) {
   const { t } = useTranslation();
@@ -77,7 +75,6 @@ export function Bell({ library, appUpdate, onFocus }: Props) {
             {app && (
               <section>
                 <div className="n-item">
-                  <span className="n-icon acc"><ArrowUpIcon /></span>
                   <div>
                     <p>{t(`settings.app.${app.status}`, { version: app.latest ?? '' })}</p>
                     <button
@@ -99,7 +96,6 @@ export function Bell({ library, appUpdate, onFocus }: Props) {
                 </h3>
                 {updates.map((f) => (
                   <button key={f.fingerprint} type="button" className="n-item" onClick={() => go({ key: f.targets[0] })}>
-                    <span className="n-icon acc"><ArrowUpIcon /></span>
                     <div>
                       <p><strong>{f.params.name ?? name(f.targets[0])}</strong></p>
                       <p className="n-sub">{f.params.latest ? `${f.params.current ?? ''} → ${f.params.latest}` : t('notify.changed')}</p>
@@ -115,10 +111,8 @@ export function Bell({ library, appUpdate, onFocus }: Props) {
                   <button type="button" className="n-link" onClick={() => go({ filter: 'attention' })}>{t('notify.seeAll')}</button>
                 </h3>
                 {others.map((f) => {
-                  const Icon = SEVERITY_ICON[f.severity];
                   return (
                     <button key={f.fingerprint} type="button" className="n-item" onClick={() => go(f.targets[0] ? { key: f.targets[0] } : { filter: 'attention' })}>
-                      <span className={`n-icon ${f.severity}`}><Icon /></span>
                       <div><p>{findingText(t, f)}</p></div>
                     </button>
                   );
