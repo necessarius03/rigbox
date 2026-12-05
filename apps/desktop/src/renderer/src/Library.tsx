@@ -99,6 +99,12 @@ export function Library({ library, error, scope, busy, onScope, onAction, onDism
     [packages, filter, hits, worst],
   );
 
+  // A filter, scope or search that hides the selected item moves the detail to the first row.
+  // Not on every change of rows: "see other copies" may select a copy the filter hides.
+  useEffect(() => {
+    if (selected && !rows.some((p) => p.key === selected)) setSelected(null);
+  }, [filter, scope, hits]);
+
   const current = all.find((p) => p.key === selected) ?? rows[0] ?? null;
   const loose = findings.filter((f) => f.targets.length === 0 && (scope === 'all' || (f.params.project ?? '') === (scope === 'user' ? '' : scope)));
 
