@@ -436,3 +436,24 @@ h1 { margin: 0; font-size: 30px; font-weight: 700; letter-spacing: -.022em; }
 .review-files { overflow-x: hidden; }
 .review-files button { min-width: 0; }
 .review-files .name { overflow: hidden; flex: 1 1 auto; }
+
+/* Update review: diffs */
+.code.diff .ln { padding-left: 9px; }
+.code.diff .no { width: 36px; padding-right: 8px; }
+.code.diff .sign { flex: none; width: 16px; color: var(--muted); user-select: none; }
+.code.diff .ln.add { background: rgba(var(--ok), .1); }
+.code.diff .ln.add .sign { color: var(--ok-ink); }
+.code.diff .ln.del { background: rgba(var(--del), .08); }
+.code.diff .ln.del .sign { color: var(--del-ink); }
+.code.diff .ln.del .tx { color: var(--muted); }
+.code.diff .gap { display: block; width: 100%; margin: 2px 0; padding: 3px 0 3px 97px; border: 0; background: rgba(var(--info), .07); color: var(--info-ink); font: inherit; font-size: 12px; text-align: left; }
+.code.diff .gap:hover { background: rgba(var(--info), .13); }
+.fstat { flex: none; font-family: var(--sans, inherit); font-size: 10.5px; font-weight: 600; padding: 1px 6px; border-radius: 999px; }
+.fstat.added { background: rgba(var(--ok), .14); color: var(--ok-ink); }
+.fstat.changed { background: rgba(var(--acc), .12); color: var(--accent); }
+.fstat.removed { background: rgba(var(--del), .1); color: var(--del-ink); }
+.review-files .struck { text-decoration: line-through; color: var(--muted); }
+.same-files { margin-top: 10px; }
+.same-files summary { cursor: pointer; font-size: 12px; font-weight: 600; color: var(--muted); padding: 4px 8px; list-style: none; }
+.same-files summary::-webkit-details-marker { display: none; }
+.small-note { font-size: 12.5px; margin: 8px 0; }
