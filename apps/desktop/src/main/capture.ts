@@ -252,6 +252,8 @@ async function updatesScenario(
   await pick('.filters .btn', 'Update all');
   await wait(800);
   await click('.review-foot .btn.quiet', 1); // Skip to the next
+  await wait(250);
+  await shot('u4-review-loading');
   await wait(6000);
   await shot('u7-review-skill');
   await click('.review-head .icon-btn');
