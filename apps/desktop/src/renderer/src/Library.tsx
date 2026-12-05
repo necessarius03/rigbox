@@ -336,11 +336,6 @@ function Detail({ p, all, findings, busy, onAction, onDismiss, onSelect, onUpdat
           <h2>{p.name}</h2>
           <div className="src">{sourceLabel(t, p)}</div>
         </div>
-        {canUpdate && (
-          <button type="button" className="btn small primary" disabled={busy} onClick={() => act('update')}>
-            {t('findingAction.update')}
-          </button>
-        )}
         {toggle && (
           <button
             type="button"
@@ -356,8 +351,10 @@ function Detail({ p, all, findings, busy, onAction, onDismiss, onSelect, onUpdat
           </button>
         )}
         <div className="menu-wrap" ref={menuRef}>
-          <button ref={menuButton} type="button" className="icon-btn bare" aria-label={t('detail.more')} aria-haspopup="menu" aria-expanded={menu} onClick={() => setMenu(!menu)}>
+          <button ref={menuButton} type="button" className="icon-btn bare" aria-label={canUpdate ? t('detail.moreUpdate') : t('detail.more')} aria-haspopup="menu" aria-expanded={menu} onClick={() => setMenu(!menu)}>
             <MoreIcon />
+            {/* An update waits in this menu. */}
+            {canUpdate && <i className="dot more-dot" aria-hidden />}
           </button>
           {menu && (
             <div
@@ -376,7 +373,10 @@ function Detail({ p, all, findings, busy, onAction, onDismiss, onSelect, onUpdat
               }}
             >
               {others.map((a) => (
-                <button key={a} type="button" role="menuitem" disabled={busy} onClick={() => act(a)}>{t(`action.${a}`)}</button>
+                <button key={a} type="button" role="menuitem" className={a === 'update' && canUpdate ? 'has-news' : undefined} disabled={busy} onClick={() => act(a)}>
+                  {t(`action.${a}`)}
+                  {a === 'update' && canUpdate && <i className="dot" aria-label={t('detail.updateReady')} />}
+                </button>
               ))}
               <button type="button" role="menuitem" onClick={() => { setMenu(false); open(); }}>{t('detail.openFolder')}</button>
               {removals.length > 0 && <hr />}

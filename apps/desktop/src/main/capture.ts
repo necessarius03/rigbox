@@ -241,7 +241,10 @@ async function updatesScenario(
   await pick('.segmented button', 'Updates');
   // The review before an update. Never press its Update button: it would run the real CLI.
   await pick('.row', 'commit-helper');
-  await click('.detail-head .btn.primary');
+  await click('.detail [aria-haspopup="menu"]');
+  await wait(200);
+  await shot('u4b-more-menu');
+  await click('.menu .has-news');
   await wait(1500);
   await shot('u5-review-plugin');
   await pick('.review-files button', 'SKILL.md');
