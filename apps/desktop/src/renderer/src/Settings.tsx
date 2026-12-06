@@ -214,50 +214,6 @@ export function Settings({ settings, appUpdate, library, busy, onChange, onLibra
               {agentRow('codex', library?.roots.codex)}
               {soon('agents')}
             </div>
-            {sub('settings.projects')}
-            <div className="card">
-              {projects.length === 0 && (
-                <div className="set-row">
-                  <div className="label"><span className="hint">{t('settings.noProjects')}</span></div>
-                </div>
-              )}
-              {projects.map((pr) => {
-                const added = settings.projects.find((p) => samePath(p, pr.path));
-                const count = library?.packages.filter((p) => inScope(p, pr.key)).length ?? 0;
-                return (
-                  <div className="set-row" key={pr.key}>
-                    <FolderIcon />
-                    <div className="label">
-                      <span>
-                        {pr.name} <span className="hint">· {t('settings.projectCount', { count })}</span>
-                      </span>
-                      <span className="hint mono">{pr.path}</span>
-                      {!added && <span className="hint">{t('settings.discovered')}</span>}
-                    </div>
-                    {added && (
-                      <button
-                        type="button"
-                        className="icon-btn bare"
-                        aria-label={t('settings.removeProjectNamed', { name: pr.name })}
-                        title={t('settings.removeProject')}
-                        onClick={() => void window.api.removeProject(added).then(onProjects)}
-                      >
-                        <CloseIcon />
-                      </button>
-                    )}
-                  </div>
-                );
-              })}
-              <div className="set-row">
-                <div className="label">
-                  <button type="button" className="link plain" onClick={() => void window.api.addProject().then(onProjects)}>
-                    + {t('settings.addProject')}
-                  </button>
-                  <span className="hint">{t('settings.projectsHint')}</span>
-                </div>
-              </div>
-            </div>
-          
             {sub('settings.accounts')}
             <div className="card">
               <div className="set-row">
@@ -345,6 +301,50 @@ export function Settings({ settings, appUpdate, library, busy, onChange, onLibra
     ),
     data: (
           <>
+            {sub('settings.projects')}
+            <div className="card">
+              {projects.length === 0 && (
+                <div className="set-row">
+                  <div className="label"><span className="hint">{t('settings.noProjects')}</span></div>
+                </div>
+              )}
+              {projects.map((pr) => {
+                const added = settings.projects.find((p) => samePath(p, pr.path));
+                const count = library?.packages.filter((p) => inScope(p, pr.key)).length ?? 0;
+                return (
+                  <div className="set-row" key={pr.key}>
+                    <FolderIcon />
+                    <div className="label">
+                      <span>
+                        {pr.name} <span className="hint">· {t('settings.projectCount', { count })}</span>
+                      </span>
+                      <span className="hint mono">{pr.path}</span>
+                      {!added && <span className="hint">{t('settings.discovered')}</span>}
+                    </div>
+                    {added && (
+                      <button
+                        type="button"
+                        className="icon-btn bare"
+                        aria-label={t('settings.removeProjectNamed', { name: pr.name })}
+                        title={t('settings.removeProject')}
+                        onClick={() => void window.api.removeProject(added).then(onProjects)}
+                      >
+                        <CloseIcon />
+                      </button>
+                    )}
+                  </div>
+                );
+              })}
+              <div className="set-row">
+                <div className="label">
+                  <button type="button" className="link plain" onClick={() => void window.api.addProject().then(onProjects)}>
+                    + {t('settings.addProject')}
+                  </button>
+                  <span className="hint">{t('settings.projectsHint')}</span>
+                </div>
+              </div>
+            </div>
+          
             {sub('settings.history')}
             <div className="card hist">
               {history.length === 0 && (

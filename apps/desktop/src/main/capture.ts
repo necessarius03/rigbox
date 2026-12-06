@@ -155,7 +155,7 @@ async function manageScenario(
   // Settings: projects and history.
   await click('.rail-item', 4);
   await wait(800);
-  await click('.settings-nav button', 1); // agents, project folders and accounts
+  await click('.settings-nav button', 3); // library and data: project folders, history
   await shot('m9-settings');
   fs.writeFileSync(path.join(outDir, 'done'), 'ok');
   app.quit();
