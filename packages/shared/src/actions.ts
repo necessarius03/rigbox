@@ -36,7 +36,7 @@ export function actionsFor(p: InstalledPackage): ActionKind[] {
 export interface HistoryEntry {
   id: string;
   at: string;
-  kind: ActionKind | 'remove_broken_link' | 'undo' | 'install' | 'publish' | 'create';
+  kind: ActionKind | 'remove_broken_link' | 'undo' | 'install' | 'publish' | 'create' | 'edit';
   /** Package name, for display. */
   name: string;
   ok: boolean;

@@ -129,7 +129,7 @@ export function planRemoveBrokenLink(linkPath: string): Plan {
   return { kind: 'remove_broken_link', name: path.basename(linkPath), steps: [{ type: 'unlink', at: linkPath }], undo: null };
 }
 
-function moveDir(from: string, to: string): void {
+export function moveDir(from: string, to: string): void {
   if (fs.existsSync(to)) throw new Error(`${to} already exists`);
   fs.mkdirSync(path.dirname(to), { recursive: true });
   try {

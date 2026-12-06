@@ -700,3 +700,9 @@ h1 { margin: 0; font-size: 30px; font-weight: 700; letter-spacing: -.022em; }
 .gh-field-head > span { flex: 1; color: var(--muted2); font-weight: 500; }
 .gh-field-head .link.plain { font-size: 12px; }
 .gh-field .select { max-width: none; width: 100%; }
+/* A file in the skill that the Studio does not edit: listed, not opened. */
+.studio-tree .other { display: flex; align-items: center; padding: 6px 8px; font-size: 12.5px; color: var(--muted); cursor: default; }
+.studio-tree .other.nested2 { padding-left: 34px; }
+.detail-studio { margin: -2px 0 4px; }
+.detail-studio .btn svg { width: 14px; height: 14px; margin-right: 6px; vertical-align: -2px; }
+.studio-tree .other.nested { padding-left: 20px; }

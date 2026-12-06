@@ -91,8 +91,10 @@ const api: Api = {
   studioModel: () => ipcRenderer.invoke('studio:model'),
   draftSkill: (req) => ipcRenderer.invoke('studio:draft', req),
   cancelDraft: () => ipcRenderer.invoke('studio:cancel'),
-  checkDraft: (skillMd, files) => ipcRenderer.invoke('studio:check', skillMd, files),
+  checkDraft: (skillMd, files, key) => ipcRenderer.invoke('studio:check', skillMd, files, key),
   saveSkill: (req) => ipcRenderer.invoke('studio:save', req),
+  openSkill: (key) => ipcRenderer.invoke('studio:open', key),
+  saveSkillEdit: (req) => ipcRenderer.invoke('studio:saveEdit', req),
   platform: process.platform,
 };
 

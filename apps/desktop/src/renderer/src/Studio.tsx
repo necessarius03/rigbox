@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import type { DraftCheck, DraftFile, HistoryEntry, SkillDraft, StudioTarget } from '@rigbox/shared';
+import type { DraftCheck, DraftFile, HistoryEntry, SkillDraft, SkillSource, StudioTarget } from '@rigbox/shared';
 import { ClaudeKeyForm, useClaudeKey, useStudioEngine } from './ClaudeKey';
 import { AGENT_ICON } from './format';
 import { CheckIcon, FolderIcon } from './Icons';
@@ -10,6 +10,7 @@ import { problemText } from './Publish';
 import { Select } from './Select';
 
 // Skill Studio (§6.4.1): describe the skill, Claude writes a draft, you edit it, Rigbox saves it.
+// A skill already installed opens here too: in place if you made it, else as a copy to save as your own.
 
 interface Request {
   purpose: string;
@@ -23,15 +24,30 @@ interface Draft {
   should: string;
   shouldNot: string;
   suggestions: string[];
-  usage: SkillDraft['usage'];
+  /** How the model wrote it; null for a skill opened from disk. */
+  usage: SkillDraft['usage'] | null;
   model: string;
-  engine: SkillDraft['engine'];
+  engine: SkillDraft['engine'] | null;
 }
+
+/** What decides whether an opened skill has unsaved changes. */
+const snapshot = (d: Draft) => JSON.stringify([d.skillMd, d.files, lines(d.should), lines(d.shouldNot)]);
+
+const fromSource = (s: SkillSource): Draft => ({
+  skillMd: s.skillMd,
+  files: s.files,
+  should: s.triggers?.should.join('\n') ?? '',
+  shouldNot: s.triggers?.shouldNot.join('\n') ?? '',
+  suggestions: [],
+  usage: null,
+  model: '',
+  engine: null,
+});
 
 const lines = (s: string) => s.split(/\r?\n/).map((x) => x.trim()).filter(Boolean);
 const TARGETS: StudioTarget[] = ['claude', 'codex', 'both'];
 
-export function Studio({ onUndo, hidden, onSettings }: { onUndo(id: string): void; hidden?: boolean; onSettings(): void }) {
+export function Studio({ onUndo, hidden, onSettings, open }: { onUndo(id: string): void; hidden?: boolean; onSettings(): void; open: { key: string; n: number } | null }) {
   const { t } = useTranslation();
   const { key, setKey } = useClaudeKey();
   const engine = useStudioEngine();
@@ -44,14 +60,41 @@ export function Studio({ onUndo, hidden, onSettings }: { onUndo(id: string): voi
   const [error, setError] = useState<string | null>(null);
   const [draft, setDraft] = useState<Draft | null>(null);
   const [saved, setSaved] = useState<HistoryEntry | null>(null);
+  // The installed skill the draft came from, if any, and the state on disk to compare against.
+  const [opened, setOpened] = useState<SkillSource | null>(null);
+  const [base, setBase] = useState('');
 
   useEffect(() => void window.api.studioModel().then(setModel), []);
+
+  // Opened from the Library.
+  useEffect(() => {
+    if (!open) return;
+    if (draft && !saved && (!opened || snapshot(draft) !== base) && !window.confirm(t('studio.discard'))) return;
+    let live = true;
+    setError(null);
+    window.api
+      .openSkill(open.key)
+      .then((s) => {
+        if (!live) return;
+        const d = fromSource(s);
+        setOpened(s);
+        setDraft(d);
+        setBase(snapshot(d));
+        setSaved(null);
+      })
+      .catch((e: Error) => live && setError(cleanError(e.message)));
+    return () => {
+      live = false;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [open?.n]);
 
   const write = async () => {
     setDrafting(true);
     setError(null);
     try {
       const d = await window.api.draftSkill({ purpose: req.purpose.trim(), examples: lines(req.examples), notes: req.notes });
+      setOpened(null);
       setDraft({ skillMd: d.skillMd, files: d.files, should: d.triggers.should.join('\n'), shouldNot: d.triggers.shouldNot.join('\n'), suggestions: d.suggestions, usage: d.usage, model: d.model, engine: d.engine });
     } catch (e) {
       const m = cleanError((e as Error).message);
@@ -62,10 +105,12 @@ export function Studio({ onUndo, hidden, onSettings }: { onUndo(id: string): voi
   };
 
   const restart = (keepRequest: boolean) => {
-    if (draft && !saved && !window.confirm(t('studio.discard'))) return;
+    const unsaved = !!draft && !saved && (!opened || snapshot(draft) !== base);
+    if (unsaved && !window.confirm(t('studio.discard'))) return;
     setDraft(null);
     setSaved(null);
     setError(null);
+    setOpened(null);
     if (!keepRequest) setReq({ purpose: '', examples: '', notes: '' });
   };
 
@@ -81,7 +126,7 @@ export function Studio({ onUndo, hidden, onSettings }: { onUndo(id: string): voi
         </header>
       )}
 
-      {engine && via && via !== 'api' && !engine.installed[via] && (
+      {!draft && engine && via && via !== 'api' && !engine.installed[via] && (
         <section className="card studio-form">
           <p>{t('studio.noCli', { agent: t(`settings.engines.${via}`), bin: via })}</p>
           <div className="btn-row">
@@ -90,7 +135,7 @@ export function Studio({ onUndo, hidden, onSettings }: { onUndo(id: string): voi
         </section>
       )}
 
-      {engine && via === 'api' && key && !key.set && (
+      {!draft && engine && via === 'api' && key && !key.set && (
         <section className="card studio-form">
           <p>{t('studio.needKey')}</p>
           <ClaudeKeyForm onSaved={setKey} />
@@ -140,7 +185,23 @@ export function Studio({ onUndo, hidden, onSettings }: { onUndo(id: string): voi
       )}
 
       {draft && (
-        <DraftEditor draft={draft} onChange={setDraft} saved={saved} onSaved={setSaved} onUndo={onUndo} onRestart={restart} />
+        <DraftEditor
+          draft={draft}
+          onChange={setDraft}
+          saved={saved}
+          onSaved={(e) => {
+            setSaved(e);
+            if (e && opened?.editable) setBase(snapshot(draft)); // what is on disk now
+          }}
+          onUndo={(id) => {
+            onUndo(id);
+            if (opened?.editable) setBase(snapshot(fromSource(opened))); // the old version is back
+          }}
+          onRestart={restart}
+          inPlace={opened?.editable ? opened : null}
+          copyOf={opened && !opened.editable ? opened : null}
+          dirty={!opened || snapshot(draft) !== base}
+        />
       )}
     </div>
   );
@@ -149,13 +210,14 @@ export function Studio({ onUndo, hidden, onSettings }: { onUndo(id: string): voi
 
 const TRIGGERS = 'evals/triggers.json';
 
-/** The draft's files as a folder tree: SKILL.md at the top, then references/ and evals/. */
-function tree(files: DraftFile[]): [string, string[]][] {
-  return [
-    ['', ['SKILL.md']],
-    ...(files.length ? ([['references', files.map((f) => f.path)]] as [string, string[]][]) : []),
-    ['evals', [TRIGGERS]],
-  ];
+/** The skill's files as a folder tree: the top folder first, then each folder in name order. */
+function tree(files: DraftFile[], others: string[]): [string, string[]][] {
+  const dirs = new Map<string, string[]>([['', ['SKILL.md']]]);
+  for (const p of [...files.map((f) => f.path), TRIGGERS, ...others]) {
+    const d = p.includes('/') ? p.slice(0, p.lastIndexOf('/')) : '';
+    dirs.set(d, [...(dirs.get(d) ?? []), p]);
+  }
+  return [...dirs].sort(([a], [b]) => (a === '' ? -1 : b === '' ? 1 : a.localeCompare(b)));
 }
 
 /** Lines of SKILL.md coloured by what they are: frontmatter, headings. Colour only, so the text keeps its width. */
@@ -195,6 +257,9 @@ function DraftEditor({
   onSaved,
   onUndo,
   onRestart,
+  inPlace,
+  copyOf,
+  dirty,
 }: {
   draft: Draft;
   onChange(d: Draft): void;
@@ -202,6 +267,12 @@ function DraftEditor({
   onSaved(e: HistoryEntry | null): void;
   onUndo(id: string): void;
   onRestart(keepRequest: boolean): void;
+  /** A skill you made, saved over its own folder. */
+  inPlace: SkillSource | null;
+  /** An installed skill opened as a copy, saved as a new one. */
+  copyOf: SkillSource | null;
+  /** Differs from what is on disk (always true for a new draft). */
+  dirty: boolean;
 }) {
   const { t, i18n } = useTranslation();
   const [file, setFile] = useState('SKILL.md');
@@ -218,7 +289,7 @@ function DraftEditor({
     let live = true;
     const id = setTimeout(() => {
       window.api
-        .checkDraft(draft.skillMd, draft.files)
+        .checkDraft(draft.skillMd, draft.files, inPlace?.key)
         .then((c) => live && setCheck(c))
         .catch((e: Error) => live && setError(cleanError(e.message)));
     }, 300);
@@ -226,7 +297,7 @@ function DraftEditor({
       live = false;
       clearTimeout(id);
     };
-  }, [draft.skillMd, draft.files, saved]);
+  }, [draft.skillMd, draft.files, saved, inPlace?.key]);
 
   const ref = draft.files.find((f) => f.path === file);
   const problems = [...(check?.problems.filter((p) => p.level === 'error') ?? []), ...(check?.problems.filter((p) => p.level === 'warn') ?? [])];
@@ -240,7 +311,8 @@ function DraftEditor({
   }
   const marked = new Set(problems.filter((p) => p.params.file === file && p.params.line).map((p) => Number(p.params.line)));
   // Once saved, the name is "taken" by this very skill: that is not a problem to show.
-  const taken = !saved && !!check?.taken.includes(target);
+  const taken = !saved && !inPlace && !!check?.taken.includes(target);
+  const others = (inPlace ?? copyOf)?.others ?? [];
   const editable = !saved;
   const name = check?.name || '…';
   const agents = target === 'both' ? (['claude-code', 'codex'] as const) : target === 'codex' ? (['codex'] as const) : (['claude-code'] as const);
@@ -249,12 +321,8 @@ function DraftEditor({
     setSaving(true);
     setError(null);
     try {
-      const r = await window.api.saveSkill({
-        skillMd: draft.skillMd,
-        files: draft.files,
-        triggers: { should: lines(draft.should), shouldNot: lines(draft.shouldNot) },
-        target,
-      });
+      const body = { skillMd: draft.skillMd, files: draft.files, triggers: { should: lines(draft.should), shouldNot: lines(draft.shouldNot) } };
+      const r = inPlace ? await window.api.saveSkillEdit({ key: inPlace.key, ...body }) : await window.api.saveSkill({ ...body, target });
       if (r.ok) onSaved(r.entry);
       else setError(r.entry.output);
     } catch (e) {
@@ -276,22 +344,34 @@ function DraftEditor({
       <header className="page-head studio-head">
         <div>
           <div className="studio-path">
-            <span className="mono">{check?.paths ? check.paths[target] : t('nav.studio')}</span>
-            {agents.map((a) => (
+            <span className="mono">{inPlace ? inPlace.path : check?.paths ? check.paths[target] : t('nav.studio')}</span>
+            {!inPlace && agents.map((a) => (
               <img key={a} src={AGENT_ICON[a].src} alt={AGENT_ICON[a].label} className={AGENT_ICON[a].ink ? 'ink' : undefined} width={15} height={15} />
             ))}
           </div>
           <h1>{name}</h1>
         </div>
-        <span className="meta studio-state">{saved ? t('studio.stateSaved') : t('studio.stateDraft')}</span>
-        {saved ? (
+        <span className="meta studio-state">
+          {saved ? t('studio.stateSaved') : inPlace ? (dirty ? t('studio.stateEdited') : t('studio.stateOpened')) : copyOf ? t('studio.stateCopy') : t('studio.stateDraft')}
+        </span>
+        {saved && inPlace ? (
+          <>
+            <button type="button" className="btn" onClick={() => onSaved(null)}>{t('studio.keepEditing')}</button>
+            <button type="button" className="btn primary" onClick={() => onRestart(false)}>{t('studio.done')}</button>
+          </>
+        ) : saved ? (
           <button type="button" className="btn primary" onClick={() => onRestart(false)}>{t('studio.another')}</button>
+        ) : inPlace ? (
+          <>
+            <button type="button" className="btn" disabled={saving} onClick={() => onRestart(false)}>{t('studio.close')}</button>
+            <button type="button" className="btn primary" disabled={!check?.ok || !dirty || saving} onClick={() => void save()}>{t('studio.saveChanges')}</button>
+          </>
         ) : (
           <>
             <div className="studio-target" title={t('studio.target')}>
               <Select value={target} onChange={(v) => setTarget(v as StudioTarget)} options={TARGETS.map((x) => ({ value: x, label: `${t('studio.target')}: ${t(`studio.targets.${x}`)}` }))} />
             </div>
-            <button type="button" className="btn" disabled={saving} onClick={() => onRestart(true)}>{t('studio.editRequest')}</button>
+            <button type="button" className="btn" disabled={saving} onClick={() => onRestart(!copyOf)}>{copyOf ? t('studio.close') : t('studio.editRequest')}</button>
             <button type="button" className="btn primary" disabled={!check?.ok || taken || saving} onClick={() => void save()}>{t('studio.save')}</button>
           </>
         )}
@@ -301,7 +381,7 @@ function DraftEditor({
         <div className="studio-saved" role="status">
           <span className="ok-mark" aria-hidden><CheckIcon /></span>
           <span className="grow">
-            <b>{t('studio.saved', { name: saved.name })}</b> {t('studio.savedHint')}
+            <b>{t(inPlace ? 'studio.savedEdit' : 'studio.saved', { name: saved.name })}</b> {t(inPlace ? 'studio.savedEditHint' : 'studio.savedHint')}
           </span>
           {saved.undoable && (
             <button
@@ -320,8 +400,9 @@ function DraftEditor({
 
       <div className="studio-cols">
         <section className="studio-main" aria-label={t('review.content')}>
-          {!saved && (problems.length > 0 || taken || error) && (
+          {!saved && (problems.length > 0 || taken || error || (copyOf && others.length > 0)) && (
             <div className="card studio-notes">
+              {copyOf && others.length > 0 && <div className="f-line warn">{t('studio.copyLeaves', { count: others.length, list: others.slice(0, 3).join(', ') + (others.length > 3 ? ', …' : '') })}</div>}
               {problems.map((x, i) => (
                 <button key={i} type="button" className={`f-line studio-problem ${x.level === 'error' ? 'high' : 'warn'}`} onClick={() => setFile(fileOf(x))}>
                   {problemText(t, x)}
@@ -337,7 +418,7 @@ function DraftEditor({
                 <FolderIcon />
                 <span>{name}/</span>
               </div>
-              {tree(draft.files).map(([dir, paths]) => (
+              {tree(draft.files, others).map(([dir, paths]) => (
                 <div key={dir || '.'} className="folder">
                   {dir && (
                     <div className="dir-head mono nested" title={dir}>
@@ -345,7 +426,16 @@ function DraftEditor({
                       <span>{dir}/</span>
                     </div>
                   )}
-                  {paths.map((p) => (
+                  {paths.map((p) =>
+                    others.includes(p) ? (
+                      // Not a file the Studio edits: kept as it is when saved in place.
+                      <div key={p} className={`mono other ${dir ? 'nested2' : 'nested'}`} title={inPlace ? t('studio.keptAsIs') : t('studio.notCopied')}>
+                        <span className="name">
+                          <FileIcon path={p} />
+                          <span className="base">{p.slice(p.lastIndexOf('/') + 1)}</span>
+                        </span>
+                      </div>
+                    ) : (
                     <button key={p} type="button" className={`mono ${dir ? 'nested2' : 'nested'}`} aria-current={file === p} title={p} onClick={() => setFile(p)}>
                       <span className="name">
                         <FileIcon path={p} />
@@ -353,7 +443,8 @@ function DraftEditor({
                       </span>
                       {perFile.get(p) ? <span className="count high">{perFile.get(p)}</span> : p !== TRIGGERS && <span className="count">{lineCount(p)}</span>}
                     </button>
-                  ))}
+                    ),
+                  )}
                 </div>
               ))}
             </nav>
@@ -426,6 +517,7 @@ function DraftEditor({
               ))}
             </div>
           )}
+          {draft.usage && (
           <p className="meta small foot">
             {t(draft.engine === 'claude' ? 'studio.usageClaude' : draft.engine === 'codex' ? 'studio.usageCodex' : 'studio.usage', {
               input: num.format(draft.usage.inputTokens),
@@ -434,6 +526,7 @@ function DraftEditor({
               model: draft.model,
             })}
           </p>
+          )}
         </aside>
       </div>
     </>

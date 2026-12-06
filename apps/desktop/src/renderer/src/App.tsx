@@ -38,6 +38,8 @@ export function App() {
   const [page, setPage] = useState<Page>('library');
   // The Studio stays mounted once opened, so its request and draft survive a visit to another page.
   const [studioOpened, setStudioOpened] = useState(false);
+  // A skill to open in the Studio, from the Library; n tells a second click on the same one apart.
+  const [studioSkill, setStudioSkill] = useState<{ key: string; n: number } | null>(null);
   // Settings is a modal over whatever page is open, at one of its sections.
   const [settingsAt, setSettingsAt] = useState<SettingsSection | null>(null);
   useEffect(() => {
@@ -161,11 +163,15 @@ export function App() {
             onScope={setScope}
             onAction={actions.run}
             onDismiss={dismiss}
+            onStudio={(key) => {
+              setStudioSkill({ key, n: Date.now() });
+              setPage('studio');
+            }}
           />
         )}
         {page === 'explore' && <Explore library={library} onUndo={actions.undo} />}
         {page === 'publish' && <Publish library={library} />}
-        {studioOpened && <Studio onUndo={actions.undo} hidden={page !== 'studio'} onSettings={() => setSettingsAt('studio')} />}
+        {studioOpened && <Studio onUndo={actions.undo} hidden={page !== 'studio'} onSettings={() => setSettingsAt('studio')} open={studioSkill} />}
       </main>
       {settingsAt && settings && (
         <Settings

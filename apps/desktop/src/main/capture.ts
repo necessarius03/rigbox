@@ -65,6 +65,7 @@ export async function runCapture(win: BrowserWindow, outDir: string, scenario?: 
   if (scenario === 'updates') return updatesScenario(win, shot, js, click, wait);
   if (scenario === 'publish') return publishScenario(shot, js, click, wait);
   if (scenario === 'studio') return studioScenario(shot, js, click, wait);
+  if (scenario === 'studio-edit') return studioEditScenario(shot, js, click, wait);
   // Leaves the window to the person: a hand-driven run against the fixture home.
   if (scenario === 'idle') return;
   await wait(1500);
@@ -416,6 +417,34 @@ async function publishScenario(
   await js(`document.documentElement.className = 't-dark'`);
   await shot('p5-dark');
   app.quit();
+}
+
+/** Edits a skill you made in place (run after the studio scenario, which saves changelog-entry into SKM_HOME). */
+async function studioEditScenario(
+  shot: (n: string) => Promise<void>,
+  js: Js,
+  click: (sel: string, i?: number) => Promise<unknown>,
+  wait: (ms: number) => Promise<unknown>,
+): Promise<void> {
+  await wait(1500);
+  await js(`[...document.querySelectorAll('.row')].find((r) => r.textContent.includes('changelog-entry'))?.click()`);
+  await wait(400);
+  await shot('edit-detail');
+  await click('.detail-studio .btn');
+  await wait(1200);
+  await shot('edit-opened');
+  await js(`(() => { const el = document.querySelector('.ce-input');
+    Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value').set.call(el, el.value + '\\n## Check\\n\\nRun the tests before you write the entry.\\n');
+    el.dispatchEvent(new Event('input', { bubbles: true })); })()`);
+  await wait(800);
+  await shot('edit-dirty');
+  await click('.studio-head .btn.primary');
+  await wait(1500);
+  await shot('edit-saved');
+  await click('.studio-saved .btn');
+  await wait(1500);
+  await shot('edit-undone');
+  await shot('edit-end');
 }
 
 async function studioScenario(

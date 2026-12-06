@@ -16,7 +16,7 @@ import { LocalFileStateStore } from './state/store';
 import { CAPTURE_DRAFT, runCapture } from './capture';
 import { listClaudeCatalog, listCodexCatalog, localFile, previewLocal } from './explore/catalog';
 import { installPlan, installRequestSchema } from './explore/install';
-import { describeStep } from './manage/actions';
+import { describeStep, moveDir } from './manage/actions';
 import { previewSkillsSh, searchSkillsSh, skillsShFile } from './explore/skillsSh';
 import { UpdateChecker } from './updates';
 import { AppUpdater, RELEASES } from './appUpdate';
@@ -29,6 +29,7 @@ import { GITHUB_APP } from './github/app';
 import { ClaudeKey } from './ai/key';
 import { checkDraft, draftRequestSchema, draftSkill, DraftError, saveRequestSchema, savePlan, STUDIO_MODEL, type StudioPaths } from './studio/create';
 import { agentRunner, draftWithClaude, draftWithCodex, findAgent } from './studio/agentCli';
+import { editFolder, editPlan, editSaveSchema, readSkill } from './studio/edit';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 /** The taskbar and window icon (build/, made by `npm run icons`). macOS takes the Dock icon from the app bundle. */
@@ -289,9 +290,34 @@ function registerIpc(): void {
     }
   });
   ipcMain.handle('studio:cancel', () => drafting?.abort());
-  ipcMain.handle('studio:check', (_e, skillMd: unknown, files: unknown) =>
-    checkDraft(studioPaths(), z.string().max(200_000).parse(skillMd), saveRequestSchema.shape.files.parse(files)),
+  // The renderer names a package by its key, never a path.
+  const skillByKey = (key: unknown) => {
+    const k = z.string().max(400).parse(key);
+    const p = current().packages.find((x) => x.key === k);
+    if (!p || p.kind !== 'skill') throw new Error('no such skill; rescan');
+    return p;
+  };
+  ipcMain.handle('studio:check', (_e, skillMd: unknown, files: unknown, key: unknown) =>
+    checkDraft(
+      studioPaths(),
+      z.string().max(200_000).parse(skillMd),
+      saveRequestSchema.shape.files.parse(files),
+      key === undefined || key === null ? null : editFolder(skillByKey(key)),
+    ),
   );
+  ipcMain.handle('studio:open', (_e, key: unknown) => readSkill(skillByKey(key)));
+  ipcMain.handle('studio:saveEdit', async (_e, raw: unknown) => {
+    const req = editSaveSchema.parse(raw);
+    const { plan, stage, dir, backup } = editPlan(studioPaths(), skillByKey(req.key), req);
+    try {
+      const r = await manager.runPlan(plan); // recorded in History; undo puts the old folder back
+      // The swap stopped halfway (the old folder moved out, the new one not in): put the old one back.
+      if (!r.ok && !fs.existsSync(dir) && fs.existsSync(backup)) moveDir(backup, dir);
+      return r;
+    } finally {
+      fs.rmSync(path.dirname(stage), { recursive: true, force: true });
+    }
+  });
   ipcMain.handle('studio:save', async (_e, raw: unknown) => {
     const plan = savePlan(studioPaths(), saveRequestSchema.parse(raw));
     const first = plan.steps[0];
