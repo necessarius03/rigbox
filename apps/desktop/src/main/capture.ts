@@ -450,12 +450,14 @@ async function studioScenario(
   // The textarea sits on the drawn lines: a selection must cover exactly the words under it.
   await js(`(() => { const el = document.querySelector('.ce-input'); const at = el.value.indexOf('description:'); el.focus(); el.setSelectionRange(at, at + 140); })()`);
   await shot('studio-select');
-  await click('.studio-files button', 1);
+  await click('.studio-tree button', 1);
   await shot('studio-reference');
+  await click('.studio-tree button', 2); // evals/triggers.json, as it will be written
+  await shot('studio-triggers-json');
   await click('.studio-side .btn.small'); // edit the test prompts
   await shot('studio-triggers');
   await js(`document.documentElement.className = 't-dark'`);
-  await click('.studio-files button', 0);
+  await click('.studio-tree button', 0);
   await shot('studio-draft-dark');
   await click('.rail-item', 4); // settings: how the Studio reaches Claude
   await wait(600);
