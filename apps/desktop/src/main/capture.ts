@@ -113,6 +113,7 @@ export async function runCapture(win: BrowserWindow, outDir: string, scenario?: 
   if (scenario === 'library') return libraryScenario(shot, js, click, wait);
   if (scenario === 'explore') return exploreScenario(shot, js, click, wait);
   if (scenario === 'settings') return settingsScenario(win, shot, js, click, wait);
+  if (scenario === 'demo') return demoScenario(win, outDir, js, wait);
   // Leaves the window to the person: a hand-driven run against the fixture home.
   if (scenario === 'idle') return;
   await wait(1500);
@@ -733,4 +734,107 @@ async function settingsScenario(
     await click('.bell-wrap .tb-btn');
   }
   await js(`window.api.setSettings({ theme: 'light' })`);
+}
+
+/**
+ * The README demo: frames of a short walk through the app with a drawn pointer, and frames.json
+ * with how long each is shown. scripts/demo-gif.py turns them into docs/demo.gif.
+ * Opens reviews only: never installs, updates or publishes.
+ */
+async function demoScenario(win: BrowserWindow, outDir: string, js: Js, wait: (ms: number) => Promise<unknown>): Promise<void> {
+  const dir = path.join(outDir, 'frames');
+  fs.mkdirSync(dir, { recursive: true });
+  const frames: { file: string; ms: number }[] = [];
+  const paint = () => js('new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)))');
+  const frame = async (ms: number) => {
+    await paint();
+    const img = await win.webContents.capturePage();
+    const file = `f${String(frames.length).padStart(4, '0')}.png`;
+    fs.writeFileSync(path.join(dir, file), img.toPNG());
+    frames.push({ file, ms });
+  };
+  const hold = async (ms: number) => {
+    await wait(350);
+    await frame(ms);
+  };
+  // The pointer: a plain arrow drawn over the page, which takes no clicks itself.
+  const pointer = `(() => { let c = document.getElementById('demo-pointer'); if (c) return; c = document.createElement('div'); c.id = 'demo-pointer';
+    c.innerHTML = '<svg width="22" height="22" viewBox="0 0 22 22"><path d="M3 2l14 9-6.2 1.3L14 19l-2.6 1.2-3.2-6.7L3 17z" fill="#111" stroke="#fff" stroke-width="1.4" stroke-linejoin="round"/></svg><i></i>';
+    c.style.cssText = 'position:fixed;left:0;top:0;z-index:99999;pointer-events:none;width:22px;height:22px';
+    const st = document.createElement('style'); st.textContent = '#demo-pointer i{position:absolute;left:-9px;top:-9px;width:22px;height:22px;border-radius:50%;background:rgba(37,99,235,.35);transform:scale(0);opacity:0}#demo-pointer.down i{transform:scale(1);opacity:1}';
+    document.head.appendChild(st); document.body.appendChild(c); })()`;
+  let at = { x: 680, y: 460 };
+  const place = (x: number, y: number) => js(`(() => { const c = document.getElementById('demo-pointer'); c.style.transform = 'translate(${x}px, ${y}px)'; })()`);
+  /** Moves the pointer to the element the expression finds, then clicks it. */
+  const go = async (find: string, opts: { click?: boolean; after?: number } = {}) => {
+    await js(pointer);
+    const r = (await js(`(() => { const el = ${find}; if (!el) return null; el.scrollIntoView({ block: 'nearest' }); const b = el.getBoundingClientRect(); return { x: b.left + Math.min(b.width / 2, 60), y: b.top + b.height / 2 }; })()`)) as { x: number; y: number } | null;
+    if (!r) throw new Error(`demo: nothing found for ${find}`);
+    const steps = 9;
+    for (let i = 1; i <= steps; i++) {
+      const t = i / steps;
+      const e = t < 0.5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2;
+      await place(at.x + (r.x - at.x) * e, at.y + (r.y - at.y) * e);
+      await frame(40);
+    }
+    at = r;
+    if (opts.click === false) return;
+    await js(`document.getElementById('demo-pointer').classList.add('down')`);
+    await frame(160);
+    await js(`(() => { const el = ${find}; el.click(); document.getElementById('demo-pointer').classList.remove('down'); })()`);
+    await wait(opts.after ?? 500);
+  };
+  const byText = (sel: string, text: string) => `[...document.querySelectorAll(${JSON.stringify(sel)})].find((r) => r.textContent.includes(${JSON.stringify(text)}))`;
+  const nth = (sel: string, i = 0) => `document.querySelectorAll(${JSON.stringify(sel)})[${i}]`;
+  const type = async (i: number, text: string) => {
+    const words = text.split(' ');
+    for (let n = 3; n < words.length + 3; n += 3) {
+      const part = words.slice(0, n).join(' ');
+      await js(`(() => { const el = document.querySelectorAll('.studio-form textarea')[${i}];
+        Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value').set.call(el, ${JSON.stringify('')} + ${JSON.stringify(text)}.slice(0, ${part.length}));
+        el.dispatchEvent(new Event('input', { bubbles: true })); })()`);
+      await frame(70);
+    }
+  };
+
+  await js(`window.api.setSettings({ language: 'en', theme: 'light' })`);
+  win.webContents.reload();
+  await wait(2500);
+  await js(pointer);
+  await place(at.x, at.y);
+  await hold(1800);
+  // Library: a plugin with a newer version.
+  await go(byText('.row', 'commit-helper'));
+  await hold(2200);
+  // A skill Claude Code cannot see.
+  await go(byText('.row', 'xlsx'));
+  await hold(2200);
+  // Explore, and the review before installing (opened, never confirmed).
+  await go(nth('.rail-item', 1), { after: 1000 });
+  await go(byText('.ex-row', 'pdf-tools'));
+  await hold(1600);
+  await go(nth('.detail .btn.primary'), { after: 1500 });
+  await hold(1200);
+  await go(nth('.hits button', 1));
+  await hold(3200);
+  await go(nth('.review-foot .btn:not(.primary)'));
+  // Skill Studio: describe a skill, the agent writes it (a capture draft here).
+  await go(nth('.rail-item', 2), { after: 800 });
+  await go(nth('.studio-form textarea', 0), { after: 200 });
+  await type(0, 'Add an entry to CHANGELOG.md for what the current branch changes, in Keep a Changelog style.');
+  await go(nth('.studio-form textarea', 1), { after: 200 });
+  await type(1, 'update the changelog for this branch');
+  await go(nth('.studio-form .btn.primary'), { after: 400 });
+  await hold(900);
+  await wait(2500);
+  await hold(3200);
+  // Publish: the checks before a skill goes to GitHub (never published).
+  await go(nth('.rail-item', 3), { after: 1500 });
+  await go(byText('.ex-row', 'release-notes'), { after: 1500 });
+  await hold(3000);
+  // Back to the Library.
+  await go(nth('.rail-item', 0), { after: 800 });
+  await hold(1500);
+  fs.writeFileSync(path.join(outDir, 'frames.json'), JSON.stringify(frames));
+  app.quit();
 }

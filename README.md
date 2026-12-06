@@ -4,13 +4,33 @@
 
 <h1 align="center">Rigbox</h1>
 
-<p align="center">One place to see, install and manage the skills and plugins of your coding agents.</p>
+<p align="center">One place to see, install and manage the skills and plugins of Claude Code and Codex.</p>
 
-Rigbox is a desktop app for the skills, plugins and MCP servers that Claude Code and Codex load. It finds everything already on your machine, shows where each one came from, warns about duplicates and broken links, and lets you review a package's files before you install it.
+<p align="center">
+  <a href="https://github.com/necessarius03/rigbox/releases/latest"><img src="https://img.shields.io/github/v/release/necessarius03/rigbox?label=release" alt="Latest release"></a>
+  <a href="https://github.com/necessarius03/rigbox/releases"><img src="https://img.shields.io/github/downloads/necessarius03/rigbox/total" alt="Downloads"></a>
+  <a href="LICENSE"><img src="https://img.shields.io/github/license/necessarius03/rigbox" alt="MIT license"></a>
+</p>
+
+<!-- The links below name the files of one release: the release bump updates them. -->
+<p align="center">
+  <b>Download 0.1.6:</b>
+  <a href="https://github.com/necessarius03/rigbox/releases/download/v0.1.6/Rigbox-0.1.6-win-x64.exe">Windows</a> ·
+  <a href="https://github.com/necessarius03/rigbox/releases/download/v0.1.6/Rigbox-0.1.6-mac-arm64.dmg">macOS (Apple silicon)</a> ·
+  <a href="https://github.com/necessarius03/rigbox/releases/download/v0.1.6/Rigbox-0.1.6-mac-x64.dmg">macOS (Intel)</a> ·
+  <a href="https://github.com/necessarius03/rigbox/releases/download/v0.1.6/Rigbox-0.1.6-linux-x86_64.AppImage">Linux (AppImage)</a> ·
+  <a href="https://github.com/necessarius03/rigbox/releases/download/v0.1.6/Rigbox-0.1.6-linux-amd64.deb">Linux (.deb)</a>
+</p>
+
+<p align="center"><sub>Free and open source (MIT). The installers are not code-signed yet: see <a href="#install">Install</a> for the one-time warning on first open.</sub></p>
+
+<p align="center">
+  <img src="docs/demo.gif" alt="Rigbox in use: the Library, the review before installing a plugin, a skill written in Skill Studio, and the checks before publishing" width="960">
+</p>
+
+Rigbox is a desktop app for the skills, plugins and MCP servers that Claude Code and Codex load. It finds everything already on your machine, shows where each one came from, warns about duplicates and broken links, and lets you review a package's files before you install or update it. It can also write a new skill with the agent you already have, and publish your skills to GitHub.
 
 The interface is in English and Vietnamese, with light and dark themes.
-
-![The Library: every skill and plugin for Claude Code and Codex, with a detail panel](docs/screenshots/library.png)
 
 > Status: early (0.1.x). Developed and tested on Windows. The macOS and Linux builds are made by CI but have had little testing.
 
@@ -22,6 +42,8 @@ The interface is in English and Vietnamese, with light and dark themes.
 - Skills and plugins installed inside project folders, with their scope.
 - Findings: duplicate copies, skills an agent cannot see, broken links, unreadable files.
 - Turn plugins on and off, update, uninstall, link a skill for Claude Code, move a hand-made skill to the trash. Every change can be undone, and the history is kept.
+
+![The Library: every skill and plugin for Claude Code and Codex, with a detail panel](docs/screenshots/library.png)
 
 ![A skill that Claude Code cannot see, with a one-click fix, in the dark theme](docs/screenshots/library-dark.png)
 
@@ -126,6 +148,13 @@ To regenerate the screenshots in `docs/screenshots`, build a demo home and run t
 node scripts/demo-home.cjs <demo-folder>
 npx electron-vite build --mode development
 SKM_CAPTURE=<output-folder> SKM_HOME=<demo-folder> SKM_SCENARIO=readme npx electron .
+```
+
+The demo at the top is the `demo` scenario turned into a GIF (needs Python with Pillow):
+
+```sh
+SKM_CAPTURE=<output-folder> SKM_HOME=<demo-folder> SKM_SCENARIO=demo npx electron .
+python scripts/demo-gif.py <output-folder> ../../docs/demo.gif
 ```
 
 ## What it touches on your machine
