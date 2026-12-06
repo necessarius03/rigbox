@@ -33,7 +33,10 @@ body {
 button, input { font: inherit; color: inherit; }
 button { cursor: pointer; }
 button:disabled { cursor: default; opacity: .5; }
-:focus-visible { outline: 3px solid rgba(var(--acc), .45); outline-offset: 1px; }
+/* The ring is for the keyboard (Tab): a click on a button never shows it. A text field you click or
+   type in only turns its border blue, and the editor, where the caret already shows it, shows nothing. */
+:focus-visible { outline: 2px solid rgba(var(--acc), .5); outline-offset: 1px; }
+input:not([type=checkbox]):not([type=radio]):not([type=range]):focus-visible, textarea:focus-visible { outline: none; }
 .mono { font-family: 'SF Mono', ui-monospace, 'JetBrains Mono Variable', 'JetBrains Mono', 'Cascadia Mono', Consolas, monospace; font-variant-ligatures: none; }
 .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 img.ink { filter: var(--ink-icon); }
@@ -80,7 +83,7 @@ h1 { margin: 0; font-size: 30px; font-weight: 700; letter-spacing: -.022em; }
   -webkit-app-region: no-drag;
 }
 .search input { border: 0; outline: none; flex: 1; background: transparent; min-width: 0; }
-.search:focus-within { border-color: rgba(var(--acc), .6); box-shadow: 0 0 0 3px rgba(var(--acc), .18); }
+.search:focus-within { border-color: rgba(var(--acc), .55); }
 .kbd { font-size: 11px; color: var(--muted); border: 1px solid rgba(var(--line), .16); border-radius: 6px; padding: 1px 5px; }
 .btn {
   height: 36px; border-radius: 8px; padding: 0 14px; border: 1px solid rgba(var(--line), .18); background: var(--card);
@@ -575,7 +578,7 @@ h1 { margin: 0; font-size: 30px; font-weight: 700; letter-spacing: -.022em; }
   font: inherit; color: var(--ink); background: var(--card); border: 1px solid rgba(var(--line), .18); border-radius: 8px;
   padding: 8px 10px; outline: none; transition: border-color .15s, box-shadow .15s;
 }
-.text-input:focus, .field textarea:focus { border-color: rgba(var(--acc), .6); box-shadow: 0 0 0 3px rgba(var(--acc), .18); }
+.text-input:focus, .field textarea:focus { outline: none; border-color: rgba(var(--acc), .55); }
 .text-input { height: 32px; padding: 0 10px; min-width: 0; flex: 1; }
 .text-input.mono { font-family: 'SF Mono', ui-monospace, 'JetBrains Mono Variable', 'JetBrains Mono', 'Cascadia Mono', Consolas, monospace; font-size: 12.5px; font-variant-ligatures: none; }
 .field { display: flex; flex-direction: column; gap: 4px; font-size: 13.5px; font-weight: 500; }
@@ -605,7 +608,6 @@ h1 { margin: 0; font-size: 30px; font-weight: 700; letter-spacing: -.022em; }
   font: inherit; line-height: inherit; letter-spacing: inherit; font-variant-ligatures: none; white-space: pre-wrap; overflow-wrap: anywhere; tab-size: 2;
 }
 .ce-input::selection { background: rgba(var(--acc), .25); color: transparent; }
-.code-editor:focus-within { box-shadow: inset 0 0 0 2px rgba(var(--acc), .18); }
 .code-editor .ln .tx { flex: 1; }
 .code-editor .ln.fm .tx { color: var(--muted2); }
 .code-editor .ln.h .tx { color: var(--accent); }
@@ -736,7 +738,7 @@ h1 { margin: 0; font-size: 30px; font-weight: 700; letter-spacing: -.022em; }
 .ai-title { display: flex; align-items: center; gap: 8px; }
 .ai-title svg { width: 17px; height: 17px; color: var(--accent); }
 .ai-input { width: 100%; box-sizing: border-box; resize: vertical; min-height: 68px; font: inherit; font-size: 13px; line-height: 1.5; padding: 9px 11px; border-radius: 8px; border: 1px solid rgba(var(--line), .14); background: var(--card); color: inherit; }
-.ai-input:focus { outline: none; border-color: rgba(var(--acc), .6); box-shadow: 0 0 0 3px rgba(var(--acc), .15); }
+.ai-input:focus { outline: none; border-color: rgba(var(--acc), .55); }
 .ai-chips { display: flex; flex-wrap: wrap; gap: 6px; }
 .ai-chips .chip { font: inherit; font-size: 12px; padding: 4px 10px; color: var(--ink3); cursor: pointer; }
 .ai-chips .chip:hover:not(:disabled) { background: var(--sunk); color: inherit; }
