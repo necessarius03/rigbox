@@ -24,8 +24,8 @@ interface Props {
   onClose(): void;
 }
 
-export type SettingsSection = 'general' | 'updates' | 'agents' | 'studio' | 'projects' | 'history' | 'data';
-const SECTIONS: SettingsSection[] = ['general', 'updates', 'agents', 'studio', 'projects', 'history', 'data'];
+export type SettingsSection = 'general' | 'agents' | 'studio' | 'data';
+const SECTIONS: SettingsSection[] = ['general', 'agents', 'studio', 'data'];
 const ENGINES: StudioEngine[] = ['claude', 'codex', 'api'];
 
 const samePath = (a: string, b: string) => a.replace(/[\\/]+$/, '').toLowerCase() === b.replace(/[\\/]+$/, '').toLowerCase();
@@ -95,6 +95,20 @@ export function Settings({ settings, appUpdate, library, busy, onChange, onLibra
   const available = library?.findings.filter((f) => f.kind === 'outdated').length ?? 0;
   const fmt = new Intl.DateTimeFormat(i18n.language, { dateStyle: 'short', timeStyle: 'short' });
 
+  /** A feature planned for a later phase: shown so you know it is coming, not usable yet. */
+  const soon = (key: string) => (
+    <div className="set-row soon" key={key}>
+      <div className="label">
+        <span>
+          {t(`settings.soon.${key}`)}
+          <span className="tag">{t('settings.later')}</span>
+        </span>
+        <span className="hint wrap">{t(`settings.soon.${key}Hint`)}</span>
+      </div>
+    </div>
+  );
+  const sub = (key: string) => <h3 className="pane-sub">{t(key)}</h3>;
+
   const panes: Record<SettingsSection, ReactNode> = {
     general: (
           <>
@@ -125,10 +139,8 @@ export function Settings({ settings, appUpdate, library, busy, onChange, onLibra
                 </div>
               </div>
             </div>
-          </>
-    ),
-    updates: (
-          <>
+          
+            {sub('settings.updates')}
             <div className="card">
               {appUpdate && (
                 <div className="set-row">
@@ -192,6 +204,7 @@ export function Settings({ settings, appUpdate, library, busy, onChange, onLibra
                 </button>
               </div>
             </div>
+          
           </>
     ),
     agents: (
@@ -199,6 +212,54 @@ export function Settings({ settings, appUpdate, library, busy, onChange, onLibra
             <div className="card">
               {agentRow('claude-code', library?.roots.claude)}
               {agentRow('codex', library?.roots.codex)}
+              {soon('agents')}
+            </div>
+            {sub('settings.projects')}
+            <div className="card">
+              {projects.length === 0 && (
+                <div className="set-row">
+                  <div className="label"><span className="hint">{t('settings.noProjects')}</span></div>
+                </div>
+              )}
+              {projects.map((pr) => {
+                const added = settings.projects.find((p) => samePath(p, pr.path));
+                const count = library?.packages.filter((p) => inScope(p, pr.key)).length ?? 0;
+                return (
+                  <div className="set-row" key={pr.key}>
+                    <FolderIcon />
+                    <div className="label">
+                      <span>
+                        {pr.name} <span className="hint">· {t('settings.projectCount', { count })}</span>
+                      </span>
+                      <span className="hint mono">{pr.path}</span>
+                      {!added && <span className="hint">{t('settings.discovered')}</span>}
+                    </div>
+                    {added && (
+                      <button
+                        type="button"
+                        className="icon-btn bare"
+                        aria-label={t('settings.removeProjectNamed', { name: pr.name })}
+                        title={t('settings.removeProject')}
+                        onClick={() => void window.api.removeProject(added).then(onProjects)}
+                      >
+                        <CloseIcon />
+                      </button>
+                    )}
+                  </div>
+                );
+              })}
+              <div className="set-row">
+                <div className="label">
+                  <button type="button" className="link plain" onClick={() => void window.api.addProject().then(onProjects)}>
+                    + {t('settings.addProject')}
+                  </button>
+                  <span className="hint">{t('settings.projectsHint')}</span>
+                </div>
+              </div>
+            </div>
+          
+            {sub('settings.accounts')}
+            <div className="card">
               <div className="set-row">
                 <img src={githubIcon} alt="" className="ink" />
                 <div className="label">
@@ -222,6 +283,8 @@ export function Settings({ settings, appUpdate, library, busy, onChange, onLibra
                   <button type="button" className="btn text" onClick={gh.signIn}>{t('github.signIn')}</button>
                 )}
               </div>
+              {soon('sync')}
+              {soon('team')}
             </div>
           </>
     ),
@@ -271,56 +334,18 @@ export function Settings({ settings, appUpdate, library, busy, onChange, onLibra
                 )}
               </div>
             </div>
-          </>
-    ),
-    projects: (
-          <>
+          
+            {sub('settings.next')}
             <div className="card">
-              {projects.length === 0 && (
-                <div className="set-row">
-                  <div className="label"><span className="hint">{t('settings.noProjects')}</span></div>
-                </div>
-              )}
-              {projects.map((pr) => {
-                const added = settings.projects.find((p) => samePath(p, pr.path));
-                const count = library?.packages.filter((p) => inScope(p, pr.key)).length ?? 0;
-                return (
-                  <div className="set-row" key={pr.key}>
-                    <FolderIcon />
-                    <div className="label">
-                      <span>
-                        {pr.name} <span className="hint">· {t('settings.projectCount', { count })}</span>
-                      </span>
-                      <span className="hint mono">{pr.path}</span>
-                      {!added && <span className="hint">{t('settings.discovered')}</span>}
-                    </div>
-                    {added && (
-                      <button
-                        type="button"
-                        className="icon-btn bare"
-                        aria-label={t('settings.removeProjectNamed', { name: pr.name })}
-                        title={t('settings.removeProject')}
-                        onClick={() => void window.api.removeProject(added).then(onProjects)}
-                      >
-                        <CloseIcon />
-                      </button>
-                    )}
-                  </div>
-                );
-              })}
-              <div className="set-row">
-                <div className="label">
-                  <button type="button" className="link plain" onClick={() => void window.api.addProject().then(onProjects)}>
-                    + {t('settings.addProject')}
-                  </button>
-                  <span className="hint">{t('settings.projectsHint')}</span>
-                </div>
-              </div>
+              {soon('improve')}
+              {soon('triggerTest')}
+              {soon('versions')}
             </div>
           </>
     ),
-    history: (
+    data: (
           <>
+            {sub('settings.history')}
             <div className="card hist">
               {history.length === 0 && (
                 <div className="set-row"><div className="label"><span className="hint">{t('settings.historyEmpty')}</span></div></div>
@@ -340,10 +365,8 @@ export function Settings({ settings, appUpdate, library, busy, onChange, onLibra
                 </div>
               ))}
             </div>
-          </>
-    ),
-    data: (
-          <>
+          
+            {sub('settings.thisDevice')}
             <div className="card">
               <div className="set-row">
                 <div className="label"><span>{t('settings.device')}</span></div>
@@ -378,6 +401,7 @@ export function Settings({ settings, appUpdate, library, busy, onChange, onLibra
                 </button>
               </div>
             </div>
+          
           </>
     ),
   };
@@ -395,7 +419,7 @@ export function Settings({ settings, appUpdate, library, busy, onChange, onLibra
           {SECTIONS.map((x) => (
             <button key={x} type="button" aria-current={section === x ? 'page' : undefined} onClick={() => onSection(x)}>
               {t(`settings.${x}`)}
-              {x === 'updates' && appUpdate && (appUpdate.status === 'ready' || appUpdate.status === 'available') && <i className="dot" />}
+              {x === 'general' && appUpdate && (appUpdate.status === 'ready' || appUpdate.status === 'available') && <i className="dot" />}
             </button>
           ))}
           <p className="meta small nav-foot">{t('settings.lead')}</p>

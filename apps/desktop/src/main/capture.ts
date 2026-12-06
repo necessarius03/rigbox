@@ -155,7 +155,7 @@ async function manageScenario(
   // Settings: projects and history.
   await click('.rail-item', 4);
   await wait(800);
-  await click('.settings-nav button', 4); // project folders
+  await click('.settings-nav button', 1); // agents, project folders and accounts
   await shot('m9-settings');
   fs.writeFileSync(path.join(outDir, 'done'), 'ok');
   app.quit();
@@ -408,7 +408,7 @@ async function publishScenario(
   await shot('p3-signed-out');
   await click('.rail-item', 4);
   await wait(1200);
-  await click('.settings-nav button', 2); // agents and accounts: GitHub
+  await click('.settings-nav button', 1); // agents and accounts: GitHub
   await shot('p4-settings');
   await js(`document.querySelector('.settings-pane header .icon-btn')?.click()`); // close the settings modal
   await click('.rail-item', 3);
@@ -469,8 +469,15 @@ async function studioScenario(
   await shot('studio-saved');
   await click('.rail-item', 4); // settings: how the Studio reaches a model
   await wait(600);
-  await click('.settings-nav button', 3);
+  await click('.settings-nav button', 2);
   await wait(300);
   await shot('studio-settings-dark');
+  for (const [i, name] of [[0, 'general'], [1, 'agents'], [3, 'data']] as const) {
+    await click('.settings-nav button', i);
+    await wait(400);
+    await shot(`settings-${name}-dark`);
+  }
+  await wait(400);
+  await shot('settings-end');
   app.quit();
 }
