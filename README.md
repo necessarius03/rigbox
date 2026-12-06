@@ -90,19 +90,42 @@ The score is the model's judgement of which skill an agent would pick, not a run
 
 ## Install
 
-Download the installer for your system from [Releases](https://github.com/necessarius03/rigbox/releases):
+Download the installer for your system from the links at the top of this page or from [Releases](https://github.com/necessarius03/rigbox/releases). The builds are not code-signed yet (Windows builds are to be signed through SignPath: see the [Code signing policy](CODE_SIGNING_POLICY.md)), so the system warns the first time you open Rigbox. The steps below get past that once; after that it opens like any other app.
 
-| System | File |
-| --- | --- |
-| Windows | `Rigbox-<version>-win-x64.exe` |
-| macOS (Apple silicon / Intel) | `Rigbox-<version>-mac-arm64.dmg` / `Rigbox-<version>-mac-x64.dmg` |
-| Linux | `Rigbox-<version>-linux-x86_64.AppImage` or `Rigbox-<version>-linux-amd64.deb` |
+### Windows
 
-Windows builds are to be signed through SignPath: see the [Code signing policy](CODE_SIGNING_POLICY.md). Until that is in place the builds are not code-signed, so the system warns the first time you open them:
+Windows 10 or 11, 64-bit.
 
-- **Windows:** SmartScreen says it protected your PC. Click **More info**, then **Run anyway**.
-- **macOS:** the app is blocked as coming from an unidentified developer. Right-click Rigbox in Applications and choose **Open**, or run `xattr -dr com.apple.quarantine /Applications/Rigbox.app`.
-- **Linux:** make the AppImage executable with `chmod +x` before running it.
+1. Download `Rigbox-<version>-win-x64.exe` and run it. It installs for your user by default, which needs no administrator rights, and lets you pick the folder.
+2. If SmartScreen says it protected your PC, click **More info**, then **Run anyway**.
+
+Rigbox updates itself: a new release downloads in the background and installs when you restart the app.
+
+### macOS
+
+macOS 12 Monterey or later.
+
+1. Pick the file for your Mac. Open the Apple menu > **About This Mac**: if it shows **Chip: Apple M1** (M2, M3...), download `Rigbox-<version>-mac-arm64.dmg`; if it shows **Processor: ... Intel**, download `Rigbox-<version>-mac-x64.dmg`.
+2. Open the `.dmg` and drag **Rigbox** onto **Applications**. Eject the disk image.
+3. Open Rigbox from Applications. Since the app is not notarized by Apple yet, macOS stops it the first time. What to do depends on the message:
+   - **"Apple could not verify Rigbox is free of malware"** (macOS 15 Sequoia and later): click **Done**. Open **System Settings > Privacy & Security**, scroll down to **Security**, click **Open Anyway** next to the line about Rigbox, and confirm with your password. Then open Rigbox again and click **Open Anyway**.
+   - **"Rigbox can't be opened because it is from an unidentified developer"** (macOS 14 and earlier): Control-click (or right-click) Rigbox in Applications, choose **Open**, then **Open** again.
+   - **"Rigbox is damaged and can't be opened"**: the file is fine; macOS says this about apps it has not verified. Open Terminal and run the line below, then open Rigbox again:
+
+     ```sh
+     xattr -dr com.apple.quarantine /Applications/Rigbox.app
+     ```
+
+Rigbox does not update itself on macOS yet: Settings > General says when a new release is out and links to it. Download the new `.dmg` and drag Rigbox onto Applications again, replacing the old one. Your settings stay.
+
+The macOS builds are made by CI and have had little testing on a real Mac. If something does not work, please [open an issue](https://github.com/necessarius03/rigbox/issues).
+
+### Linux
+
+64-bit (x86_64).
+
+- **AppImage** (any distribution): download `Rigbox-<version>-linux-x86_64.AppImage`, make it executable with `chmod +x Rigbox-*.AppImage`, and run it. It updates itself like the Windows build.
+- **.deb** (Debian, Ubuntu): `sudo apt install ./Rigbox-<version>-linux-amd64.deb`. Settings says when a new release is out.
 
 ### Check your download
 
@@ -119,7 +142,7 @@ gh attestation verify Rigbox-<version>-win-x64.exe --repo necessarius03/rigbox
 
 The packaged app also refuses to start if its code was edited after the build: the executable holds a hash of `app.asar` and checks it on every launch (Windows and macOS), and it cannot be used as a plain Node.js runtime or opened for a debugger. Until the builds are code-signed, someone could still replace the executable itself, which is why the checks above matter.
 
-From 0.0.3 on, Rigbox keeps itself up to date: the Windows installer and the AppImage download a new release in the background and install it when you restart. The macOS and `.deb` builds tell you in Settings that a release is out and link to it. Turn the daily check off in Settings if you prefer.
+Rigbox checks for a new release once a day. Turn that off in Settings > General if you prefer.
 
 Each push to `main` and each pull request also builds installers, kept for 7 days under the **Artifacts** of that run in the Actions tab.
 
