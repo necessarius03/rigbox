@@ -146,6 +146,7 @@ export function Studio({ onUndo, hidden, onSettings, open }: { onUndo(id: string
       )}
 
       {ready && !draft && (
+        <div className="studio-start">
         <section className="card studio-form" aria-busy={drafting}>
           <label className="field">
             <span>{t('studio.purpose')}</span>
@@ -162,11 +163,6 @@ export function Studio({ onUndo, hidden, onSettings, open }: { onUndo(id: string
             <span className="hint">{t('studio.notesHint')}</span>
             <textarea rows={5} value={req.notes} disabled={drafting} onChange={(e) => setReq({ ...req, notes: e.target.value })} />
           </label>
-          <div className="studio-via">
-            <span className="via">{t('studio.via', { agent: via ? t(`settings.engines.${via}`) : '' })}</span>
-            <button type="button" className="link plain" disabled={drafting} onClick={onSettings}>{t('studio.change')}</button>
-          </div>
-          <span className="meta small">{via === 'claude' ? t('studio.sendsClaude') : via === 'codex' ? t('studio.sendsCodex') : t('studio.sends', { model })}</span>
           {error && <div className="note high">{error}</div>}
           <div className="btn-row studio-actions">
             {/* The Write button stays where it is and shows the wait; Cancel sits beside it. */}
@@ -182,6 +178,26 @@ export function Studio({ onUndo, hidden, onSettings, open }: { onUndo(id: string
             )}
           </div>
         </section>
+        {/* Beside the form: how it is written and what leaves the machine. */}
+        <aside className="card studio-aside">
+          <div className="side-section">
+            <h3>{t('studio.engineTitle')}</h3>
+            <div className="studio-engine">
+              {via && <img src={AGENT_ICON[via === 'codex' ? 'codex' : 'claude-code'].src} alt="" className={AGENT_ICON[via === 'codex' ? 'codex' : 'claude-code'].ink ? 'ink' : undefined} width={18} height={18} />}
+              <b className="grow">{via ? t(`settings.engines.${via}`) : ''}</b>
+              <button type="button" className="link plain" disabled={drafting} onClick={onSettings}>{t('studio.change')}</button>
+            </div>
+          </div>
+          <div className="side-section">
+            <h3>{t('studio.sentTitle')}</h3>
+            <p className="meta small">{via === 'claude' ? t('studio.sendsClaude') : via === 'codex' ? t('studio.sendsCodex') : t('studio.sends', { model })}</p>
+          </div>
+          <div className="side-section">
+            <h3>{t('studio.editTitle')}</h3>
+            <p className="meta small">{t('studio.editTip')}</p>
+          </div>
+        </aside>
+        </div>
       )}
 
       {draft && (
