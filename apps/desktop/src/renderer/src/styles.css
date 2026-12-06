@@ -688,9 +688,13 @@ h1 { margin: 0; font-size: 30px; font-weight: 700; letter-spacing: -.022em; }
 .gh-empty .meta.small { line-height: 1.45; }
 .gh-empty .btn-row { flex-direction: column; align-items: stretch; gap: 8px; }
 .gh-empty .btn-row .btn { justify-content: center; }
-.gh-links { display: flex; flex-wrap: wrap; gap: 4px 16px; font-size: 12.5px; }
+.gh-links { display: flex; flex-wrap: wrap; gap: 4px 16px; margin: -2px 0 4px; }
+.gh-links .link.plain { font-size: 12.5px; }
 .gh-opt { align-items: flex-start; }
 .gh-opt input { margin-top: 3px; }
 .gh-opt > span { display: flex; flex-direction: column; gap: 2px; }
 .gh-loading { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
 .gh-loading .spinner { width: 12px; height: 12px; }
+.gh-field { display: flex; flex-direction: column; gap: 6px; }
+.gh-field > span { font-size: 12px; color: var(--muted2); }
+.gh-field .select { max-width: none; width: 100%; }
