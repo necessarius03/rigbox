@@ -1,7 +1,9 @@
 import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { GithubAccount } from '@rigbox/shared';
+import { CheckIcon } from './Icons';
 import { cleanError } from './InstallReview';
+import { Spinner } from './Loading';
 
 /** Rigbox's own GitHub sign-in, kept current as it changes in main. */
 export function useGithub() {
@@ -31,22 +33,30 @@ export function GithubSignIn({ gh }: { gh: ReturnType<typeof useGithub> }) {
   if (!a) return null;
   if (a.status === 'no_app') return <div className="note warn">{t('github.noApp')}</div>;
   if (a.status === 'signing_in' && a.userCode) {
+    const code = a.userCode;
+    const copy = () => void navigator.clipboard.writeText(code).then(() => setCopied(true));
     return (
-      <div className="gh-code">
-        <span className="meta">{t('github.typeCode')}</span>
-        <div className="code-box mono" aria-live="polite">{a.userCode}</div>
-        <div className="f-actions">
-          <button
-            type="button"
-            className="strong"
-            onClick={() => void navigator.clipboard.writeText(a.userCode!).then(() => setCopied(true))}
-          >
+      <div className="gh-code" aria-live="polite">
+        <ol className="gh-steps">
+          <li>{t('github.step1')}</li>
+          <li>{t('github.step2')}</li>
+        </ol>
+        <div className="gh-code-row">
+          {/* One tile per character, so it reads like the boxes on GitHub's page. */}
+          <div className="code-tiles mono" aria-label={code} role="text">
+            {code.split('').map((c, i) => (c === '-' ? <span key={i} className="sep" aria-hidden>–</span> : <span key={i} className="tile" aria-hidden>{c}</span>))}
+          </div>
+          <button type="button" className={copied ? 'btn small ok' : 'btn small primary'} onClick={copy}>
+            {copied && <CheckIcon />}
             {copied ? t('github.copied') : t('github.copyCode')}
           </button>
-          <button type="button" onClick={() => void window.api.openGithub('device')}>{t('github.openAgain')}</button>
-          <button type="button" onClick={gh.cancel}>{t('install.cancel')}</button>
         </div>
-        <span className="meta small">{t('github.waiting')}</span>
+        <div className="gh-wait">
+          <Spinner />
+          <span className="grow">{t('github.waiting')}</span>
+          <button type="button" className="link plain" onClick={() => void window.api.openGithub('device')}>{t('github.openAgain')}</button>
+          <button type="button" className="link plain muted" onClick={gh.cancel}>{t('install.cancel')}</button>
+        </div>
       </div>
     );
   }

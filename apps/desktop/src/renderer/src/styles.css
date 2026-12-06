@@ -541,7 +541,17 @@ h1 { margin: 0; font-size: 30px; font-weight: 700; letter-spacing: -.022em; }
 /* Publish */
 .running-line { display: inline-flex; align-items: center; gap: 8px; }
 .gh-signin, .gh-code { display: flex; flex-direction: column; gap: 8px; }
-.code-box { font-size: 22px; font-weight: 600; letter-spacing: .12em; padding: 10px 14px; border-radius: 8px; background: var(--sunk); width: fit-content; user-select: all; }
+.gh-code { padding: 14px 16px; border-radius: 10px; background: var(--sunk); border: .5px solid rgba(var(--line), .12); gap: 12px; max-width: 460px; }
+.gh-steps { margin: 0; padding-left: 18px; font-size: 12.5px; line-height: 1.6; color: var(--muted2); }
+.gh-code-row { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; }
+.code-tiles { display: flex; align-items: center; gap: 5px; user-select: all; }
+.code-tiles .tile { width: 30px; height: 38px; display: grid; place-items: center; border-radius: 7px; background: var(--card); border: .5px solid rgba(var(--line), .2); box-shadow: 0 1px 2px rgba(0,0,0,.06); font-size: 19px; font-weight: 650; color: var(--ink); }
+.code-tiles .sep { color: var(--muted); padding: 0 2px; font-size: 16px; }
+.gh-code .btn.ok { color: var(--ok-ink); background: rgba(var(--ok), .13); border-color: transparent; }
+.gh-code .btn svg { margin-right: 4px; vertical-align: -2px; }
+.gh-wait { display: flex; align-items: center; gap: 10px; font-size: 12.5px; color: var(--muted2); border-top: .5px solid rgba(var(--line), .12); padding-top: 10px; }
+.gh-wait .grow { flex: 1; }
+.gh-wait .link.muted { color: var(--muted2); }
 .set-row .label .f-actions { margin-top: 4px; }
 .set-row .label .gh-code { margin-top: 8px; }
 

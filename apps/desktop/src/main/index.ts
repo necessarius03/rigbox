@@ -302,7 +302,10 @@ function registerIpc(): void {
     }
   });
   ipcMain.handle('studio:model', () => STUDIO_MODEL);
-  ipcMain.handle('github:account', () => github.account());
+  ipcMain.handle('github:account', () =>
+    // Screenshots of the sign-in code (SKM_GH_CODE): a made-up code, no request to GitHub.
+    captureDir && process.env.SKM_GH_CODE ? { ...github.account(), status: 'signing_in', userCode: process.env.SKM_GH_CODE } : github.account(),
+  );
   ipcMain.handle('github:signIn', () => github.signIn());
   ipcMain.handle('github:cancel', () => github.cancel());
   ipcMain.handle('github:signOut', () => github.signOut());
