@@ -692,3 +692,5 @@ h1 { margin: 0; font-size: 30px; font-weight: 700; letter-spacing: -.022em; }
 .gh-opt { align-items: flex-start; }
 .gh-opt input { margin-top: 3px; }
 .gh-opt > span { display: flex; flex-direction: column; gap: 2px; }
+.gh-loading { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
+.gh-loading .spinner { width: 12px; height: 12px; }

@@ -176,9 +176,15 @@ function Detail({ p, memory, onReview }: { p: InstalledPackage; memory?: Publish
                 <img src={githubIcon} alt="" width={16} height={16} className="ink" />
                 <b>{gh.account!.login}</b>
                 {repos && <span className="tag" title={t('github.repoCount', { count: repos.length })}>{t('github.repoShort', { count: repos.length })}</span>}
+                {/* While the list loads, the wait sits on the account's line instead of a line of its own. */}
+                {!repos && !reposError && (
+                  <span className="meta small gh-loading" role="status">
+                    <Spinner />
+                    {t('github.loadingRepos')}
+                  </span>
+                )}
               </div>
               {reposError && <div className="note warn">{reposError}</div>}
-              {!repos && !reposError && <Loading text={t('github.loadingRepos')} inline />}
               {repos && repos.length === 0 && (
                 // Nothing to write to yet: the two steps on GitHub, then back here.
                 <div className="gh-empty">
