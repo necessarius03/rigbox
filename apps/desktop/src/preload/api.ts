@@ -11,6 +11,10 @@ import type {
   EditSaveRequest,
   SkillDraft,
   StudioEngine,
+  ImproveRequest,
+  ScoreRequest,
+  SkillImprovement,
+  TriggerScore,
   StudioEngineState,
   CatalogPreview,
   FileChange,
@@ -147,6 +151,9 @@ export interface Api {
   /** Skill Studio: a draft written by Claude, its check, and saving it as a skill. */
   studioModel(): Promise<string>;
   draftSkill(req: DraftRequest): Promise<SkillDraft>;
+  /** A proposed improvement to a skill (nothing is written), and whether its test prompts pick it. */
+  improveSkill(req: ImproveRequest): Promise<SkillImprovement>;
+  scoreTriggers(req: ScoreRequest): Promise<TriggerScore>;
   cancelDraft(): Promise<void>;
   /** With `key`: checked as the skill saved in place, so its name must stay its folder's. */
   checkDraft(skillMd: string, files: DraftFile[], key?: string): Promise<DraftCheck>;

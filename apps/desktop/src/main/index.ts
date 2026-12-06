@@ -13,7 +13,7 @@ import { SettingsStore, settingsPatchSchema, type Settings } from './settings';
 import { watchFolders, watchTargets } from './watch';
 import { Manager } from './manage/service';
 import { LocalFileStateStore } from './state/store';
-import { CAPTURE_DRAFT, runCapture } from './capture';
+import { CAPTURE_DRAFT, captureImprove, captureScore, runCapture } from './capture';
 import { listClaudeCatalog, listCodexCatalog, localFile, previewLocal } from './explore/catalog';
 import { installPlan, installRequestSchema } from './explore/install';
 import { describeStep, moveDir } from './manage/actions';
@@ -27,8 +27,9 @@ import { isOwnSkill, publishTargetSchema, Publisher } from './publish/service';
 import { GithubAuth } from './github/auth';
 import { GITHUB_APP } from './github/app';
 import { ClaudeKey } from './ai/key';
-import { checkDraft, draftRequestSchema, draftSkill, DraftError, saveRequestSchema, savePlan, STUDIO_MODEL, type StudioPaths } from './studio/create';
-import { agentRunner, draftWithClaude, draftWithCodex, findAgent } from './studio/agentCli';
+import { askApi, checkDraft, draftRequestSchema, draftSkill, DraftError, saveRequestSchema, savePlan, STUDIO_MODEL, type StudioPaths } from './studio/create';
+import { agentRunner, cliAsker, draftWithClaude, draftWithCodex, findAgent, type Ask } from './studio/agentCli';
+import { improveRequestSchema, improveSkill, scoreRequestSchema, scoreTriggers } from './studio/improve';
 import { editFolder, editPlan, editSaveSchema, readSkill } from './studio/edit';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
@@ -261,13 +262,13 @@ function registerIpc(): void {
     win?.webContents.send('ai:engine', s);
     return s;
   });
-  ipcMain.handle('studio:draft', async (_e, raw: unknown) => {
-    const req = draftRequestSchema.parse(raw);
-    if (captureDir) return new Promise((r) => setTimeout(() => r(CAPTURE_DRAFT), 1500)); // screenshots: no call, a short wait
-    const installed = current()
+  const installedSkills = () =>
+    current()
       .packages.flatMap((p) => (p.kind === 'skill' ? [{ name: p.name, description: p.description }] : p.skills.map((s) => ({ name: s.name, description: s.description }))))
       .filter((s, i, all) => all.findIndex((x) => x.name === s.name) === i)
       .slice(0, 300);
+  /** Runs one Studio call on the chosen engine; a new call cancels the one before. */
+  const studioCall = async <T,>(fn: (ask: Ask, engine: 'claude' | 'codex' | 'api', signal: AbortSignal) => Promise<T>): Promise<T> => {
     drafting?.abort();
     const ac = new AbortController();
     drafting = ac;
@@ -276,10 +277,10 @@ function registerIpc(): void {
       if (engine !== 'api') {
         const exe = findAgent(engine);
         if (!exe) throw new DraftError('no_cli');
-        const draft = engine === 'claude' ? draftWithClaude : draftWithCodex;
-        return await draft(agentRunner(exe), req, installed, ac.signal);
+        return await fn(cliAsker(engine, agentRunner(exe), ac.signal), engine, ac.signal);
       }
-      return await draftSkill(claudeKey.client(), req, installed, ac.signal);
+      const client = claudeKey.client();
+      return await fn((system, user, schema) => askApi(client, system, user, schema, ac.signal), engine, ac.signal);
     } catch (e) {
       // Short codes the UI translates; the API's own message otherwise.
       if (e instanceof DraftError || (e instanceof Error && e.message === 'no_key')) throw e;
@@ -288,6 +289,27 @@ function registerIpc(): void {
     } finally {
       if (drafting === ac) drafting = null;
     }
+  };
+  ipcMain.handle('studio:draft', async (_e, raw: unknown) => {
+    const req = draftRequestSchema.parse(raw);
+    if (captureDir) return new Promise((r) => setTimeout(() => r(CAPTURE_DRAFT), 1500)); // screenshots: no call, a short wait
+    const installed = installedSkills();
+    return studioCall((_ask, engine, signal) => {
+      if (engine === 'api') return draftSkill(claudeKey.client(), req, installed, signal);
+      const exe = findAgent(engine)!;
+      return (engine === 'claude' ? draftWithClaude : draftWithCodex)(agentRunner(exe), req, installed, signal);
+    });
+  });
+  ipcMain.handle('studio:improve', async (_e, raw: unknown) => {
+    const req = improveRequestSchema.parse(raw);
+    if (captureDir) return new Promise((r) => setTimeout(() => r(captureImprove(req)), 1500));
+    return studioCall((ask) => improveSkill(ask, req));
+  });
+  ipcMain.handle('studio:score', async (_e, raw: unknown) => {
+    const req = scoreRequestSchema.parse(raw);
+    if (captureDir) return new Promise((r) => setTimeout(() => r(captureScore(req)), 1200));
+    const installed = installedSkills();
+    return studioCall((ask) => scoreTriggers(ask, req, installed));
   });
   ipcMain.handle('studio:cancel', () => drafting?.abort());
   // The renderer names a package by its key, never a path.

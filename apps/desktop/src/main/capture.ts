@@ -1,8 +1,9 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { app, type BrowserWindow } from 'electron';
-import type { SkillDraft } from '@rigbox/shared';
+import type { ImproveRequest, ScoreRequest, SkillDraft, SkillImprovement, TriggerScore } from '@rigbox/shared';
 import { composeSkillMd } from './studio/create';
+import { splitSkillMd, withDescription } from './studio/improve';
 
 /** What the Studio shows in capture mode instead of calling Claude (no key, no cost). */
 export const CAPTURE_DRAFT: SkillDraft = {
@@ -38,6 +39,45 @@ export const CAPTURE_DRAFT: SkillDraft = {
   engine: 'claude',
   usage: { inputTokens: 1840, outputTokens: 1210, usd: 0.0158 },
 };
+
+const SCOPE = ' Not for writing release notes for a whole version.';
+const free = { inputTokens: 0, outputTokens: 0, usd: 0 };
+
+/** Capture: an improvement that narrows the description and adds a check, without a model. */
+export function captureImprove(req: ImproveRequest): SkillImprovement {
+  const { description, body } = splitSkillMd(req.skillMd);
+  const nextDescription = description.includes(SCOPE.trim()) ? description : description.trimEnd() + SCOPE;
+  return {
+    skillMd: withDescription(req.skillMd, nextDescription, `${body.trim()}
+
+## Check
+
+Read the entry back against the diff before you finish.`),
+    files: req.files,
+    changes: [
+      { part: 'description', reason: req.language.startsWith('vi') ? 'Mô tả cũ bắt nhầm câu hỏi về release notes cho cả phiên bản; thêm phần loại trừ.' : 'The old description picked prompts about whole-release notes; it now says so.' },
+      { part: 'instructions', reason: req.language.startsWith('vi') ? 'Thêm bước tự kiểm tra lại mục changelog so với diff.' : 'Adds a check of the entry against the diff.' },
+    ],
+    summary: req.language.startsWith('vi') ? 'Thu hẹp mô tả và thêm một bước kiểm tra.' : 'Narrows the description and adds a check.',
+    model: 'sonnet',
+    engine: 'claude',
+    usage: free,
+  };
+}
+
+/** Capture: the old description misses one prompt and picks one it should not; the narrowed one gets all right. */
+export function captureScore(req: ScoreRequest): TriggerScore {
+  const { description } = splitSkillMd(req.skillMd);
+  const good = description.includes(SCOPE.trim());
+  return {
+    description,
+    should: req.triggers.should.map((_, i) => good || i !== 1),
+    shouldNot: req.triggers.shouldNot.map((_, i) => !good && i === 0),
+    model: 'sonnet',
+    engine: 'claude',
+    usage: free,
+  };
+}
 
 /**
  * Dev-only: SKM_CAPTURE=<folder> opens the app, saves screenshots of the main screens
@@ -442,6 +482,18 @@ async function studioEditScenario(
   await click('.detail-studio .btn');
   await wait(1200);
   await shot('edit-opened');
+  // Improve with AI (stubbed in capture): a preset, the proposal with its diff and score, then apply.
+  await click('.ai-chips .chip', 0);
+  await wait(300);
+  await shot('edit-ai-ask');
+  await click('.ai-box .btn.primary');
+  await wait(1500);
+  await shot('edit-ai-working');
+  await wait(3500);
+  await shot('edit-ai-proposal');
+  await click('.ai-actions .btn.primary');
+  await wait(800);
+  await shot('edit-ai-applied');
   await js(`(() => { const el = document.querySelector('.ce-input');
     Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value').set.call(el, el.value + '\\n## Check\\n\\nRun the tests before you write the entry.\\n');
     el.dispatchEvent(new Event('input', { bubbles: true })); })()`);
