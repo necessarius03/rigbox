@@ -408,7 +408,9 @@ h1 { margin: 0; font-size: 30px; font-weight: 700; letter-spacing: -.022em; }
 .output.tall { max-height: none; }
 /* Narrow: three slimmer columns. Stacking the scan under the files left the code ~6 lines tall. */
 @media (max-width: 1100px) {
-  .review-body { grid-template-columns: 180px minmax(0, 1fr) 260px; }
+  .review-body { grid-template-columns: 210px minmax(0, 1fr) 240px; }
+  /* "Unchanged" / "kept" left file names a few letters; the row's tooltip still says it. */
+  .review-body .fstate { display: none; }
 }
 
 /* Library detail: switch, menu, text actions */

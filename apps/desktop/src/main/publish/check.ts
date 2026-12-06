@@ -3,6 +3,7 @@ import path from 'node:path';
 import { parse as parseYaml } from 'yaml';
 import { SKILL_NAME, type PublishCheck, type PublishFile, type PublishProblem } from '@rigbox/shared';
 import { asText } from '../explore/riskScan';
+import { WEAK_DESCRIPTION_CHARS } from '../scanner/rules';
 
 // What has to be true before a skill leaves the machine (§6.5): a proper name and description,
 // nothing secret, a reasonable size. Errors block; warnings are shown next to the button.
@@ -114,6 +115,8 @@ export function checkSkillMd(text: string, folder: string | null): { name: strin
     if (!description) err('no_description');
     else {
       if (description.length > 1024) err('description_long', { length: String(description.length) });
+      // Agents pick a skill by its description; a few words rarely say when to use it. The Library warns at the same length.
+      if (description.length < WEAK_DESCRIPTION_CHARS) warn('description_short', { length: String(description.length) });
       if (/<\/?[A-Za-z][^>]*>/.test(description)) warn('description_xml');
     }
   }

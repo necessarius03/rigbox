@@ -14,6 +14,7 @@ export interface PublishProblem {
     | 'name_reserved'
     | 'no_description'
     | 'description_long'
+    | 'description_short'
     | 'description_xml'
     | 'secret_file'
     | 'secret_text'
