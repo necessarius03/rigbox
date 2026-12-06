@@ -316,7 +316,12 @@ function registerIpc(): void {
   ipcMain.handle('github:signOut', () => github.signOut());
   ipcMain.handle('github:repos', () =>
     captureDir && process.env.SKM_GH_REPOS !== undefined
-      ? process.env.SKM_GH_REPOS.split(',').filter(Boolean).map((fullName) => ({ fullName, private: false, defaultBranch: 'main' }))
+      ? new Promise((r) =>
+          setTimeout(
+            () => r(process.env.SKM_GH_REPOS!.split(',').filter(Boolean).map((fullName) => ({ fullName, private: false, defaultBranch: 'main' }))),
+            process.env.SKM_GH_SLOW ? 60_000 : 0, // SKM_GH_SLOW: keep the list loading, to see the wait
+          ),
+        )
       : publisher.repos(),
   );
   // Fixed pages on github.com only: the renderer picks which, never the address.
