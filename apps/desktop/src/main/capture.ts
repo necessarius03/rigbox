@@ -459,6 +459,10 @@ async function studioScenario(
   await js(`document.documentElement.className = 't-dark'`);
   await click('.studio-tree button', 0);
   await shot('studio-draft-dark');
+  // Save into the fixture home (SKM_HOME), then look at the saved state.
+  await click('.studio-head .btn.primary');
+  await wait(1200);
+  await shot('studio-saved');
   await click('.rail-item', 4); // settings: how the Studio reaches Claude
   await wait(600);
   await js(`[...document.querySelectorAll('.group h2')].find((h) => h.textContent === 'Claude')?.scrollIntoView({ block: 'center' })`);
