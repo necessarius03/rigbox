@@ -800,6 +800,18 @@ async function demoScenario(win: BrowserWindow, outDir: string, js: Js, wait: (m
   await js(`window.api.setSettings({ language: 'en', theme: 'light' })`);
   win.webContents.reload();
   await wait(2500);
+  // The window's own buttons are drawn by the system, so a page capture has none: draw them as each
+  // system does. SKM_DEMO_LOOK=mac shows the macOS layout with its traffic lights instead.
+  if (process.env.SKM_DEMO_LOOK === 'mac') {
+    await js(`(() => { document.body.classList.replace('p-win', 'p-mac'); const st = document.createElement('style'); st.textContent = '.rail-top .tb-btn{display:none}#demo-lights{position:fixed;left:16px;top:14px;z-index:99998;display:flex;gap:8px;pointer-events:none}#demo-lights i{width:12px;height:12px;border-radius:50%;box-shadow:inset 0 0 0 .5px rgba(0,0,0,.18)}';
+      document.head.appendChild(st); const l = document.createElement('div'); l.id = 'demo-lights';
+      l.innerHTML = '<i style="background:#ff5f57"></i><i style="background:#febc2e"></i><i style="background:#28c840"></i>'; document.body.appendChild(l); })()`);
+  } else {
+    // Windows 11 caption buttons in the title bar overlay (3 x 46 px, 40 px high), under any scrim as the real ones are tinted.
+    await js(`(() => { const st = document.createElement('style'); st.textContent = '#demo-caption{position:fixed;top:0;right:0;height:40px;display:flex;z-index:16;pointer-events:none;color:#1d1d1f}#demo-caption i{width:46px;display:grid;place-items:center;font:normal 10px "Segoe Fluent Icons","Segoe MDL2 Assets";font-style:normal}';
+      document.head.appendChild(st); const c = document.createElement('div'); c.id = 'demo-caption';
+      c.innerHTML = '<i>&#xE921;</i><i>&#xE922;</i><i>&#xE8BB;</i>'; document.body.appendChild(c); })()`);
+  }
   await js(pointer);
   await place(at.x, at.y);
   await hold(1800);
