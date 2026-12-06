@@ -569,7 +569,7 @@ h1 { margin: 0; font-size: 30px; font-weight: 700; letter-spacing: -.022em; }
 .field textarea:read-only { background: var(--sunk); }
 .key-form { display: flex; flex-direction: column; gap: 6px; margin-top: 8px; max-width: 520px; }
 .key-row { display: flex; gap: 8px; align-items: center; }
-.studio-form { max-width: 760px; padding: 22px; display: flex; flex-direction: column; gap: 16px; overflow-y: auto; }
+.studio-form { min-width: 0; padding: 22px; display: flex; flex-direction: column; gap: 16px; overflow-y: auto; }
 .studio-form p { margin: 0; line-height: 1.55; }
 .path-line { overflow-wrap: anywhere; margin: 0; }
 .trigger-edit { flex: 1; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; gap: 12px; }
@@ -674,12 +674,15 @@ h1 { margin: 0; font-size: 30px; font-weight: 700; letter-spacing: -.022em; }
 .engine-opt[aria-checked='true'] .radio { border: 5.5px solid var(--accent-bg); }
 .engine-opt .tag.ok { background: rgba(var(--ok), .13); color: var(--ok-ink); }
 .engine-opt .tag.warn { background: rgba(var(--warn), .15); color: var(--warn-ink); }
-.studio-via { display: flex; align-items: center; gap: 10px; font-size: 13px; }
-.studio-via .via { font-weight: 600; }
-.studio-via .link { font-size: 13px; }
 .pane-sub { margin: 8px 0 -6px; font-size: 12px; font-weight: 600; letter-spacing: .02em; text-transform: uppercase; color: var(--muted); }
 .set-row.soon .label > span:first-child { display: flex; align-items: center; gap: 8px; color: var(--muted2); }
 .set-row.soon .tag { background: rgba(var(--line), .08); color: var(--muted2); }
+/* A file in the skill that the Studio does not edit: listed, not opened. */
+.studio-tree .other { display: flex; align-items: center; padding: 6px 8px; font-size: 12.5px; color: var(--muted); cursor: default; }
+.studio-tree .other.nested2 { padding-left: 34px; }
+.detail-studio { margin: -2px 0 4px; }
+.detail-studio .btn svg { width: 14px; height: 14px; margin-right: 6px; vertical-align: -2px; }
+.studio-tree .other.nested { padding-left: 20px; }
 .gh-account { display: flex; align-items: center; gap: 8px; font-size: 13.5px; min-height: 24px; }
 .gh-account b { flex: 1; min-width: 0; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .gh-account .tag { background: rgba(var(--line), .08); color: var(--muted2); }
@@ -690,6 +693,17 @@ h1 { margin: 0; font-size: 30px; font-weight: 700; letter-spacing: -.022em; }
 .gh-empty .btn-row .btn { justify-content: center; }
 .gh-opt { align-items: flex-start; }
 .gh-opt input { margin-top: 3px; }
+.gh-opt > span { display: flex; flex-direction: column; gap: 2px; }
+.studio-start { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(0, 1fr) 320px; gap: 20px; align-items: start; }
+.studio-start > .studio-form { max-height: 100%; }
+.studio-aside { padding: 20px; display: flex; flex-direction: column; gap: 16px; }
+.studio-aside .side-section { display: flex; flex-direction: column; gap: 6px; }
+.studio-aside .side-section + .side-section { padding-top: 16px; border-top: 1px solid rgba(var(--line), .08); }
+.studio-aside h3 { margin: 0; font-size: 12px; font-weight: 600; color: var(--muted); }
+.studio-aside p { margin: 0; line-height: 1.55; }
+.studio-engine { display: flex; align-items: center; gap: 10px; font-size: 14px; }
+.studio-engine .grow { flex: 1; }
+.page > .studio-form { max-width: 760px; }
 .gh-opt > span { display: flex; flex-direction: column; gap: 4px; line-height: 1.4; }
 .gh-opt .meta.small { line-height: 1.5; }
 .gh-loading { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
@@ -700,9 +714,3 @@ h1 { margin: 0; font-size: 30px; font-weight: 700; letter-spacing: -.022em; }
 .gh-field-head > span { flex: 1; color: var(--muted2); font-weight: 500; }
 .gh-field-head .link.plain { font-size: 12px; }
 .gh-field .select { max-width: none; width: 100%; }
-/* A file in the skill that the Studio does not edit: listed, not opened. */
-.studio-tree .other { display: flex; align-items: center; padding: 6px 8px; font-size: 12.5px; color: var(--muted); cursor: default; }
-.studio-tree .other.nested2 { padding-left: 34px; }
-.detail-studio { margin: -2px 0 4px; }
-.detail-studio .btn svg { width: 14px; height: 14px; margin-right: 6px; vertical-align: -2px; }
-.studio-tree .other.nested { padding-left: 20px; }
