@@ -52,10 +52,14 @@ export function GithubSignIn({ gh }: { gh: ReturnType<typeof useGithub> }) {
           </button>
         </div>
         <div className="gh-wait">
-          <Spinner />
-          <span className="grow">{t('github.waiting')}</span>
-          <button type="button" className="link plain" onClick={() => void window.api.openGithub('device')}>{t('github.openAgain')}</button>
-          <button type="button" className="link plain muted" onClick={gh.cancel}>{t('install.cancel')}</button>
+          <span className="gh-wait-status">
+            <Spinner />
+            <span>{t('github.waiting')}</span>
+          </span>
+          <span className="gh-wait-links">
+            <button type="button" className="link plain" onClick={() => void window.api.openGithub('device')}>{t('github.openAgain')}</button>
+            <button type="button" className="link plain muted" onClick={gh.cancel}>{t('install.cancel')}</button>
+          </span>
         </div>
       </div>
     );
