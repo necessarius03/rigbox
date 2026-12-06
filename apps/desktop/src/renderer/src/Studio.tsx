@@ -3,7 +3,7 @@ import { useTranslation } from 'react-i18next';
 import type { DraftCheck, DraftFile, HistoryEntry, SkillDraft, StudioTarget } from '@rigbox/shared';
 import { ClaudeKeyForm, useClaudeKey, useStudioEngine } from './ClaudeKey';
 import { AGENT_ICON } from './format';
-import { FolderIcon } from './Icons';
+import { CheckIcon, FolderIcon } from './Icons';
 import { cleanError, FileIcon } from './InstallReview';
 import { Loading, Spinner } from './Loading';
 import { problemText } from './Publish';
@@ -197,7 +197,7 @@ function DraftEditor({
   draft: Draft;
   onChange(d: Draft): void;
   saved: HistoryEntry | null;
-  onSaved(e: HistoryEntry): void;
+  onSaved(e: HistoryEntry | null): void;
   onUndo(id: string): void;
   onRestart(keepRequest: boolean): void;
 }) {
@@ -237,7 +237,8 @@ function DraftEditor({
     if (f) perFile.set(f, (perFile.get(f) ?? 0) + 1);
   }
   const marked = new Set(problems.filter((p) => p.params.file === file && p.params.line).map((p) => Number(p.params.line)));
-  const taken = !!check?.taken.includes(target);
+  // Once saved, the name is "taken" by this very skill: that is not a problem to show.
+  const taken = !saved && !!check?.taken.includes(target);
   const editable = !saved;
   const name = check?.name || '…';
   const agents = target === 'both' ? (['claude-code', 'codex'] as const) : target === 'codex' ? (['codex'] as const) : (['claude-code'] as const);
@@ -294,9 +295,30 @@ function DraftEditor({
         )}
       </header>
 
+      {saved && (
+        <div className="studio-saved" role="status">
+          <span className="ok-mark" aria-hidden><CheckIcon /></span>
+          <span className="grow">
+            <b>{t('studio.saved', { name: saved.name })}</b> {t('studio.savedHint')}
+          </span>
+          {saved.undoable && (
+            <button
+              type="button"
+              className="btn small"
+              onClick={() => {
+                onUndo(saved.id);
+                onSaved(null); // back to the draft, to change it and save again
+              }}
+            >
+              {t('action.undo')}
+            </button>
+          )}
+        </div>
+      )}
+
       <div className="studio-cols">
         <section className="studio-main" aria-label={t('review.content')}>
-          {(problems.length > 0 || taken || saved || error) && (
+          {!saved && (problems.length > 0 || taken || error) && (
             <div className="card studio-notes">
               {problems.map((x, i) => (
                 <button key={i} type="button" className={`f-line studio-problem ${x.level === 'error' ? 'high' : 'warn'}`} onClick={() => setFile(fileOf(x))}>
@@ -304,14 +326,6 @@ function DraftEditor({
                 </button>
               ))}
               {taken && <div className="f-line high">{t('studio.taken', { name: check?.name })}</div>}
-              {saved && (
-                <div className="note">
-                  <b>{t('studio.saved', { name: saved.name })}</b> {t('studio.savedHint')}
-                  <div className="note-actions text">
-                    {saved.undoable && <button type="button" onClick={() => onUndo(saved.id)}>{t('action.undo')}</button>}
-                  </div>
-                </div>
-              )}
               {error && <div className="note high">{error}</div>}
             </div>
           )}
@@ -374,7 +388,7 @@ function DraftEditor({
             <div className="tile"><span>{t('studio.should')}</span><b>{should.length}</b></div>
             <div className="tile"><span>{t('studio.shouldNot')}</span><b>{shouldNot.length}</b></div>
           </div>
-          {editTriggers ? (
+          {editTriggers && editable ? (
             <div className="trigger-edit">
               <label className="field">
                 <span>{t('studio.should')}</span>

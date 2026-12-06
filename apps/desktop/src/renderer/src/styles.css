@@ -630,3 +630,10 @@ h1 { margin: 0; font-size: 30px; font-weight: 700; letter-spacing: -.022em; }
 .studio-actions .btn.primary[aria-busy='true'] { opacity: 1; cursor: progress; }
 .studio-actions .btn.primary .spinner { width: 14px; height: 14px; border-color: rgba(255, 255, 255, .35); border-top-color: #fff; }
 .studio-actions .meta { margin: 0; }
+
+/* Saved: a slim green bar under the header, with Undo */
+.studio-saved { display: flex; align-items: center; gap: 12px; padding: 10px 12px 10px 14px; border-radius: 10px; background: rgba(var(--ok), .12); font-size: 13px; line-height: 1.45; }
+.studio-saved .ok-mark { flex: none; width: 20px; height: 20px; border-radius: 50%; background: var(--ok-ink); color: #fff; display: flex; align-items: center; justify-content: center; }
+.studio-saved .ok-mark svg { width: 12px; height: 12px; }
+.studio-saved b { font-weight: 600; }
+.studio-saved .grow { flex: 1; min-width: 0; }
