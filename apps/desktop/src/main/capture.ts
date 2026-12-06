@@ -434,7 +434,18 @@ async function studioScenario(
   await click('.studio-form .btn.primary');
   await wait(300);
   await shot('studio-writing'); // the capture draft takes a moment, to show the wait
+  // Leave for another page while it writes, and come back: the request and the wait are still there.
+  await click('.rail-item', 0);
+  await wait(300);
+  await click('.rail-item', 2);
+  await wait(200);
+  await shot('studio-writing-back');
   await wait(2000);
+  // And the draft survives a round trip too.
+  await click('.rail-item', 1);
+  await wait(300);
+  await click('.rail-item', 2);
+  await wait(300);
   await shot('studio-draft');
   // The textarea sits on the drawn lines: a selection must cover exactly the words under it.
   await js(`(() => { const el = document.querySelector('.ce-input'); const at = el.value.indexOf('description:'); el.focus(); el.setSelectionRange(at, at + 140); })()`);

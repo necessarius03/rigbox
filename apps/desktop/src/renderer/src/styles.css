@@ -622,3 +622,8 @@ h1 { margin: 0; font-size: 30px; font-weight: 700; letter-spacing: -.022em; }
 .studio-side .trigger-edit { padding: 0; overflow: visible; min-height: auto; }
 .studio-head .studio-target .select { height: 40px; }
 .studio-side > * { flex: none; }
+/* Write while Claude is writing: the button keeps its place, with a spinner in it */
+.studio-actions .btn.primary { display: inline-flex; align-items: center; gap: 8px; }
+.studio-actions .btn.primary[aria-busy='true'] { opacity: 1; cursor: progress; }
+.studio-actions .btn.primary .spinner { width: 14px; height: 14px; border-color: rgba(255, 255, 255, .35); border-top-color: #fff; }
+.studio-actions .meta { margin: 0; }

@@ -36,6 +36,11 @@ function useTheme(theme: AppSettings['theme']) {
 export function App() {
   const { t, i18n } = useTranslation();
   const [page, setPage] = useState<Page>('library');
+  // The Studio stays mounted once opened, so its request and draft survive a visit to another page.
+  const [studioOpened, setStudioOpened] = useState(false);
+  useEffect(() => {
+    if (page === 'studio') setStudioOpened(true);
+  }, [page]);
   const [settings, setSettings] = useState<AppSettings | null>(null);
   const [appUpdate, setAppUpdate] = useState<AppUpdateState | null>(null);
   useEffect(() => {
@@ -168,7 +173,7 @@ export function App() {
         )}
         {page === 'explore' && <Explore library={library} onUndo={actions.undo} />}
         {page === 'publish' && <Publish library={library} />}
-        {page === 'studio' && <Studio onUndo={actions.undo} />}
+        {studioOpened && <Studio onUndo={actions.undo} hidden={page !== 'studio'} />}
       </main>
       {actions.ui}
     </div>
