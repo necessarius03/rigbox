@@ -503,7 +503,7 @@ const vi = {
     usage: '{{input}} token vào, {{output}} token ra · khoảng {{usd}} · {{model}}',
     usageClaude: '{{input}} token vào, {{output}} token ra · {{model}} qua Claude Code, tính vào gói Claude của bạn',
     usageCodex: '{{input}} token vào, {{output}} token ra · qua Codex, tính vào gói ChatGPT của bạn',
-    suggestions: 'Claude gợi ý',
+    suggestions: 'Gợi ý thêm',
     discard: 'Bỏ bản nháp này?',
     error: {
       no_key: 'Chưa có Claude API key.',
@@ -1028,7 +1028,7 @@ const en: typeof vi = {
     usage: '{{input}} tokens in, {{output}} out · about {{usd}} · {{model}}',
     usageClaude: '{{input}} tokens in, {{output}} out · {{model}} through Claude Code, on your Claude plan',
     usageCodex: '{{input}} tokens in, {{output}} out · through Codex, on your ChatGPT plan',
-    suggestions: 'Claude suggests',
+    suggestions: 'Suggestions',
     discard: 'Discard this draft?',
     error: {
       no_key: 'No Claude API key yet.',
