@@ -23,6 +23,12 @@ SKM_CAPTURE=<output-folder> SKM_HOME=<demo-folder> SKM_SCENARIO=demo npx electro
 python scripts/demo-gif.py <output-folder> ../../docs/demo.gif 1100 win
 ```
 
+The same frames make a video for posts: 1920x1088 MP4 with a caption for each step and an end card, encoded by Chromium itself (it plays in real time, about 35 seconds):
+
+```sh
+npx electron scripts/demo-video.cjs <output-folder> <out.mp4>
+```
+
 ## Social preview
 
 `docs/social/preview.png` is the image GitHub shows when the repository is shared (Settings > General > Social preview). Remake it after new screenshots with `python scripts/social-preview.py` from `apps/desktop`, then upload it there again: GitHub has no API for it.

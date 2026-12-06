@@ -744,14 +744,19 @@ async function settingsScenario(
 async function demoScenario(win: BrowserWindow, outDir: string, js: Js, wait: (ms: number) => Promise<unknown>): Promise<void> {
   const dir = path.join(outDir, 'frames');
   fs.mkdirSync(dir, { recursive: true });
-  const frames: { file: string; ms: number }[] = [];
+  // Each frame keeps the caption of its step: scripts/demo-video.cjs writes it above the window.
+  const frames: { file: string; ms: number; caption: string }[] = [];
+  let caption = '';
+  const say = (text: string) => {
+    caption = text;
+  };
   const paint = () => js('new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)))');
   const frame = async (ms: number) => {
     await paint();
     const img = await win.webContents.capturePage();
     const file = `f${String(frames.length).padStart(4, '0')}.png`;
     fs.writeFileSync(path.join(dir, file), img.toPNG());
-    frames.push({ file, ms });
+    frames.push({ file, ms, caption });
   };
   const hold = async (ms: number) => {
     await wait(350);
@@ -814,23 +819,29 @@ async function demoScenario(win: BrowserWindow, outDir: string, js: Js, wait: (m
   }
   await js(pointer);
   await place(at.x, at.y);
-  await hold(1800);
+  say('All your Claude Code and Codex skills, in one place');
+  await hold(2200);
   // Library: a plugin with a newer version.
   await go(byText('.row', 'commit-helper'));
   await hold(2200);
   // A skill Claude Code cannot see.
+  say('Spots skills an agent cannot see');
   await go(byText('.row', 'xlsx'));
   await hold(2200);
   // Explore, and the review before installing (opened, never confirmed).
+  say('Browse marketplaces and skills.sh');
   await go(nth('.rail-item', 1), { after: 1000 });
   await go(byText('.ex-row', 'pdf-tools'));
   await hold(1600);
+  say('Review every file before you install');
   await go(nth('.detail .btn.primary'), { after: 1500 });
   await hold(1200);
+  say('Risky lines are flagged, each linked to its line');
   await go(nth('.hits button', 1));
   await hold(3200);
   await go(nth('.review-foot .btn:not(.primary)'));
   // Skill Studio: describe a skill, the agent writes it (a capture draft here).
+  say('Write a new skill with the agent you already have');
   await go(nth('.rail-item', 2), { after: 800 });
   await go(nth('.studio-form textarea', 0), { after: 200 });
   await type(0, 'Add an entry to CHANGELOG.md for what the current branch changes, in Keep a Changelog style.');
@@ -841,6 +852,7 @@ async function demoScenario(win: BrowserWindow, outDir: string, js: Js, wait: (m
   await wait(2500);
   await hold(3200);
   // Publish: the checks before a skill goes to GitHub (never published).
+  say('Publish your skills to GitHub');
   await go(nth('.rail-item', 3), { after: 1500 });
   await go(byText('.ex-row', 'release-notes'), { after: 1500 });
   await hold(3000);
