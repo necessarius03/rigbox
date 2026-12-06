@@ -12,6 +12,10 @@ export const CompassIcon = () => (
 export const SparkIcon = () => (
   <svg {...base}><path d="M12 3v4M12 17v4M3 12h4M17 12h4M6 6l2.5 2.5M15.5 15.5 18 18M6 18l2.5-2.5M15.5 8.5 18 6" /></svg>
 );
+/** Four-point sparkle: something written by AI. */
+export const SparkleIcon = () => (
+  <svg {...base}><path d="M12 3c.6 4.6 2.4 6.4 7 7-4.6.6-6.4 2.4-7 7-.6-4.6-2.4-6.4-7-7 4.6-.6 6.4-2.4 7-7Z" /><path d="M19 15.5c.2 1.6.9 2.3 2.5 2.5-1.6.2-2.3.9-2.5 2.5-.2-1.6-.9-2.3-2.5-2.5 1.6-.2 2.3-.9 2.5-2.5Z" /></svg>
+);
 export const UploadIcon = () => (
   <svg {...base}><path d="M12 16V4M7 9l5-5 5 5M4 20h16" /></svg>
 );

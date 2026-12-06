@@ -3,9 +3,9 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { z } from 'zod';
-import type { DraftRequest, SkillDraft } from '@rigbox/shared';
+import type { DraftRequest, SkillDraft, StudioEngine } from '@rigbox/shared';
 import { resolveBin } from '../cli';
-import { DraftError, draftOutput, SYSTEM, toDraft, userMessage, type Installed } from './create';
+import { DraftError, draftOutput, SYSTEM, toDraft, userMessage, type Asked, type Installed } from './create';
 
 // Writing the draft through an agent CLI the user already has signed in: Claude Code (`claude -p`)
 // or Codex (`codex exec`). No API key, and the call counts against the user's own plan. Rigbox never
@@ -127,9 +127,14 @@ function strict(node: unknown): unknown {
   return o;
 }
 
+/** A schema as the strict JSON Schema the CLIs take. */
+export function jsonSchemaOf(schema: z.ZodType): string {
+  return JSON.stringify(strict(z.toJSONSchema(schema)));
+}
+
 /** The draft schema as JSON Schema. */
 export function draftJsonSchema(): string {
-  return JSON.stringify(strict(z.toJSONSchema(draftOutput)));
+  return jsonSchemaOf(draftOutput);
 }
 
 const LOGIN = /not logged in|\/login|log ?in again|codex login|authenticat|invalid api key|unauthori[sz]ed|\b401\b|oauth/i;
@@ -141,7 +146,7 @@ const fail = (text: string, code: number | null): never => {
 
 // ---- Claude Code ----
 
-export function claudeArgs(): string[] {
+export function claudeArgs(system = SYSTEM, schema = draftJsonSchema()): string[] {
   return [
     '-p',
     '--output-format', 'json',
@@ -150,8 +155,8 @@ export function claudeArgs(): string[] {
     '--setting-sources', '', // none of the user's settings, so none of their hooks or plugins
     '--strict-mcp-config', // and no MCP servers
     '--no-session-persistence',
-    '--system-prompt', SYSTEM,
-    '--json-schema', draftJsonSchema(),
+    '--system-prompt', system,
+    '--json-schema', schema,
   ];
 }
 
@@ -186,8 +191,10 @@ function jsonLines(stdout: string): unknown[] {
   return out;
 }
 
-export async function draftWithClaude(run: AgentRun, req: DraftRequest, installed: Installed[], signal?: AbortSignal): Promise<SkillDraft> {
-  const out = await run({ args: claudeArgs }, userMessage(req, installed), signal);
+/** One structured answer from Claude Code. */
+export async function askClaude<T>(run: AgentRun, system: string, user: string, schema: z.ZodType<T>, signal?: AbortSignal): Promise<Asked<T>> {
+  const json = jsonSchemaOf(schema);
+  const out = await run({ args: () => claudeArgs(system, json) }, user, signal);
   const r = jsonLines(out.stdout)
     .map((x) => claudeResult.safeParse(x))
     .find((x) => x.success)?.data;
@@ -197,12 +204,17 @@ export async function draftWithClaude(run: AgentRun, req: DraftRequest, installe
     if (/structured_output/.test(r.subtype ?? '')) throw new DraftError('bad_output');
     return fail(msg, out.code);
   }
-  const parsed = draftOutput.safeParse(r.structured_output);
+  const parsed = schema.safeParse(r.structured_output);
   if (!parsed.success) throw new DraftError('bad_output');
   const u = r.usage ?? {};
   const input = (u.input_tokens ?? 0) + (u.cache_creation_input_tokens ?? 0) + (u.cache_read_input_tokens ?? 0);
   const model = Object.keys(r.modelUsage ?? {})[0] ?? 'sonnet';
-  return toDraft(parsed.data, model, 'claude', { inputTokens: input, outputTokens: u.output_tokens ?? 0, usd: r.total_cost_usd ?? 0 });
+  return { data: parsed.data, model, engine: 'claude', usage: { inputTokens: input, outputTokens: u.output_tokens ?? 0, usd: r.total_cost_usd ?? 0 } };
+}
+
+export async function draftWithClaude(run: AgentRun, req: DraftRequest, installed: Installed[], signal?: AbortSignal): Promise<SkillDraft> {
+  const a = await askClaude(run, SYSTEM, userMessage(req, installed), draftOutput, signal);
+  return toDraft(a.data, a.model, 'claude', a.usage);
 }
 
 // ---- Codex ----
@@ -230,10 +242,10 @@ const codexEvent = z.object({
   error: z.object({ message: z.string().optional() }).optional(),
 });
 
-export async function draftWithCodex(run: AgentRun, req: DraftRequest, installed: Installed[], signal?: AbortSignal): Promise<SkillDraft> {
-  // Codex has no separate system prompt here: the instructions go first in the one message.
-  const prompt = `${SYSTEM}\n\nAnswer only with the JSON the output schema describes. Do not run commands or read files: everything you need is below.\n\n${userMessage(req, installed)}`;
-  const out = await run({ args: codexArgs, files: { 'schema.json': draftJsonSchema() } }, prompt, signal);
+/** One structured answer from Codex. It has no separate system prompt here: the instructions go first in the one message. */
+export async function askCodex<T>(run: AgentRun, system: string, user: string, schema: z.ZodType<T>, signal?: AbortSignal): Promise<Asked<T>> {
+  const prompt = `${system}\n\nAnswer only with the JSON the output schema describes. Do not run commands or read files: everything you need is below.\n\n${user}`;
+  const out = await run({ args: codexArgs, files: { 'schema.json': jsonSchemaOf(schema) } }, prompt, signal);
   const events = jsonLines(out.stdout)
     .map((x) => codexEvent.safeParse(x))
     .flatMap((x) => (x.success ? [x.data] : []));
@@ -246,8 +258,20 @@ export async function draftWithCodex(run: AgentRun, req: DraftRequest, installed
   } catch {
     throw new DraftError('bad_output');
   }
-  const parsed = draftOutput.safeParse(json);
+  const parsed = schema.safeParse(json);
   if (!parsed.success) throw new DraftError('bad_output');
   const u = events.find((e) => e.type === 'turn.completed')?.usage ?? {};
-  return toDraft(parsed.data, 'Codex', 'codex', { inputTokens: u.input_tokens ?? 0, outputTokens: u.output_tokens ?? 0, usd: 0 });
+  return { data: parsed.data, model: 'Codex', engine: 'codex', usage: { inputTokens: u.input_tokens ?? 0, outputTokens: u.output_tokens ?? 0, usd: 0 } };
+}
+
+export async function draftWithCodex(run: AgentRun, req: DraftRequest, installed: Installed[], signal?: AbortSignal): Promise<SkillDraft> {
+  const a = await askCodex(run, SYSTEM, userMessage(req, installed), draftOutput, signal);
+  return toDraft(a.data, a.model, 'codex', a.usage);
+}
+
+/** A way to ask for one structured answer, on whichever engine the Studio uses. */
+export type Ask = <T>(system: string, user: string, schema: z.ZodType<T>) => Promise<Asked<T>>;
+
+export function cliAsker(engine: Exclude<StudioEngine, 'api'>, run: AgentRun, signal?: AbortSignal): Ask {
+  return (system, user, schema) => (engine === 'claude' ? askClaude(run, system, user, schema, signal) : askCodex(run, system, user, schema, signal));
 }

@@ -108,5 +108,54 @@ export interface EditSaveRequest {
   triggers: TriggerSet;
 }
 
+/** Asking the model to improve a skill (§6.4.2): the skill as it is in the editor and what to change. */
+export interface ImproveRequest {
+  skillMd: string;
+  files: DraftFile[];
+  triggers: TriggerSet;
+  /** What the user asks for; may be empty when the failing prompts say enough. */
+  instruction: string;
+  /** Test prompts the current description gets wrong, from the last score; null when not scored. */
+  failing: TriggerSet | null;
+  /** The app's language, for the reasons the model gives. */
+  language: string;
+}
+
+/** One part the model changed, and why. `part`: "description", "instructions" or a references/ path. */
+export interface ImproveChange {
+  part: string;
+  reason: string;
+}
+
+export interface SkillImprovement {
+  /** The new SKILL.md: the same frontmatter (name and every other field kept), the new description and body. */
+  skillMd: string;
+  /** Every references/*.md after the change. */
+  files: DraftFile[];
+  changes: ImproveChange[];
+  summary: string;
+  model: string;
+  engine: StudioEngine;
+  usage: SkillDraft['usage'];
+}
+
+export interface ScoreRequest {
+  skillMd: string;
+  triggers: TriggerSet;
+}
+
+/** Whether an agent would pick the skill for each test prompt, judged from names and descriptions. */
+export interface TriggerScore {
+  /** The description that was scored. */
+  description: string;
+  /** For each "should" prompt: picked (right) or not. */
+  should: boolean[];
+  /** For each "should not" prompt: picked (wrong) or not. */
+  shouldNot: boolean[];
+  model: string;
+  engine: StudioEngine;
+  usage: SkillDraft['usage'];
+}
+
 /** A references/ file name the Studio writes. */
 export const DRAFT_FILE = /^references\/[A-Za-z0-9][A-Za-z0-9._-]{0,80}\.md$/;

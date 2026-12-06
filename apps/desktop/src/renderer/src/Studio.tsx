@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import type { DraftCheck, DraftFile, HistoryEntry, SkillDraft, SkillSource, StudioTarget } from '@rigbox/shared';
+import type { DraftCheck, DraftFile, HistoryEntry, SkillDraft, SkillSource, StudioEngine, StudioTarget, TriggerScore } from '@rigbox/shared';
 import { ClaudeKeyForm, useClaudeKey, useStudioEngine } from './ClaudeKey';
 import { AGENT_ICON } from './format';
 import { CheckIcon, FolderIcon } from './Icons';
@@ -8,6 +8,7 @@ import { cleanError, FileIcon } from './InstallReview';
 import { Loading, Spinner } from './Loading';
 import { problemText } from './Publish';
 import { Select } from './Select';
+import { AiBox, correct, ProposalDiff, ProposalSide, type AiPhase, type Proposal } from './StudioAi';
 
 // Skill Studio (§6.4.1): describe the skill, Claude writes a draft, you edit it, Rigbox saves it.
 // A skill already installed opens here too: in place if you made it, else as a copy to save as your own.
@@ -202,6 +203,7 @@ export function Studio({ onUndo, hidden, onSettings, open }: { onUndo(id: string
 
       {draft && (
         <DraftEditor
+          key={opened?.key ?? 'new'}
           draft={draft}
           onChange={setDraft}
           saved={saved}
@@ -217,6 +219,9 @@ export function Studio({ onUndo, hidden, onSettings, open }: { onUndo(id: string
           inPlace={opened?.editable ? opened : null}
           copyOf={opened && !opened.editable ? opened : null}
           dirty={!opened || snapshot(draft) !== base}
+          ready={ready}
+          engine={via ?? null}
+          onSettings={onSettings}
         />
       )}
     </div>
@@ -276,6 +281,9 @@ function DraftEditor({
   inPlace,
   copyOf,
   dirty,
+  ready,
+  engine,
+  onSettings,
 }: {
   draft: Draft;
   onChange(d: Draft): void;
@@ -289,6 +297,10 @@ function DraftEditor({
   copyOf: SkillSource | null;
   /** Differs from what is on disk (always true for a new draft). */
   dirty: boolean;
+  /** The chosen way to reach a model is there. */
+  ready: boolean;
+  engine: StudioEngine | null;
+  onSettings(): void;
 }) {
   const { t, i18n } = useTranslation();
   const [file, setFile] = useState('SKILL.md');
@@ -297,6 +309,13 @@ function DraftEditor({
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [editTriggers, setEditTriggers] = useState(false);
+  // Improving with AI: the last score (with the prompts it was for), the proposal, and the call running.
+  const [scored, setScored] = useState<{ score: TriggerScore; prompts: string } | null>(null);
+  const [proposal, setProposal] = useState<Proposal | null>(null);
+  const [phase, setPhase] = useState<AiPhase | null>(null);
+  const [aiError, setAiError] = useState<string | null>(null);
+  const [ask, setAsk] = useState('');
+  const [askMore, setAskMore] = useState('');
   const usd = useMemo(() => new Intl.NumberFormat(i18n.language, { style: 'currency', currency: 'USD', maximumFractionDigits: 3 }), [i18n.language]);
   const num = useMemo(() => new Intl.NumberFormat(i18n.language), [i18n.language]);
 
@@ -353,6 +372,72 @@ function DraftEditor({
   // evals/triggers.json is shown as it will be written; the prompts are edited in their own card.
   const isTriggers = file === TRIGGERS;
   const text = file === 'SKILL.md' ? draft.skillMd : isTriggers ? JSON.stringify({ version: 1, should, shouldNot }, null, 2) + '\n' : (ref?.text ?? '');
+  const prompts = JSON.stringify([should, shouldNot]);
+  const hasTests = should.length + shouldNot.length > 0;
+  // The score holds while the description and the prompts are what was scored.
+  const score = scored && scored.prompts === prompts && !!check && scored.score.description === check.description ? scored.score : null;
+  const aiFail = (e: unknown) => {
+    const m = cleanError((e as Error).message);
+    if (m !== 'cancelled') setAiError(t(`studio.error.${m}`, { defaultValue: m }));
+  };
+  const sum = (a: Proposal['usage'], b: Proposal['usage']) => ({ inputTokens: a.inputTokens + b.inputTokens, outputTokens: a.outputTokens + b.outputTokens, usd: a.usd + b.usd });
+
+  const runTest = async () => {
+    setAiError(null);
+    setPhase('testing');
+    try {
+      const s = await window.api.scoreTriggers({ skillMd: draft.skillMd, triggers: { should, shouldNot } });
+      setScored({ score: s, prompts });
+    } catch (e) {
+      aiFail(e);
+    } finally {
+      setPhase(null);
+    }
+  };
+
+  /** Asks for an improvement: of the editor's version, or of the proposal when asking for more. */
+  const improve = async () => {
+    const triggers = { should, shouldNot };
+    const src = proposal ? { skillMd: proposal.imp.skillMd, files: proposal.imp.files } : { skillMd: draft.skillMd, files: draft.files };
+    let usage = proposal?.usage ?? { inputTokens: 0, outputTokens: 0, usd: 0 };
+    setAiError(null);
+    try {
+      let before = proposal ? proposal.before : score;
+      if (!before && !proposal && hasTests) {
+        setPhase('scoring');
+        before = await window.api.scoreTriggers({ skillMd: draft.skillMd, triggers });
+        setScored({ score: before, prompts });
+        usage = sum(usage, before.usage);
+      }
+      const basis = proposal ? proposal.after : before;
+      const failing = basis ? { should: should.filter((_, i) => !basis.should[i]), shouldNot: shouldNot.filter((_, i) => basis.shouldNot[i]) } : null;
+      setPhase('writing');
+      const imp = await window.api.improveSkill({ ...src, triggers, instruction: (proposal ? askMore : ask).trim(), failing, language: i18n.language });
+      usage = sum(usage, imp.usage);
+      let after = basis;
+      if (hasTests && imp.skillMd !== src.skillMd) {
+        setPhase('rescoring');
+        after = await window.api.scoreTriggers({ skillMd: imp.skillMd, triggers });
+        usage = sum(usage, after.usage);
+      }
+      setProposal({ imp, before, after, usage });
+      setAskMore('');
+    } catch (e) {
+      aiFail(e);
+    } finally {
+      setPhase(null);
+    }
+  };
+
+  const apply = () => {
+    if (!proposal) return;
+    onChange({ ...draft, skillMd: proposal.imp.skillMd, files: proposal.imp.files });
+    if (proposal.after) setScored({ score: proposal.after, prompts });
+    setProposal(null);
+    setAsk('');
+    setFile('SKILL.md');
+  };
+
   const lineCount = (p: string) => (p === 'SKILL.md' ? draft.skillMd : (draft.files.find((f) => f.path === p)?.text ?? '')).split('\n').length;
 
   return (
@@ -380,7 +465,7 @@ function DraftEditor({
         ) : inPlace ? (
           <>
             <button type="button" className="btn" disabled={saving} onClick={() => onRestart(false)}>{t('studio.close')}</button>
-            <button type="button" className="btn primary" disabled={!check?.ok || !dirty || saving} onClick={() => void save()}>{t('studio.saveChanges')}</button>
+            <button type="button" className="btn primary" disabled={!check?.ok || !dirty || saving || !!proposal || !!phase} onClick={() => void save()}>{t('studio.saveChanges')}</button>
           </>
         ) : (
           <>
@@ -388,7 +473,7 @@ function DraftEditor({
               <Select value={target} onChange={(v) => setTarget(v as StudioTarget)} options={TARGETS.map((x) => ({ value: x, label: `${t('studio.target')}: ${t(`studio.targets.${x}`)}` }))} />
             </div>
             <button type="button" className="btn" disabled={saving} onClick={() => onRestart(!copyOf)}>{copyOf ? t('studio.close') : t('studio.editRequest')}</button>
-            <button type="button" className="btn primary" disabled={!check?.ok || taken || saving} onClick={() => void save()}>{t('studio.save')}</button>
+            <button type="button" className="btn primary" disabled={!check?.ok || taken || saving || !!proposal || !!phase} onClick={() => void save()}>{t('studio.save')}</button>
           </>
         )}
       </header>
@@ -428,6 +513,9 @@ function DraftEditor({
               {error && <div className="note high">{error}</div>}
             </div>
           )}
+          {proposal ? (
+            <ProposalDiff from={draft} to={proposal.imp} />
+          ) : (
           <article className="card studio-file">
             <nav className="review-files studio-tree" aria-label={t('review.files')}>
               <div className="dir-head mono root" title={name}>
@@ -486,16 +574,63 @@ function DraftEditor({
               />
             </div>
           </article>
+          )}
         </section>
 
         <aside className="card studio-side" aria-label={t('studio.triggersTab')}>
+          {proposal ? (
+            <ProposalSide
+              p={proposal}
+              onApply={apply}
+              onDiscard={() => setProposal(null)}
+              more={
+                <AiBox
+                  compact
+                  value={askMore}
+                  onChange={setAskMore}
+                  onSend={() => void improve()}
+                  onCancel={() => void window.api.cancelDraft()}
+                  phase={phase}
+                  error={aiError}
+                  ready={ready}
+                  onSettings={onSettings}
+                  engine={engine}
+                  files={draft.files.length}
+                  prompts={should.length + shouldNot.length}
+                />
+              }
+            />
+          ) : (
+          <>
+          {editable && (
+            <AiBox
+              value={ask}
+              onChange={setAsk}
+              onSend={() => void improve()}
+              onCancel={() => void window.api.cancelDraft()}
+              phase={phase === 'testing' ? null : phase}
+              error={aiError}
+              ready={ready && phase !== 'testing'}
+              onSettings={onSettings}
+              engine={engine}
+              files={draft.files.length}
+              prompts={should.length + shouldNot.length}
+            />
+          )}
+          <div className={editable ? 'side-section tests' : 'tests'}>
           <div className="side-title">
             <h2>{t('studio.triggersTab')}</h2>
             <span className="mono meta">{TRIGGERS}</span>
           </div>
           <div className="score-tiles">
-            <div className="tile"><span>{t('studio.should')}</span><b>{should.length}</b></div>
-            <div className="tile"><span>{t('studio.shouldNot')}</span><b>{shouldNot.length}</b></div>
+            <div className="tile">
+              <span>{t('studio.should')}</span>
+              {score ? <b>{correct(score).should}<small>/{should.length}</small></b> : <b>{should.length}</b>}
+            </div>
+            <div className="tile">
+              <span>{t('studio.shouldNot')}</span>
+              {score ? <b>{correct(score).shouldNot}<small>/{shouldNot.length}</small></b> : <b>{shouldNot.length}</b>}
+            </div>
           </div>
           {editTriggers && editable ? (
             <div className="trigger-edit">
@@ -511,21 +646,37 @@ function DraftEditor({
           ) : (
             <ul className="cases">
               {should.map((x, i) => (
-                <li key={`y${i}`}><span className="badge yes">{t('studio.badgeYes')}</span><span>{x}</span></li>
+                <li key={`y${i}`}>
+                  <span className="badge yes">{t('studio.badgeYes')}</span>
+                  <span className="grow">{x}</span>
+                  {score && <span className={`verdict ${score.should[i] ? 'pass' : 'fail'}`} title={t(score.should[i] ? 'studio.ai.pass' : 'studio.ai.failShould')}>{score.should[i] ? '✓' : '✕'}</span>}
+                </li>
               ))}
               {shouldNot.map((x, i) => (
-                <li key={`n${i}`}><span className="badge no">{t('studio.badgeNo')}</span><span>{x}</span></li>
+                <li key={`n${i}`}>
+                  <span className="badge no">{t('studio.badgeNo')}</span>
+                  <span className="grow">{x}</span>
+                  {score && <span className={`verdict ${!score.shouldNot[i] ? 'pass' : 'fail'}`} title={t(!score.shouldNot[i] ? 'studio.ai.pass' : 'studio.ai.failShouldNot')}>{!score.shouldNot[i] ? '✓' : '✕'}</span>}
+                </li>
               ))}
             </ul>
           )}
           {editable && (
             <div className="btn-row">
-              <button type="button" className="btn small" onClick={() => setEditTriggers(!editTriggers)}>{editTriggers ? t('studio.doneTriggers') : t('studio.editTriggers')}</button>
+              <button type="button" className="btn small" disabled={!!phase} onClick={() => setEditTriggers(!editTriggers)}>{editTriggers ? t('studio.doneTriggers') : t('studio.editTriggers')}</button>
+              {hasTests && !editTriggers && ready && (
+                <button type="button" className="btn small" disabled={!!phase || !check} onClick={() => void runTest()}>
+                  {phase === 'testing' ? <><Spinner /> {t('studio.ai.testing')}</> : score ? t('studio.ai.retest') : t('studio.ai.runTest')}
+                </button>
+              )}
             </div>
           )}
-          <p className="meta small foot">{t('studio.triggersHint')}</p>
+          <p className="meta small foot">{score ? t('studio.ai.scoreHint') : t('studio.triggersHint')}</p>
+          </div>
+          </>
+          )}
 
-          {draft.suggestions.length > 0 && (
+          {!proposal && draft.suggestions.length > 0 && (
             <div className="side-section">
               <h3>{t('studio.suggestions')}</h3>
               {draft.suggestions.map((x, i) => (
@@ -533,7 +684,7 @@ function DraftEditor({
               ))}
             </div>
           )}
-          {draft.usage && (
+          {!proposal && draft.usage && (
           <p className="meta small foot">
             {t(draft.engine === 'claude' ? 'studio.usageClaude' : draft.engine === 'codex' ? 'studio.usageCodex' : 'studio.usage', {
               input: num.format(draft.usage.inputTokens),
