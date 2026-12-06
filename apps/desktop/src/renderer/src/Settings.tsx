@@ -7,7 +7,7 @@ import { CloseIcon, FolderIcon } from './Icons';
 import { inScope } from './Library';
 import githubIcon from './assets/github.svg';
 import { GithubSignIn, useGithub } from './Github';
-import { ClaudeKeyForm, useClaudeKey } from './ClaudeKey';
+import { ClaudeKeyForm, useClaudeKey, useStudioEngine } from './ClaudeKey';
 
 interface Props {
   settings: AppSettings;
@@ -31,6 +31,7 @@ export function Settings({ settings, appUpdate, library, busy, onChange, onLibra
   const [updates, setUpdates] = useState<UpdateStatus | null>(null);
   const gh = useGithub();
   const claude = useClaudeKey();
+  const engine = useStudioEngine();
 
   useEffect(() => {
     void window.api.getDevice().then(setDevice);
@@ -251,6 +252,23 @@ export function Settings({ settings, appUpdate, library, busy, onChange, onLibra
           <section className="group">
             <h2>{t('settings.ai')}</h2>
             <div className="card">
+              {engine && (
+                <div className="set-row">
+                  <div className="label">
+                    <span>{t('settings.engine')}</span>
+                    <span className={engine.engine === 'cli' && !engine.cli ? 'hint warn-text' : 'hint'}>
+                      {engine.engine === 'api' ? t('settings.engineApiHint') : engine.cli ? t('settings.engineCliHint') : t('settings.engineNoCli')}
+                    </span>
+                  </div>
+                  <div className="segmented" role="group" aria-label={t('settings.engine')}>
+                    {(['cli', 'api'] as const).map((x) => (
+                      <button key={x} type="button" aria-pressed={engine.engine === x} onClick={() => void window.api.setStudioEngine(x)}>
+                        {t(`settings.engines.${x}`)}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              )}
               <div className="set-row">
                 <div className="label">
                   <span>{t('settings.apiKey')}</span>

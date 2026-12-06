@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { DraftCheck, DraftFile, HistoryEntry, SkillDraft, StudioTarget } from '@rigbox/shared';
-import { ClaudeKeyForm, useClaudeKey } from './ClaudeKey';
+import { ClaudeKeyForm, useClaudeKey, useStudioEngine } from './ClaudeKey';
 import { cleanError } from './InstallReview';
 import { Loading } from './Loading';
 import { problemText } from './Publish';
@@ -23,6 +23,7 @@ interface Draft {
   suggestions: string[];
   usage: SkillDraft['usage'];
   model: string;
+  engine: SkillDraft['engine'];
 }
 
 const lines = (s: string) => s.split(/\r?\n/).map((x) => x.trim()).filter(Boolean);
@@ -31,6 +32,10 @@ const TARGETS: StudioTarget[] = ['claude', 'codex', 'both'];
 export function Studio({ onUndo }: { onUndo(id: string): void }) {
   const { t } = useTranslation();
   const { key, setKey } = useClaudeKey();
+  const engine = useStudioEngine();
+  const cli = engine?.engine === 'cli';
+  // Ready when the chosen way to reach Claude is there: Claude Code installed, or a key saved.
+  const ready = !!engine && (cli ? engine.cli : !!key?.set);
   const [model, setModel] = useState('');
   const [req, setReq] = useState<Request>({ purpose: '', examples: '', notes: '' });
   const [drafting, setDrafting] = useState(false);
@@ -45,7 +50,7 @@ export function Studio({ onUndo }: { onUndo(id: string): void }) {
     setError(null);
     try {
       const d = await window.api.draftSkill({ purpose: req.purpose.trim(), examples: lines(req.examples), notes: req.notes });
-      setDraft({ skillMd: d.skillMd, files: d.files, should: d.triggers.should.join('\n'), shouldNot: d.triggers.shouldNot.join('\n'), suggestions: d.suggestions, usage: d.usage, model: d.model });
+      setDraft({ skillMd: d.skillMd, files: d.files, should: d.triggers.should.join('\n'), shouldNot: d.triggers.shouldNot.join('\n'), suggestions: d.suggestions, usage: d.usage, model: d.model, engine: d.engine });
     } catch (e) {
       const m = cleanError((e as Error).message);
       setError(t(`studio.error.${m}`, { defaultValue: m }));
@@ -71,14 +76,28 @@ export function Studio({ onUndo }: { onUndo(id: string): void }) {
         </div>
       </header>
 
-      {key && !key.set && (
+      {engine && cli && !engine.cli && (
         <section className="card studio-form">
-          <p>{t('studio.needKey')}</p>
-          <ClaudeKeyForm onSaved={setKey} />
+          <p>{t('studio.noCli')}</p>
+          <div className="btn-row">
+            <button type="button" className="btn small" onClick={() => void window.api.setStudioEngine('api')}>{t('studio.useApi')}</button>
+          </div>
         </section>
       )}
 
-      {key?.set && !draft && (
+      {engine && !cli && key && !key.set && (
+        <section className="card studio-form">
+          <p>{t('studio.needKey')}</p>
+          <ClaudeKeyForm onSaved={setKey} />
+          {engine.cli && (
+            <div className="btn-row">
+              <button type="button" className="btn small" onClick={() => void window.api.setStudioEngine('cli')}>{t('studio.useCli')}</button>
+            </div>
+          )}
+        </section>
+      )}
+
+      {ready && !draft && (
         <section className="card studio-form" aria-busy={drafting}>
           <label className="field">
             <span>{t('studio.purpose')}</span>
@@ -95,7 +114,7 @@ export function Studio({ onUndo }: { onUndo(id: string): void }) {
             <span className="hint">{t('studio.notesHint')}</span>
             <textarea rows={5} value={req.notes} disabled={drafting} onChange={(e) => setReq({ ...req, notes: e.target.value })} />
           </label>
-          <span className="meta small">{t('studio.sends', { model })}</span>
+          <span className="meta small">{cli ? t('studio.sendsCli') : t('studio.sends', { model })}</span>
           {error && <div className="note high">{error}</div>}
           <div className="btn-row">
             {drafting ? (
@@ -112,7 +131,7 @@ export function Studio({ onUndo }: { onUndo(id: string): void }) {
         </section>
       )}
 
-      {key?.set && draft && (
+      {draft && (
         <DraftEditor draft={draft} onChange={setDraft} saved={saved} onSaved={setSaved} onUndo={onUndo} onRestart={restart} />
       )}
     </div>
@@ -263,7 +282,12 @@ function DraftEditor({
           )}
 
           <span className="meta small">
-            {t('studio.usage', { input: num.format(draft.usage.inputTokens), output: num.format(draft.usage.outputTokens), usd: usd.format(draft.usage.usd), model: draft.model })}
+            {t(draft.engine === 'cli' ? 'studio.usageCli' : 'studio.usage', {
+              input: num.format(draft.usage.inputTokens),
+              output: num.format(draft.usage.outputTokens),
+              usd: usd.format(draft.usage.usd),
+              model: draft.model,
+            })}
           </span>
 
           {saved && (

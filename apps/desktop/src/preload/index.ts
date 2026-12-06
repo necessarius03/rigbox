@@ -81,6 +81,13 @@ const api: Api = {
     ipcRenderer.on('ai:key', listener);
     return () => ipcRenderer.removeListener('ai:key', listener);
   },
+  studioEngine: () => ipcRenderer.invoke('ai:engine'),
+  setStudioEngine: (engine) => ipcRenderer.invoke('ai:setEngine', engine),
+  onStudioEngine: (cb) => {
+    const listener = (_e: IpcRendererEvent, s: Parameters<typeof cb>[0]) => cb(s);
+    ipcRenderer.on('ai:engine', listener);
+    return () => ipcRenderer.removeListener('ai:engine', listener);
+  },
   studioModel: () => ipcRenderer.invoke('studio:model'),
   draftSkill: (req) => ipcRenderer.invoke('studio:draft', req),
   cancelDraft: () => ipcRenderer.invoke('studio:cancel'),

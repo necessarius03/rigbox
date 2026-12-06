@@ -13,6 +13,7 @@ import {
   type PublishProblem,
   type SaveRequest,
   type SkillDraft,
+  type StudioEngine,
   type StudioTarget,
   type TriggerSet,
 } from '@rigbox/shared';
@@ -51,7 +52,7 @@ export const saveRequestSchema = z
   .strict();
 
 /** What the model answers with (structured output). */
-const draftOutput = z.object({
+export const draftOutput = z.object({
   name: z.string(),
   description: z.string(),
   instructions: z.string(),
@@ -60,7 +61,9 @@ const draftOutput = z.object({
   suggestions: z.array(z.string()),
 });
 
-const SYSTEM = `You write Agent Skills for coding agents (Claude Code and Codex). A skill is a folder with a SKILL.md: YAML frontmatter with a name and a description, then Markdown instructions the agent follows when it decides the skill applies. The agent sees only the name and description of every installed skill until it picks one, so the description decides whether the skill is ever used.
+export type DraftOutput = z.infer<typeof draftOutput>;
+
+export const SYSTEM = `You write Agent Skills for coding agents (Claude Code and Codex). A skill is a folder with a SKILL.md: YAML frontmatter with a name and a description, then Markdown instructions the agent follows when it decides the skill applies. The agent sees only the name and description of every installed skill until it picks one, so the description decides whether the skill is ever used.
 
 Write:
 - name: lowercase kebab-case, at most 64 characters, specific to what the skill does. Never use the words "claude" or "anthropic". It must not be one of the names already taken.
@@ -77,7 +80,7 @@ export interface Installed {
   description: string;
 }
 
-function userMessage(req: DraftRequest, installed: Installed[]): string {
+export function userMessage(req: DraftRequest, installed: Installed[]): string {
   const list = installed.length ? installed.map((s) => `- ${s.name}: ${s.description.replace(/\s+/g, ' ').slice(0, 300)}`).join('\n') : '(none)';
   return [
     `<skills_already_installed>\n${list}\n</skills_already_installed>`,
@@ -120,24 +123,28 @@ export async function draftSkill(client: Anthropic, req: DraftRequest, installed
   );
   if (res.stop_reason === 'refusal') throw new DraftError('refused');
   if (res.stop_reason === 'max_tokens') throw new DraftError('too_long');
-  const out = res.parsed_output;
-  if (!out) throw new DraftError('bad_output');
+  if (!res.parsed_output) throw new DraftError('bad_output');
+  const input = res.usage.input_tokens + (res.usage.cache_creation_input_tokens ?? 0) + (res.usage.cache_read_input_tokens ?? 0);
+  const output = res.usage.output_tokens;
+  return toDraft(res.parsed_output, res.model, 'api', { inputTokens: input, outputTokens: output, usd: (input * PRICE.input + output * PRICE.output) / 1_000_000 });
+}
 
+/** The model's answer as a draft: SKILL.md composed, reference names made safe, lists trimmed. */
+export function toDraft(out: DraftOutput, model: string, engine: StudioEngine, usage: SkillDraft['usage']): SkillDraft {
   const files: DraftFile[] = [];
   for (const r of out.references) {
     const p = referenceFile(r.file);
     if (p && DRAFT_FILE.test(p) && !files.some((f) => f.path === p) && files.length < MAX_FILES) files.push({ path: p, text: r.content.trim() + '\n' });
   }
   const clean = (xs: string[]) => xs.map((x) => x.trim()).filter(Boolean).slice(0, 40);
-  const input = res.usage.input_tokens + (res.usage.cache_creation_input_tokens ?? 0) + (res.usage.cache_read_input_tokens ?? 0);
-  const output = res.usage.output_tokens;
   return {
     skillMd: composeSkillMd(out.name.trim(), out.description.trim(), out.instructions),
     files,
     triggers: { should: clean(out.triggers.should), shouldNot: clean(out.triggers.should_not) },
     suggestions: clean(out.suggestions).slice(0, 3),
-    model: res.model,
-    usage: { inputTokens: input, outputTokens: output, usd: (input * PRICE.input + output * PRICE.output) / 1_000_000 },
+    model,
+    engine,
+    usage,
   };
 }
 
