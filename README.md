@@ -12,7 +12,7 @@ The interface is in English and Vietnamese, with light and dark themes.
 
 ![The Library: every skill and plugin for Claude Code and Codex, with a detail panel](docs/screenshots/library.png)
 
-> Status: early (0.0.x). Developed and tested on Windows. The macOS and Linux builds are made by CI but have had little testing.
+> Status: early (0.1.x). Developed and tested on Windows. The macOS and Linux builds are made by CI but have had little testing.
 
 ## What it does
 
@@ -56,9 +56,15 @@ The static scan only matches text patterns. It runs nothing, and a clean result 
 
 **Skill Studio.** Write a new skill with an agent you already have. Pick how in Settings > Skill Studio: Claude Code (`claude -p`, the default) or Codex (`codex exec`), each on your own sign-in so there is no API key to set up and it counts against your Claude or ChatGPT plan, or your own Claude API key. The CLI runs in an empty temporary folder with none of your settings, hooks or MCP servers and no saved session: Claude Code with no tools at all, Codex in its read-only sandbox, so either can only write text. Say what the skill is for and what you would type to the agent when you want it. Claude writes `SKILL.md` (and `references/` files when the detail is long) plus a set of test prompts that should and should not trigger it. You edit the draft, Rigbox checks the name, description and that no key slipped in, and saves it for Claude Code, Codex, or both. The save is in History and can be undone. A skill you already have opens in the Studio from the Library: one you made (Edit in Studio) is saved over its own folder, with the old version kept whole in Rigbox's trash for undo, and any files the Studio does not edit (scripts, assets) left as they are; one installed from elsewhere (Copy to Studio) opens as a copy to save as a new skill, since an update would overwrite edits to the original. Sent to the model: only what you typed and the name and description of the skills you already have, so the new one does not overlap them.
 
+A skill you make gets a version in its frontmatter (`metadata.version`, 1.0.0 when first saved), and each save of an edit counts it up by one patch, unless you set the version yourself. The Library and the Studio show it.
+
+![Skill Studio: a new skill's SKILL.md in the editor, its files, and the test prompts beside it](docs/screenshots/studio.png)
+
 **Improve with AI.** In the Studio's editor, say what should change (or pick a preset, such as making the description fit the test prompts). The model proposes a revision with a reason for each change, shown as a diff, and the test prompts are scored before and after: the model is asked, for each prompt, which installed skill an agent would pick, judging only from names and descriptions. Nothing changes until you apply the proposal, and nothing is written until you save, so the usual undo still works. Sent to the model: the skill's `SKILL.md`, its `references/` files, its test prompts, what you asked, and (for the score) the name and description of the skills you already have.
 
-Planned: improving an existing skill with Claude, scored with those test prompts, and version history.
+![Improve with AI: the proposed change as a diff, the test prompts scored before and after, and a reason for each change](docs/screenshots/studio-improve.png)
+
+The score is the model's judgement of which skill an agent would pick, not a run of the agent itself, so read it as a guide.
 
 ## Install
 

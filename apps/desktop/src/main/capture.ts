@@ -307,6 +307,23 @@ async function readmeScenario(
   await shot('notifications');
   await click('.bell-wrap .tb-btn');
   await wait(800);
+  // Skill Studio: a new skill written by the agent (a capture draft), then improved with AI.
+  await click('.rail-item', 2);
+  await wait(800);
+  const type = (i: number, text: string) =>
+    js(`(() => { const el = document.querySelectorAll('.studio-form textarea')[${i}];
+      Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value').set.call(el, ${JSON.stringify(text)});
+      el.dispatchEvent(new Event('input', { bubbles: true })); })()`);
+  await type(0, 'Add an entry to CHANGELOG.md for what the current branch changes, in Keep a Changelog style.');
+  await type(1, 'update the changelog\nadd a changelog entry for this fix');
+  await click('.studio-form .btn.primary');
+  await wait(3500);
+  await shot('studio');
+  await click('.ai-chips .chip', 0);
+  await click('.ai-box .btn.primary');
+  await wait(6000);
+  await shot('studio-improve');
+  // The dark theme below reloads the page, which drops the unsaved draft: nothing is saved.
   await js(`window.api.setSettings({ theme: 'dark' })`);
   win.webContents.reload();
   await wait(2500);
