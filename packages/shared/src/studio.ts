@@ -1,6 +1,16 @@
 import type { PublishProblem } from './publish';
 
-// Skill Studio (docs/SPEC.md §6.4): writing skills with Claude, through the user's own API key.
+// Skill Studio (docs/SPEC.md §6.4): writing skills with Claude, through the user's own Claude Code
+// login (the `claude` CLI) or their own API key.
+
+/** How the Studio reaches Claude: cli runs the installed `claude` on the user's login, api uses their key. */
+export type StudioEngine = 'cli' | 'api';
+
+export interface StudioEngineState {
+  engine: StudioEngine;
+  /** Is the `claude` CLI installed. */
+  cli: boolean;
+}
 
 /** The user's Claude API key, as the renderer may see it: never the key itself. */
 export interface ClaudeKeyState {
@@ -42,6 +52,8 @@ export interface SkillDraft {
   /** Further ideas from the model, shown as notes. */
   suggestions: string[];
   model: string;
+  /** Which way it was written: on the Claude plan (cli) or billed to the API key (api). */
+  engine: StudioEngine;
   usage: { inputTokens: number; outputTokens: number; usd: number };
 }
 

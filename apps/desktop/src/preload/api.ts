@@ -8,6 +8,8 @@ import type {
   DraftRequest,
   SaveRequest,
   SkillDraft,
+  StudioEngine,
+  StudioEngineState,
   CatalogPreview,
   FileChange,
   FileContent,
@@ -136,6 +138,10 @@ export interface Api {
   setClaudeKey(key: string): Promise<ClaudeKeyState>;
   clearClaudeKey(): Promise<ClaudeKeyState>;
   onClaudeKey(cb: (k: ClaudeKeyState) => void): () => void;
+  /** How the Studio reaches Claude (the installed Claude Code, or the API key), and whether `claude` is installed. */
+  studioEngine(): Promise<StudioEngineState>;
+  setStudioEngine(engine: StudioEngine): Promise<StudioEngineState>;
+  onStudioEngine(cb: (s: StudioEngineState) => void): () => void;
   /** Skill Studio: a draft written by Claude, its check, and saving it as a skill. */
   studioModel(): Promise<string>;
   draftSkill(req: DraftRequest): Promise<SkillDraft>;

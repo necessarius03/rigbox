@@ -4,7 +4,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { app, BrowserWindow, dialog, ipcMain, nativeTheme, shell } from 'electron';
 import { z } from 'zod';
-import { actionsFor, findUpdates, updateFindings, type ScanResult } from '@rigbox/shared';
+import { actionsFor, findUpdates, updateFindings, type ScanResult, type StudioEngineState } from '@rigbox/shared';
 import { loadOrCreateDevice, type DeviceInfo } from './device';
 import { migrateDataDir } from './migrate';
 import { IndexDb } from './index-db';
@@ -28,6 +28,7 @@ import { GithubAuth } from './github/auth';
 import { GITHUB_APP } from './github/app';
 import { ClaudeKey } from './ai/key';
 import { checkDraft, draftRequestSchema, draftSkill, DraftError, saveRequestSchema, savePlan, STUDIO_MODEL, type StudioPaths } from './studio/create';
+import { claudeRunner, draftSkillCli, findClaude } from './studio/claudeCli';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 /** The taskbar and window icon (build/, made by `npm run icons`). macOS takes the Dock icon from the app bundle. */
@@ -248,6 +249,14 @@ function registerIpc(): void {
   ipcMain.handle('ai:key', () => (captureDir ? { set: true, last4: 'demo', saved: true } : claudeKey.state()));
   ipcMain.handle('ai:setKey', (_e, key: unknown) => claudeKey.set(z.string().max(400).parse(key)));
   ipcMain.handle('ai:clearKey', () => claudeKey.clear());
+  const engineState = (): StudioEngineState => ({ engine: settings.get().studioEngine, cli: captureDir ? true : !!findClaude() });
+  ipcMain.handle('ai:engine', () => engineState());
+  ipcMain.handle('ai:setEngine', (_e, engine: unknown) => {
+    settings.update({ studioEngine: z.enum(['cli', 'api']).parse(engine) });
+    const s = engineState();
+    win?.webContents.send('ai:engine', s);
+    return s;
+  });
   ipcMain.handle('studio:draft', async (_e, raw: unknown) => {
     const req = draftRequestSchema.parse(raw);
     if (captureDir) return CAPTURE_DRAFT; // screenshots: no key, no call
@@ -259,6 +268,11 @@ function registerIpc(): void {
     const ac = new AbortController();
     drafting = ac;
     try {
+      if (settings.get().studioEngine === 'cli') {
+        const exe = findClaude();
+        if (!exe) throw new DraftError('no_cli');
+        return await draftSkillCli(claudeRunner(exe), req, installed, ac.signal);
+      }
       return await draftSkill(claudeKey.client(), req, installed, ac.signal);
     } catch (e) {
       // Short codes the UI translates; the API's own message otherwise.

@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import type { ClaudeKeyState } from '@rigbox/shared';
+import type { ClaudeKeyState, StudioEngineState } from '@rigbox/shared';
 import { cleanError } from './InstallReview';
 
 /** The user's Claude API key as main reports it (set or not, last 4 characters), kept current. */
@@ -11,6 +11,16 @@ export function useClaudeKey() {
     return window.api.onClaudeKey(setKey);
   }, []);
   return { key, setKey };
+}
+
+/** How the Studio reaches Claude, kept current: the installed Claude Code or the API key. */
+export function useStudioEngine() {
+  const [engine, setEngine] = useState<StudioEngineState | null>(null);
+  useEffect(() => {
+    void window.api.studioEngine().then(setEngine);
+    return window.api.onStudioEngine(setEngine);
+  }, []);
+  return engine;
 }
 
 /** A password field and Save; main checks the key with Anthropic before keeping it. */

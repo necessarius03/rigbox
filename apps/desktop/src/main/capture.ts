@@ -35,6 +35,7 @@ export const CAPTURE_DRAFT: SkillDraft = {
   },
   suggestions: ['Confirm whether entries should link the PR or the issue.'],
   model: 'claude-sonnet-5-5',
+  engine: 'cli',
   usage: { inputTokens: 1840, outputTokens: 1210, usd: 0.0158 },
 };
 
@@ -438,5 +439,9 @@ async function studioScenario(
   await js(`document.documentElement.className = 't-dark'`);
   await click('.studio-tabs button', 0);
   await shot('studio-draft-dark');
+  await click('.rail-item', 4); // settings: how the Studio reaches Claude
+  await wait(600);
+  await js(`[...document.querySelectorAll('.group h2')].find((h) => h.textContent === 'Claude')?.scrollIntoView({ block: 'center' })`);
+  await shot('studio-settings-dark');
   app.quit();
 }
