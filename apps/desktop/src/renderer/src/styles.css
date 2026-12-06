@@ -543,3 +543,26 @@ h1 { margin: 0; font-size: 30px; font-weight: 700; letter-spacing: -.022em; }
 .code-box { font-size: 22px; font-weight: 600; letter-spacing: .12em; padding: 10px 14px; border-radius: 8px; background: var(--sunk); width: fit-content; user-select: all; }
 .set-row .label .f-actions { margin-top: 4px; }
 .set-row .label .gh-code { margin-top: 8px; }
+
+/* Skill Studio */
+.text-input, .field textarea, .code-edit {
+  font: inherit; color: var(--ink); background: var(--card); border: 1px solid rgba(var(--line), .18); border-radius: 8px;
+  padding: 8px 10px; outline: none; transition: border-color .15s, box-shadow .15s;
+}
+.text-input:focus, .field textarea:focus, .code-edit:focus { border-color: rgba(var(--acc), .6); box-shadow: 0 0 0 3px rgba(var(--acc), .18); }
+.text-input { height: 32px; padding: 0 10px; min-width: 0; flex: 1; }
+.text-input.mono, .code-edit.mono { font-family: 'SF Mono', ui-monospace, 'JetBrains Mono Variable', 'JetBrains Mono', 'Cascadia Mono', Consolas, monospace; font-size: 12.5px; font-variant-ligatures: none; }
+.field { display: flex; flex-direction: column; gap: 4px; font-size: 13.5px; font-weight: 500; }
+.field .hint { font-weight: 400; font-size: 12.5px; color: var(--muted); }
+.field textarea { resize: vertical; line-height: 1.5; font-weight: 400; margin-top: 2px; }
+.field textarea:read-only, .code-edit:read-only { background: var(--sunk); }
+.key-form { display: flex; flex-direction: column; gap: 6px; margin-top: 8px; max-width: 520px; }
+.key-row { display: flex; gap: 8px; align-items: center; }
+.studio-form { max-width: 760px; padding: 22px; display: flex; flex-direction: column; gap: 16px; overflow-y: auto; }
+.studio-form p { margin: 0; line-height: 1.55; }
+.studio-editor { flex: 1; min-width: 0; padding: 14px; display: flex; flex-direction: column; gap: 12px; }
+.studio-tabs { flex-wrap: wrap; align-self: flex-start; }
+.code-edit { flex: 1; min-height: 0; resize: none; line-height: 1.6; white-space: pre-wrap; overflow-wrap: anywhere; overflow-y: auto; tab-size: 2; padding: 12px 14px; }
+.path-line { overflow-wrap: anywhere; margin: 0; }
+.trigger-edit { flex: 1; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; gap: 12px; }
+.detail-foot.btn-row { display: flex; flex-direction: column; gap: 8px; }

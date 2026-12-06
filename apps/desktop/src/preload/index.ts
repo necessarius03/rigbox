@@ -73,6 +73,19 @@ const api: Api = {
   },
   githubRepos: () => ipcRenderer.invoke('github:repos'),
   openGithub: (page, arg) => ipcRenderer.invoke('github:open', page, arg),
+  claudeKey: () => ipcRenderer.invoke('ai:key'),
+  setClaudeKey: (key) => ipcRenderer.invoke('ai:setKey', key),
+  clearClaudeKey: () => ipcRenderer.invoke('ai:clearKey'),
+  onClaudeKey: (cb) => {
+    const listener = (_e: IpcRendererEvent, k: Parameters<typeof cb>[0]) => cb(k);
+    ipcRenderer.on('ai:key', listener);
+    return () => ipcRenderer.removeListener('ai:key', listener);
+  },
+  studioModel: () => ipcRenderer.invoke('studio:model'),
+  draftSkill: (req) => ipcRenderer.invoke('studio:draft', req),
+  cancelDraft: () => ipcRenderer.invoke('studio:cancel'),
+  checkDraft: (skillMd, files) => ipcRenderer.invoke('studio:check', skillMd, files),
+  saveSkill: (req) => ipcRenderer.invoke('studio:save', req),
   platform: process.platform,
 };
 

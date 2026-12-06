@@ -1,6 +1,42 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { app, type BrowserWindow } from 'electron';
+import type { SkillDraft } from '@rigbox/shared';
+import { composeSkillMd } from './studio/create';
+
+/** What the Studio shows in capture mode instead of calling Claude (no key, no cost). */
+export const CAPTURE_DRAFT: SkillDraft = {
+  skillMd: composeSkillMd(
+    'changelog-entry',
+    'Add an entry to CHANGELOG.md for the change on the current branch, in Keep a Changelog style. Use when the user asks to update the changelog, add release notes for a change, or log what a PR does.',
+    [
+      '# Changelog entry',
+      '',
+      '1. Read `CHANGELOG.md`. If it does not exist, ask before creating one.',
+      '2. Find what changed: `git log --oneline main..HEAD` and the diff of the branch.',
+      '3. Pick the section under `## [Unreleased]`: Added, Changed, Fixed, Removed or Security.',
+      '4. Write one line per user-visible change, in the past tense, starting with the area it touches.',
+      '5. Show the lines you added and ask before writing them.',
+      '',
+      'Follow the wording rules in `references/style.md` when the project has none of its own.',
+      '',
+      '## Example',
+      '',
+      '```markdown',
+      '### Fixed',
+      '- Explore: a pasted GitHub link lists the skills in that repo.',
+      '```',
+    ].join('\n'),
+  ),
+  files: [{ path: 'references/style.md', text: '# Changelog style\n\n- One change per line.\n- Say what the user sees, not how it was done.\n- Link the PR at the end when there is one.\n' }],
+  triggers: {
+    should: ['update the changelog for this branch', 'add a changelog entry for the fix', 'log this PR in CHANGELOG.md', 'what should the release notes say for this change? add it'],
+    shouldNot: ['write the release notes for v2.0 from all merged PRs', 'fix the failing test', 'bump the version to 1.4.0', 'summarise yesterday’s commits for standup'],
+  },
+  suggestions: ['Confirm whether entries should link the PR or the issue.'],
+  model: 'claude-sonnet-5-5',
+  usage: { inputTokens: 1840, outputTokens: 1210, usd: 0.0158 },
+};
 
 /**
  * Dev-only: SKM_CAPTURE=<folder> opens the app, saves screenshots of the main screens
@@ -27,6 +63,7 @@ export async function runCapture(win: BrowserWindow, outDir: string, scenario?: 
   if (scenario === 'dropdowns') return dropdownScenario(win, shot, js, click, wait);
   if (scenario === 'updates') return updatesScenario(win, shot, js, click, wait);
   if (scenario === 'publish') return publishScenario(shot, js, click, wait);
+  if (scenario === 'studio') return studioScenario(shot, js, click, wait);
   // Leaves the window to the person: a hand-driven run against the fixture home.
   if (scenario === 'idle') return;
   await wait(1500);
@@ -373,5 +410,33 @@ async function publishScenario(
   await wait(1200);
   await js(`document.documentElement.className = 't-dark'`);
   await shot('p5-dark');
+  app.quit();
+}
+
+async function studioScenario(
+  shot: (n: string) => Promise<void>,
+  js: Js,
+  click: (sel: string, i?: number) => Promise<unknown>,
+  wait: (ms: number) => Promise<unknown>,
+): Promise<void> {
+  await wait(1500);
+  await click('.rail-item', 2);
+  await wait(800);
+  // React listens for input events; set the value the way typing would.
+  const type = (i: number, text: string) =>
+    js(`(() => { const el = document.querySelectorAll('.studio-form textarea')[${i}];
+      Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value').set.call(el, ${JSON.stringify(text)});
+      el.dispatchEvent(new Event('input', { bubbles: true })); })()`);
+  await type(0, 'Add an entry to CHANGELOG.md for what the current branch changes, in Keep a Changelog style.');
+  await type(1, 'update the changelog\nadd a changelog entry for this fix');
+  await shot('studio-form');
+  await click('.studio-form .btn.primary');
+  await wait(1200);
+  await shot('studio-draft');
+  await click('.studio-tabs button', 2);
+  await shot('studio-triggers');
+  await js(`document.documentElement.className = 't-dark'`);
+  await click('.studio-tabs button', 0);
+  await shot('studio-draft-dark');
   app.quit();
 }

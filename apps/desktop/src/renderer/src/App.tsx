@@ -9,13 +9,14 @@ import { Explore } from './Explore';
 import { Library, type Scope } from './Library';
 import { Publish } from './Publish';
 import { Settings } from './Settings';
+import { Studio } from './Studio';
 
 type Page = 'library' | 'explore' | 'studio' | 'publish' | 'settings';
 
 const NAV: { page: Page; icon: () => ReactElement; soon?: boolean }[] = [
   { page: 'library', icon: GridIcon },
   { page: 'explore', icon: CompassIcon },
-  { page: 'studio', icon: PenIcon, soon: true },
+  { page: 'studio', icon: PenIcon },
   { page: 'publish', icon: UploadIcon },
 ];
 
@@ -167,13 +168,7 @@ export function App() {
         )}
         {page === 'explore' && <Explore library={library} onUndo={actions.undo} />}
         {page === 'publish' && <Publish library={library} />}
-        {page === 'studio' && (
-          <div className="page placeholder">
-            <h1>{t(`nav.${page}`)}</h1>
-            <p>{t(`placeholder.${page}`)}</p>
-            <span className="badge" style={{ width: 'fit-content' }}>{t('nav.soon')}</span>
-          </div>
-        )}
+        {page === 'studio' && <Studio onUndo={actions.undo} />}
       </main>
       {actions.ui}
     </div>

@@ -35,6 +35,16 @@ const SECRET_TEXT: [string, RegExp][] = [
   ['private_key', /-----BEGIN ([A-Z]+ )?PRIVATE KEY-----/],
 ];
 
+/** The first line that looks like a live credential. */
+export function findSecret(text: string): { line: number; kind: string } | null {
+  const lines = text.split(/\r?\n/);
+  for (let i = 0; i < lines.length; i++) {
+    const hit = SECRET_TEXT.find(([, re]) => re.test(lines[i]!));
+    if (hit) return { line: i + 1, kind: hit[0] };
+  }
+  return null;
+}
+
 export function fmtBytes(b: number): string {
   return b < 1024 ? `${b} B` : b < 1024 * 1024 ? `${(b / 1024).toFixed(1)} KB` : `${(b / 1024 / 1024).toFixed(1)} MB`;
 }
@@ -82,6 +92,34 @@ function frontmatter(text: string): Frontmatter | null {
 }
 
 /** Checks the skill folder `dir` (a package of the library with this key). */
+/** The frontmatter of a SKILL.md: a usable name and description. `folder`: the folder it must match, if any. */
+export function checkSkillMd(text: string, folder: string | null): { name: string; description: string; problems: PublishProblem[] } {
+  const problems: PublishProblem[] = [];
+  const err = (code: PublishProblem['code'], params: Record<string, string> = {}) => problems.push({ level: 'error', code, params });
+  const warn = (code: PublishProblem['code'], params: Record<string, string> = {}) => problems.push({ level: 'warn', code, params });
+  let name = '';
+  let description = '';
+  const fm = frontmatter(text);
+  if (!fm) err('no_frontmatter');
+  else if (!fm.ok) err('bad_frontmatter');
+  else {
+    name = typeof fm.data.name === 'string' ? fm.data.name.trim() : '';
+    description = typeof fm.data.description === 'string' ? fm.data.description.trim() : '';
+    if (!name) err('no_name');
+    else {
+      if (!SKILL_NAME.test(name) || name.length > 64) err('name_format', { name });
+      if (folder !== null && name !== folder) err('name_folder', { name, folder });
+      if (/anthropic|claude/.test(name)) warn('name_reserved', { name });
+    }
+    if (!description) err('no_description');
+    else {
+      if (description.length > 1024) err('description_long', { length: String(description.length) });
+      if (/<\/?[A-Za-z][^>]*>/.test(description)) warn('description_xml');
+    }
+  }
+  return { name, description, problems };
+}
+
 export function checkSkill(key: string, dir: string): PublishCheck {
   const problems: PublishProblem[] = [];
   const err = (code: PublishProblem['code'], params: Record<string, string> = {}) => problems.push({ level: 'error', code, params });
@@ -96,24 +134,9 @@ export function checkSkill(key: string, dir: string): PublishCheck {
   const md = files.find((f) => f.path === 'SKILL.md');
   if (!md) err('no_skill_md');
   else {
-    const fm = frontmatter(fs.readFileSync(path.join(dir, 'SKILL.md'), 'utf8'));
-    if (!fm) err('no_frontmatter');
-    else if (!fm.ok) err('bad_frontmatter');
-    else {
-      name = typeof fm.data.name === 'string' ? fm.data.name.trim() : '';
-      description = typeof fm.data.description === 'string' ? fm.data.description.trim() : '';
-      if (!name) err('no_name');
-      else {
-        if (!SKILL_NAME.test(name) || name.length > 64) err('name_format', { name });
-        if (name !== folder) err('name_folder', { name, folder });
-        if (/anthropic|claude/.test(name)) warn('name_reserved', { name });
-      }
-      if (!description) err('no_description');
-      else {
-        if (description.length > 1024) err('description_long', { length: String(description.length) });
-        if (/<\/?[A-Za-z][^>]*>/.test(description)) warn('description_xml');
-      }
-    }
+    const c = checkSkillMd(fs.readFileSync(path.join(dir, 'SKILL.md'), 'utf8'), folder);
+    ({ name, description } = c);
+    problems.push(...c.problems);
   }
 
   for (const l of links) err('link', { file: l });
@@ -130,14 +153,8 @@ export function checkSkill(key: string, dir: string): PublishCheck {
     if (f.bytes > SCAN_BYTES) continue;
     const text = asText(fs.readFileSync(path.join(dir, f.path)));
     if (text === null) continue;
-    const lines = text.split(/\r?\n/);
-    for (let i = 0; i < lines.length; i++) {
-      const hit = SECRET_TEXT.find(([, re]) => re.test(lines[i]!));
-      if (hit) {
-        err('secret_text', { file: f.path, line: String(i + 1), kind: hit[0] });
-        break; // one per file is enough to stop it
-      }
-    }
+    const hit = findSecret(text); // one per file is enough to stop it
+    if (hit) err('secret_text', { file: f.path, line: String(hit.line), kind: hit.kind });
   }
 
   return { key, name: name || folder, description, files: files.slice(0, MAX_FILES), totalBytes, problems, ok: !problems.some((p) => p.level === 'error') };
