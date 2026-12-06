@@ -4,6 +4,7 @@ import type Anthropic from '@anthropic-ai/sdk';
 import { betaZodOutputFormat } from '@anthropic-ai/sdk/helpers/beta/zod';
 import { stringify as toYaml } from 'yaml';
 import { z } from 'zod';
+import { FIRST_VERSION, skillVersion, withVersion } from './version';
 import {
   DRAFT_FILE,
   uuidv7,
@@ -95,7 +96,7 @@ export function userMessage(req: DraftRequest, installed: Installed[]): string {
 
 /** SKILL.md from its parts, with the frontmatter written by a YAML library so any text is safe in it. */
 export function composeSkillMd(name: string, description: string, body: string): string {
-  const fm = toYaml({ name, description }, { lineWidth: 0 }).trimEnd();
+  const fm = toYaml({ name, description, metadata: { version: FIRST_VERSION } }, { lineWidth: 0 }).trimEnd();
   return `---\n${fm}\n---\n\n${body.trim()}\n`;
 }
 
@@ -215,14 +216,14 @@ export function checkDraft(p: StudioPaths, skillMd: string, files: DraftFile[], 
     if (hit) problems.push({ level: 'error', code: 'secret_text', params: { file: f.path, line: String(hit.line), kind: hit.kind } });
   }
   const ok = !problems.some((x) => x.level === 'error');
-  if (folder !== null) return { name: c.name, description: c.description, problems, ok, paths: null, taken: [] };
+  if (folder !== null) return { name: c.name, description: c.description, version: skillVersion(skillMd), problems, ok, paths: null, taken: [] };
   const usable = !c.problems.some((x) => x.code === 'no_frontmatter' || x.code === 'bad_frontmatter' || x.code === 'no_name' || x.code === 'name_format');
   const paths = usable ? targetPaths(p, c.name) : null;
   const claudeLink = paths?.claude;
   const taken: StudioTarget[] = !paths
     ? []
     : (['claude', 'codex', 'both'] as const).filter((t) => exists(paths[t]) || (t === 'both' && !!claudeLink && exists(claudeLink)));
-  return { name: c.name, description: c.description, problems, ok, paths, taken };
+  return { name: c.name, description: c.description, version: skillVersion(skillMd), problems, ok, paths, taken };
 }
 
 /** Writes the draft to a staging folder and returns the plan that moves it into place, with its undo. */
@@ -233,7 +234,7 @@ export function savePlan(p: StudioPaths, req: SaveRequest): Plan {
   const dest = check.paths[req.target];
   const stage = path.join(p.dataDir, 'studio', uuidv7(), check.name);
   fs.mkdirSync(path.join(stage, 'evals'), { recursive: true });
-  fs.writeFileSync(path.join(stage, 'SKILL.md'), req.skillMd);
+  fs.writeFileSync(path.join(stage, 'SKILL.md'), skillVersion(req.skillMd) ? req.skillMd : withVersion(req.skillMd, FIRST_VERSION));
   for (const f of req.files) {
     fs.mkdirSync(path.dirname(path.join(stage, f.path)), { recursive: true });
     fs.writeFileSync(path.join(stage, f.path), f.text);

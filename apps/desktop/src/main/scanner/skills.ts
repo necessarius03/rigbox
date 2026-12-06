@@ -54,7 +54,7 @@ function skillPackage(input: SkillDirInput, problems: Problems): InstalledPackag
     sourceKind: input.sourceKind,
     sourceLocator: input.locator,
     originRepo: input.originRepo,
-    version: null,
+    version: meta.version,
     commit: input.commit,
     description: meta.description,
     installPath: input.dir,

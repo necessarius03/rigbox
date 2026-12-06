@@ -4,6 +4,7 @@ import { z } from 'zod';
 import { DRAFT_FILE, uuidv7, type DraftFile, type EditSaveRequest, type InstalledPackage, type SkillSource, type TriggerSet } from '@rigbox/shared';
 import type { Plan } from '../manage/actions';
 import { checkDraft, saveRequestSchema, type StudioPaths } from './create';
+import { bumpOnSave } from './version';
 
 // Opening an installed skill in the Studio. A skill you made (a plain folder, not installed from
 // anywhere) is edited in place: the save copies the folder, writes your changes into the copy, and
@@ -105,7 +106,7 @@ export function editPlan(paths: StudioPaths, p: InstalledPackage, req: EditSaveR
   const stage = path.join(paths.dataDir, 'studio', uuidv7(), name);
   fs.mkdirSync(path.dirname(stage), { recursive: true });
   fs.cpSync(dir, stage, { recursive: true, verbatimSymlinks: true });
-  fs.writeFileSync(path.join(stage, 'SKILL.md'), req.skillMd);
+  fs.writeFileSync(path.join(stage, 'SKILL.md'), bumpOnSave(readText(path.join(dir, 'SKILL.md')), req.skillMd));
   for (const f of req.files) {
     fs.mkdirSync(path.dirname(path.join(stage, f.path)), { recursive: true });
     fs.writeFileSync(path.join(stage, f.path), f.text);
