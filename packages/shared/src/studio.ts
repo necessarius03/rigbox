@@ -66,6 +66,8 @@ export type StudioTarget = 'claude' | 'codex' | 'both';
 export interface DraftCheck {
   name: string;
   description: string;
+  /** `metadata.version` in the frontmatter; a skill gets 1.0.0 when first saved, and one more patch each time it is saved after an edit. */
+  version: string | null;
   problems: PublishProblem[];
   ok: boolean;
   /** Where the skill would be saved, for each target; null when the name is not usable yet. */

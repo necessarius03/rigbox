@@ -22,7 +22,7 @@ const triggers = { should: ['write the release notes'], shouldNot: ['fix this bu
 describe('composeSkillMd', () => {
   it('writes frontmatter any text is safe in', () => {
     const fm = /^---\n([\s\S]*?)\n---\n\n# Release notes/.exec(md);
-    expect(parseYaml(fm![1]!)).toEqual({ name: 'release-notes', description: 'Write release notes: "since the last tag". Use before a release.' });
+    expect(parseYaml(fm![1]!)).toEqual({ name: 'release-notes', description: 'Write release notes: "since the last tag". Use before a release.', metadata: { version: '1.0.0' } });
   });
 });
 

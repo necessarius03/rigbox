@@ -6,6 +6,7 @@ import type { InstalledPackage } from '@rigbox/shared';
 import { runPlan } from '../manage/actions';
 import { composeSkillMd, type StudioPaths } from './create';
 import { canEdit, editPlan, readSkill } from './edit';
+import { withVersion } from './version';
 
 let root: string;
 let p: StudioPaths;
@@ -69,7 +70,7 @@ describe('editPlan', () => {
     const { plan } = editPlan(p, pkg(), req);
     expect(plan.kind).toBe('edit');
     expect((await runPlan(plan, env())).ok).toBe(true);
-    expect(read('SKILL.md')).toBe(md('# New'));
+    expect(read('SKILL.md')).toBe(withVersion(md('# New'), '1.0.1')); // saving an edit counts the version up
     expect(read('references/style.md')).toBe('# Style 2\n');
     expect(read('scripts/tag.sh')).toBe('git describe\n');
     expect(JSON.parse(read('evals/triggers.json'))).toEqual({ version: 1, ...req.triggers });

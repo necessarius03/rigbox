@@ -209,7 +209,18 @@ export function Studio({ onUndo, hidden, onSettings, open }: { onUndo(id: string
           saved={saved}
           onSaved={(e) => {
             setSaved(e);
-            if (e && opened?.editable) setBase(snapshot(draft)); // what is on disk now
+            if (!e || !opened?.editable) return;
+            setBase(snapshot(draft));
+            // The save raised the skill's version: take SKILL.md back from disk, so the next save counts from it.
+            void window.api.openSkill(opened.key).then((s) => {
+              setOpened(s);
+              setDraft((d) => {
+                if (!d) return d;
+                const next = { ...d, skillMd: s.skillMd };
+                setBase(snapshot(next));
+                return next;
+              });
+            });
           }}
           onUndo={(id) => {
             onUndo(id);
@@ -450,7 +461,10 @@ function DraftEditor({
               <img key={a} src={AGENT_ICON[a].src} alt={AGENT_ICON[a].label} className={AGENT_ICON[a].ink ? 'ink' : undefined} width={15} height={15} />
             ))}
           </div>
-          <h1>{name}</h1>
+          <h1>
+            {name}
+            {check?.version && <span className="mono studio-version">v{check.version.replace(/^v/, '')}</span>}
+          </h1>
         </div>
         <span className="meta studio-state">
           {saved ? t('studio.stateSaved') : inPlace ? (dirty ? t('studio.stateEdited') : t('studio.stateOpened')) : copyOf ? t('studio.stateCopy') : t('studio.stateDraft')}

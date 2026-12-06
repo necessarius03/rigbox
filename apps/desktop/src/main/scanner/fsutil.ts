@@ -1,6 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { parse as parseYaml } from 'yaml';
+import { versionOf } from '../studio/version';
 
 export interface Problem {
   path: string;
@@ -94,6 +95,8 @@ export function samePath(a: string | null, b: string | null): boolean {
 export interface SkillMeta {
   name: string;
   description: string;
+  /** `metadata.version` (or `version`) in the frontmatter, for a skill with no manifest. */
+  version: string | null;
 }
 
 /** Reads the YAML frontmatter of a SKILL.md. Falls back to the folder name. */
@@ -108,16 +111,16 @@ export function readSkillMd(file: string, problems: Problems): SkillMeta | null 
   const m = /^﻿?---\r?\n([\s\S]*?)\r?\n---/.exec(text);
   if (!m) {
     problems.add(file, 'no YAML frontmatter');
-    return { name: fallback, description: '' };
+    return { name: fallback, description: '', version: null };
   }
   try {
     const fm = (parseYaml(m[1] ?? '') ?? {}) as Record<string, unknown>;
     const name = typeof fm.name === 'string' && fm.name.trim() ? fm.name.trim() : fallback;
     const description = typeof fm.description === 'string' ? fm.description.trim() : '';
-    return { name, description };
+    return { name, description, version: versionOf(fm) };
   } catch (e) {
     problems.add(file, `invalid frontmatter: ${(e as Error).message.split('\n')[0]}`);
-    return { name: fallback, description: '' };
+    return { name: fallback, description: '', version: null };
   }
 }
 
@@ -126,7 +129,7 @@ export function pluginSkills(root: string, problems: Problems) {
   const skillsDir = path.join(root, 'skills');
   return listDirs(skillsDir).flatMap((dir) => {
     const meta = readSkillMd(path.join(skillsDir, dir, 'SKILL.md'), problems);
-    return meta ? [{ ...meta, relPath: `skills/${dir}` }] : [];
+    return meta ? [{ name: meta.name, description: meta.description, relPath: `skills/${dir}` }] : [];
   });
 }
 

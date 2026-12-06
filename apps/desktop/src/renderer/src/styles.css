@@ -698,6 +698,7 @@ h1 { margin: 0; font-size: 30px; font-weight: 700; letter-spacing: -.022em; }
 .detail-studio { margin: -2px 0 4px; }
 .detail-studio .btn svg { width: 14px; height: 14px; margin-right: 6px; vertical-align: -2px; }
 .studio-tree .other.nested { padding-left: 20px; }
+.studio-version { margin-left: 10px; font-size: 13px; font-weight: 500; color: var(--muted); vertical-align: 4px; }
 .gh-account { display: flex; align-items: center; gap: 8px; font-size: 13.5px; min-height: 24px; }
 .gh-account b { flex: 1; min-width: 0; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .gh-account .tag { background: rgba(var(--line), .08); color: var(--muted2); }
