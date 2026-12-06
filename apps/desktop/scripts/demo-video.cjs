@@ -72,7 +72,9 @@ function endCard(icon, alpha) {
   const rec = new MediaRecorder(stream, { mimeType: type, videoBitsPerSecond: 10_000_000 });
   const parts = []; rec.ondataavailable = (e) => e.data.size && parts.push(e.data);
   rec.onstop = async () => {
-    fs.writeFileSync(OUT, Buffer.from(await new Blob(parts).arrayBuffer()));
+    // MediaRecorder writes a fragmented MP4 whose header says 0 seconds: make it a plain one.
+    const { remux } = require(${JSON.stringify(path.join(__dirname, 'mp4-remux.cjs'))});
+    fs.writeFileSync(OUT, remux(Buffer.from(await new Blob(parts).arrayBuffer())).out);
     console.log('DONE ' + type + ' ' + (ALL / 1000).toFixed(1) + 's');
     window.close();
   };
