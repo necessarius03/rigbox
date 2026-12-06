@@ -16,7 +16,7 @@ import { runCli, resolveBin } from '../cli';
 import { MAX_TEXT } from '../explore/catalog';
 import { asText } from '../explore/riskScan';
 import type { GithubAuth } from '../github/auth';
-import { commitFiles, listRepos, planCommit, readRepo, type NewFile } from '../github/repo';
+import { commitFiles, listRepos, planCommit, readRepo, type NewFile, type RepoState } from '../github/repo';
 import { checkSkill } from './check';
 import { generatedFiles, installCommand, marketplaceCommands, type RepoInfo } from './generate';
 import { zip } from './zip';
@@ -44,6 +44,8 @@ interface Deps {
   packages(): InstalledPackage[];
   /** Writes the publish into History. */
   record(name: string, ok: boolean, command: string, output: string): void;
+  /** Reads the repo for a preview; a stand-in in capture mode. */
+  readRepo?(full: string): Promise<RepoState>;
 }
 
 export class Publisher {
@@ -101,7 +103,7 @@ export class Publisher {
   async preview(key: string, t: PublishTarget): Promise<PublishPreview> {
     const p = this.skill(key);
     const check = checkSkill(key, p.installPath);
-    const state = await readRepo(this.deps.github, t.repo);
+    const state = await (this.deps.readRepo ? this.deps.readRepo(t.repo) : readRepo(this.deps.github, t.repo));
     const i = this.info(state.repo.fullName, check, t);
     const folder = `skills/${check.name}`;
     const plan = planCommit(state.files, this.files(p, check, i), folder);

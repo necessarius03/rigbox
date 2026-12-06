@@ -387,7 +387,7 @@ const vi = {
     repo: 'Repo',
     privateRepo: 'Repo riêng tư',
     publicRepo: 'Repo công khai',
-    change: { add: 'thêm', change: 'sửa', remove: 'xoá', same: 'không đổi', keep: 'giữ bản của repo' },
+    change: { add: 'thêm', change: 'sửa', remove: 'xoá', same: 'không đổi', keep: 'giữ nguyên' },
     onGithub: 'Việc sẽ làm trên GitHub',
     nothing: 'Repo đã có đúng bản này; không có gì để đăng.',
     oneCommit: 'Một commit trên nhánh {{branch}}: thêm {{add}}, sửa {{change}}, xoá {{remove}} file. Chỉ trong thư mục của skill này; README và marketplace chỉ thêm khi repo chưa có.',

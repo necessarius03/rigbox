@@ -476,6 +476,15 @@ app.whenReady().then(() => {
     github,
     packages: () => current().packages,
     record: (name, ok, command, output) => manager.note('publish', name, ok, command, output),
+    // Capture: a repo that already has a README and a marketplace, so the review shows every state.
+    readRepo:
+      captureDir && process.env.SKM_GH_REPOS
+        ? async (full) => ({
+            repo: { fullName: full, private: false, defaultBranch: 'main' },
+            head: { sha: 'c0ffee', tree: { sha: 'beef' } },
+            files: ['README.md', 'LICENSE', '.claude-plugin/marketplace.json'].map((path) => ({ path, mode: '100644', type: 'blob', sha: '0'.repeat(40) })),
+          })
+        : undefined,
   });
   appUpdater = new AppUpdater((s) => win?.webContents.send('app:update', s));
   registerIpc();
