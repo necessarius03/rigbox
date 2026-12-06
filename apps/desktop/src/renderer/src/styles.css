@@ -391,9 +391,9 @@ h1 { margin: 0; font-size: 30px; font-weight: 700; letter-spacing: -.022em; }
 .ack input { accent-color: var(--accent-bg); width: 16px; height: 16px; margin: 0; }
 .result { display: flex; flex-direction: column; gap: 12px; overflow-y: auto; }
 .output.tall { max-height: none; }
-@media (max-width: 1000px) {
-  .review-body { grid-template-columns: 200px minmax(0, 1fr); }
-  .review-side { grid-column: 1 / -1; border-left: 0; border-top: 1px solid rgba(var(--line), .08); }
+/* Narrow: three slimmer columns. Stacking the scan under the files left the code ~6 lines tall. */
+@media (max-width: 1100px) {
+  .review-body { grid-template-columns: 180px minmax(0, 1fr) 260px; }
 }
 
 /* Library detail: switch, menu, text actions */
@@ -552,7 +552,7 @@ h1 { margin: 0; font-size: 30px; font-weight: 700; letter-spacing: -.022em; }
 .gh-code .btn svg { margin-right: 4px; vertical-align: -2px; }
 .gh-wait { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px; font-size: 12.5px; color: var(--muted2); border-top: .5px solid rgba(var(--line), .12); padding-top: 12px; }
 /* Narrow (the Publish column): the links drop under the status instead of squeezing it. */
-.gh-wait-status { display: flex; align-items: center; gap: 8px; flex: 1 1 210px; min-width: 0; line-height: 1.4; }
+.gh-wait-status { display: flex; align-items: center; gap: 8px; flex: 1 1 260px; min-width: 0; line-height: 1.4; }
 .gh-wait-links { display: flex; align-items: center; gap: 16px; flex: none; white-space: nowrap; }
 .gh-wait .link.muted { color: var(--muted2); }
 .set-row .label .f-actions { margin-top: 4px; }
@@ -750,3 +750,30 @@ h1 { margin: 0; font-size: 30px; font-weight: 700; letter-spacing: -.022em; }
 .ai-actions { display: flex; flex-direction: column; gap: 8px; }
 .ai-box.compact { gap: 8px; }
 .studio-tree .pad-row { padding: 6px 10px; margin: 0; }
+
+/* UI pass: narrow windows, paths, small fixes */
+.path-text { word-break: normal; }
+.path-text .seg { display: inline-block; max-width: 100%; overflow-wrap: anywhere; }
+.set-row .hint.mono { line-height: 1.45; }
+.set-row:has(.gh-code) { align-items: flex-start; }
+.set-row:has(.gh-code) > img, .set-row:has(.gh-code) > svg { margin-top: 2px; }
+::-webkit-scrollbar-corner { background: transparent; }
+.search input, input::placeholder { text-overflow: ellipsis; }
+.audit .pill { text-transform: uppercase; font-size: 11px; letter-spacing: .02em; }
+.t-dark .btn.primary:disabled { opacity: 1; background: rgba(var(--line), .16); color: var(--muted); }
+.studio-side .tests { display: flex; flex-direction: column; gap: 14px; }
+.studio-file .file-head { flex-wrap: nowrap; }
+.studio-file .file-head .path { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.studio-file .file-head .lines, .studio-file .file-head .grow-right { flex: none; white-space: nowrap; }
+@media (max-width: 1200px) {
+  .detail { width: 330px; }
+  /* The version column goes first; name, source, agents and status stay in view. */
+  .thead, .row { grid-template-columns: minmax(0, 2fr) minmax(0, 1.4fr) 56px 84px; }
+  .thead > :nth-child(3), .row > .ver { display: none; }
+  .studio-file { grid-template-columns: 176px minmax(0, 1fr); }
+  .studio-tree .dir-head.nested { padding-left: 14px; }
+  .studio-tree button.nested2 { padding-left: 24px; }
+  .studio-side { flex-basis: 270px; padding: 18px; }
+  .studio-side .side-title { flex-wrap: wrap; row-gap: 2px; }
+  .studio-cols { gap: 14px; }
+}

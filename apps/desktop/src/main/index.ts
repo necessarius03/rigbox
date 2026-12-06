@@ -459,6 +459,8 @@ else {
 app.whenReady().then(() => {
   device = loadOrCreateDevice(dataDir());
   settings = new SettingsStore(dataDir());
+  // Capture (SKM_LANG=en|vi): the language the screenshots are taken in, set before the window opens.
+  if (captureDir && (process.env.SKM_LANG === 'en' || process.env.SKM_LANG === 'vi')) settings.update({ language: process.env.SKM_LANG });
   nativeTheme.themeSource = settings.get().theme;
   db = openIndex();
   manager = new Manager({
