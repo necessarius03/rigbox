@@ -122,7 +122,7 @@ const vi = {
     upToDate: 'Mọi thứ đều mới nhất',
     checkErrors: 'Không đọc được: {{list}}',
     app: {
-      idle: 'Chưa kiểm tra bản mới của Rigbox',
+      idle: 'Phiên bản đang dùng',
       checking: 'Đang kiểm tra…',
       none: 'Đây là bản mới nhất',
       available: 'Đã có Rigbox {{version}}. Tải bản cài trên trang Releases.',
@@ -143,6 +143,7 @@ const vi = {
     projectCount_one: '{{count}} mục',
     projectCount_other: '{{count}} mục',
     dismissed: 'Cảnh báo đã ẩn',
+    dismissedCount_zero: 'Không có cảnh báo nào đang ẩn',
     dismissedCount_one: '{{count}} cảnh báo đang ẩn',
     dismissedCount_other: '{{count}} cảnh báo đang ẩn',
     restore: 'Hiện lại',
@@ -692,7 +693,7 @@ const en: typeof vi = {
     upToDate: 'Everything is up to date',
     checkErrors: 'Could not read: {{list}}',
     app: {
-      idle: 'Not checked for a newer Rigbox yet',
+      idle: 'The version you are running',
       checking: 'Checking…',
       none: 'This is the latest version',
       available: 'Rigbox {{version}} is out. Get the installer from the Releases page.',
@@ -713,6 +714,7 @@ const en: typeof vi = {
     projectCount_one: '{{count}} item',
     projectCount_other: '{{count}} items',
     dismissed: 'Hidden warnings',
+    dismissedCount_zero: 'No warnings hidden',
     dismissedCount_one: '{{count}} warning hidden',
     dismissedCount_other: '{{count}} warnings hidden',
     restore: 'Show again',

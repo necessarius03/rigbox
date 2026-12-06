@@ -112,6 +112,7 @@ export async function runCapture(win: BrowserWindow, outDir: string, scenario?: 
   if (scenario === 'focus') return focusScenario(win, outDir, shot, js, wait);
   if (scenario === 'library') return libraryScenario(shot, js, click, wait);
   if (scenario === 'explore') return exploreScenario(shot, js, click, wait);
+  if (scenario === 'settings') return settingsScenario(win, shot, js, click, wait);
   // Leaves the window to the person: a hand-driven run against the fixture home.
   if (scenario === 'idle') return;
   await wait(1500);
@@ -700,4 +701,36 @@ async function exploreScenario(shot: (n: string) => Promise<void>, js: Js, click
   await click('.detail .btn.primary'); // the review only
   await wait(1500);
   await shot('ex-review');
+}
+
+/** Every Settings section, in light and dark; then the other small surfaces (bell, menus). */
+async function settingsScenario(
+  win: BrowserWindow,
+  shot: (n: string) => Promise<void>,
+  js: Js,
+  click: (sel: string, i?: number) => Promise<unknown>,
+  wait: (ms: number) => Promise<unknown>,
+): Promise<void> {
+  const sections = ['general', 'agents', 'studio', 'data'];
+  for (const theme of ['light', 'dark']) {
+    await js(`window.api.setSettings({ theme: '${theme}' })`);
+    win.webContents.reload();
+    await wait(2500);
+    await click('.rail-item', 4);
+    await wait(800);
+    for (let i = 0; i < sections.length; i++) {
+      await click('.settings-nav button', i);
+      await wait(500);
+      await shot(`set-${theme}-${sections[i]}`);
+      await js(`document.querySelector('.pane-body')?.scrollTo(0, 99999)`);
+      await shot(`set-${theme}-${sections[i]}-end`);
+    }
+    await js(`document.querySelector('.settings-pane header .icon-btn')?.click()`);
+    await wait(300);
+    await click('.bell-wrap .tb-btn');
+    await wait(900);
+    await shot(`bell-${theme}`);
+    await click('.bell-wrap .tb-btn');
+  }
+  await js(`window.api.setSettings({ theme: 'light' })`);
 }

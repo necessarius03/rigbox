@@ -573,7 +573,9 @@ h1 { margin: 0; font-size: 30px; font-weight: 700; letter-spacing: -.022em; }
 .gh-wait-status { display: flex; align-items: center; gap: 8px; flex: 1 1 260px; min-width: 0; line-height: 1.4; }
 .gh-wait-links { display: flex; align-items: center; gap: 16px; flex: none; white-space: nowrap; }
 .gh-wait .link.muted { color: var(--muted2); }
-.set-row .label .f-actions { margin-top: 4px; }
+.set-row .label .f-actions { margin-top: 4px; gap: 14px; }
+.set-row .label .f-actions button { color: var(--accent); }
+.set-row .label .f-actions button:hover:not(:disabled) { color: var(--accent-hover); }
 .set-row .label .gh-code { margin-top: 8px; }
 
 /* Skill Studio */
@@ -704,6 +706,8 @@ h1 { margin: 0; font-size: 30px; font-weight: 700; letter-spacing: -.022em; }
 .pane-sub { margin: 8px 0 -6px; font-size: 12px; font-weight: 600; letter-spacing: .02em; text-transform: uppercase; color: var(--muted); }
 .set-row.soon .label > span:first-child { display: flex; align-items: center; gap: 8px; color: var(--muted2); }
 .set-row.soon .tag { background: rgba(var(--line), .08); color: var(--muted2); }
+/* In a card whose rows have an icon, a row without one lines its text up with theirs (22px icon + 16px gap). */
+.card:has(> .set-row > img) > .set-row:not(:has(> img, > svg)) { padding-left: 54px; }
 /* A file in the skill that the Studio does not edit: listed, not opened. */
 .studio-tree .other { display: flex; align-items: center; padding: 6px 8px; font-size: 12.5px; color: var(--muted); cursor: default; }
 .studio-tree .other.nested2 { padding-left: 34px; }
