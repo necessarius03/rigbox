@@ -65,12 +65,14 @@ export function runRules(input: RuleInput): Finding[] {
   }
 
   for (const p of input.packages) {
-    if (p.readOnly) continue; // nothing the user can fix
+    // Only what you made: a description from a marketplace, skills.sh or Codex is not yours to change,
+    // and an update would put it back anyway.
+    if (p.readOnly || p.sourceKind !== 'local') continue;
     for (const s of p.skills) {
       if (s.description.length < WEAK_DESCRIPTION_CHARS) {
         // In a plugin, the skill is named: the plugin's own description is a different text.
         const params: Record<string, string> = { skill: s.name, length: String(s.description.length) };
-        if (p.kind === 'plugin') params.inPlugin = 'true';
+        if (p.kind === 'plugin') Object.assign(params, { inPlugin: 'true', description: s.description.slice(0, 200) });
         out.push(finding('weak_description', 'info', [p.key], params, `${p.key}|${s.name}`));
       }
     }

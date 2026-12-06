@@ -139,6 +139,10 @@ export async function runCapture(win: BrowserWindow, outDir: string, scenario?: 
   await click('.segmented button', 0);
   await click('.segmented button', 3); // "needs a look"
   await shot('library-attention');
+  await click('.rail-item', 0); // library
+  await click('.segmented button', 3); // "needs a look"
+  await js(`[...document.querySelectorAll('.row')].find((r) => r.textContent?.includes('aa-tiny'))?.click()`);
+  await shot('library-attention-detail');
   await click('.segmented button', 0);
   await click('.rail-item', 4); // settings
   await shot('settings-light');
