@@ -198,7 +198,8 @@ function Detail({ p, memory, onReview }: { p: InstalledPackage; memory?: Publish
               )}
               {repos && repos.length > 0 && (
                 <>
-                  <div className="field-inline scope">
+                  {/* The label above, so the select gets the whole width for the repository's name. */}
+                  <div className="gh-field">
                     <span id={`repo-${p.key}`}>{t('publish.repo')}</span>
                     <Select
                       labelledBy={`repo-${p.key}`}
@@ -206,7 +207,11 @@ function Detail({ p, memory, onReview }: { p: InstalledPackage; memory?: Publish
                       onChange={setRepo}
                       options={[
                         ...(chosen ? [] : [{ value: '', label: t('github.pickRepo') }]),
-                        ...repos.map((r) => ({ value: r.fullName, label: r.private ? `${r.fullName} · ${t('github.private')}` : r.fullName })),
+                        ...repos.map((r) => {
+                          // Your own repositories by name; someone else's (an organisation's) in full.
+                          const name = r.fullName.startsWith(`${gh.account!.login}/`) ? r.fullName.slice(gh.account!.login!.length + 1) : r.fullName;
+                          return { value: r.fullName, label: r.private ? `${name} · ${t('github.private')}` : name };
+                        }),
                       ]}
                     />
                   </div>
