@@ -590,19 +590,22 @@ h1 { margin: 0; font-size: 30px; font-weight: 700; letter-spacing: -.022em; }
 .studio-head .studio-state { margin: 0 4px 12px 0; }
 .studio-head .studio-target { min-width: 200px; }
 .studio-head .btn { height: 40px; }
-.studio-files { flex-wrap: wrap; }
-.studio-files button { padding: 6px 14px; }
-.studio-files .mono { font-size: 12.5px; }
-.studio-files .count.high { color: var(--del-ink); font-weight: 600; }
 .studio-cols { display: flex; gap: 20px; align-items: stretch; min-height: 0; }
 .studio-main { flex: 999 1 520px; min-width: 0; min-height: 0; display: flex; flex-direction: column; gap: 16px; }
 .studio-notes { flex: none; padding: 14px 18px; display: flex; flex-direction: column; gap: 6px; }
-.studio-file { flex: 1; min-height: 0; overflow: hidden; display: flex; flex-direction: column; }
+.studio-file { flex: 1; min-height: 0; overflow: hidden; display: grid; grid-template-columns: minmax(180px, 230px) minmax(0, 1fr); }
+.studio-tree { border-radius: 14px 0 0 14px; }
+.studio-tree .dir-head.root { padding-top: 2px; color: var(--ink3); }
+.studio-tree .dir-head.nested { padding-left: 20px; }
+.studio-tree button.nested2 { padding-left: 34px; }
+.studio-tree .count { color: var(--muted); font-weight: 400; }
+.studio-tree .count.high { color: var(--del-ink); font-weight: 600; }
+.studio-code { min-width: 0; min-height: 0; display: flex; flex-direction: column; }
 .studio-file .file-head { flex: none; display: flex; flex-wrap: wrap; align-items: center; gap: 10px; padding: 12px 16px; border-bottom: 1px solid rgba(var(--line), .08); }
 .studio-file .file-head .path { font-size: 12.5px; color: var(--muted2); }
 .studio-file .file-head .lines { font-size: 12px; color: var(--muted); }
 .studio-file .file-head .grow-right { margin: 0 0 0 auto; }
-.studio-file .code { border-radius: 0 0 14px 14px; }
+.studio-file .code { border-radius: 0 0 14px 0; }
 .studio-side { flex: 1 1 320px; max-width: 400px; min-height: 0; overflow-y: auto; padding: 22px; display: flex; flex-direction: column; gap: 16px; }
 .studio-side .side-title { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
 .studio-side h2 { margin: 0; font-size: 18px; font-weight: 600; letter-spacing: -.015em; }

@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next';
 import type { DraftCheck, DraftFile, HistoryEntry, SkillDraft, StudioTarget } from '@rigbox/shared';
 import { ClaudeKeyForm, useClaudeKey, useStudioEngine } from './ClaudeKey';
 import { AGENT_ICON } from './format';
+import { FolderIcon } from './Icons';
 import { cleanError, FileIcon } from './InstallReview';
 import { Loading, Spinner } from './Loading';
 import { problemText } from './Publish';
@@ -146,6 +147,15 @@ export function Studio({ onUndo, hidden }: { onUndo(id: string): void; hidden?: 
 
 const TRIGGERS = 'evals/triggers.json';
 
+/** The draft's files as a folder tree: SKILL.md at the top, then references/ and evals/. */
+function tree(files: DraftFile[]): [string, string[]][] {
+  return [
+    ['', ['SKILL.md']],
+    ...(files.length ? ([['references', files.map((f) => f.path)]] as [string, string[]][]) : []),
+    ['evals', [TRIGGERS]],
+  ];
+}
+
 /** Lines of SKILL.md coloured by what they are: frontmatter, headings. Colour only, so the text keeps its width. */
 function lineKinds(lines: string[]): string[] {
   const end = lines[0] === '---' ? lines.indexOf('---', 1) : -1;
@@ -251,10 +261,12 @@ function DraftEditor({
     }
   };
 
-  const files = ['SKILL.md', ...draft.files.map((f) => f.path)];
-  const text = file === 'SKILL.md' ? draft.skillMd : (ref?.text ?? '');
   const should = lines(draft.should);
   const shouldNot = lines(draft.shouldNot);
+  // evals/triggers.json is shown as it will be written; the prompts are edited in their own card.
+  const isTriggers = file === TRIGGERS;
+  const text = file === 'SKILL.md' ? draft.skillMd : isTriggers ? JSON.stringify({ version: 1, should, shouldNot }, null, 2) + '\n' : (ref?.text ?? '');
+  const lineCount = (p: string) => (p === 'SKILL.md' ? draft.skillMd : (draft.files.find((f) => f.path === p)?.text ?? '')).split('\n').length;
 
   return (
     <>
@@ -282,15 +294,6 @@ function DraftEditor({
         )}
       </header>
 
-      <div className="segmented studio-files" role="tablist" aria-label={t('review.files')}>
-        {files.map((p) => (
-          <button key={p} type="button" role="tab" aria-selected={file === p} onClick={() => setFile(p)}>
-            <span className="mono">{p}</span>
-            {perFile.get(p) ? <span className="count high">{perFile.get(p)}</span> : <span className="count">{(p === 'SKILL.md' ? draft.skillMd : draft.files.find((f) => f.path === p)!.text).split('\n').length}</span>}
-          </button>
-        ))}
-      </div>
-
       <div className="studio-cols">
         <section className="studio-main" aria-label={t('review.content')}>
           {(problems.length > 0 || taken || saved || error) && (
@@ -313,23 +316,52 @@ function DraftEditor({
             </div>
           )}
           <article className="card studio-file">
-            <div className="file-head">
-              <FileIcon path={file} />
-              <span className="mono path">{file}</span>
-              <span className="mono lines">{t('studio.lines', { count: text.split('\n').length })}</span>
-              <span className="meta grow-right">{!check ? t('publish.checking') : check.ok ? t('studio.ready') : t('studio.blocked', { count: errors })}</span>
+            <nav className="review-files studio-tree" aria-label={t('review.files')}>
+              <div className="dir-head mono root" title={name}>
+                <FolderIcon />
+                <span>{name}/</span>
+              </div>
+              {tree(draft.files).map(([dir, paths]) => (
+                <div key={dir || '.'} className="folder">
+                  {dir && (
+                    <div className="dir-head mono nested" title={dir}>
+                      <FolderIcon />
+                      <span>{dir}/</span>
+                    </div>
+                  )}
+                  {paths.map((p) => (
+                    <button key={p} type="button" className={`mono ${dir ? 'nested2' : 'nested'}`} aria-current={file === p} title={p} onClick={() => setFile(p)}>
+                      <span className="name">
+                        <FileIcon path={p} />
+                        <span className="base">{p.slice(p.lastIndexOf('/') + 1)}</span>
+                      </span>
+                      {perFile.get(p) ? <span className="count high">{perFile.get(p)}</span> : p !== TRIGGERS && <span className="count">{lineCount(p)}</span>}
+                    </button>
+                  ))}
+                </div>
+              ))}
+            </nav>
+            <div className="studio-code">
+              <div className="file-head">
+                <FileIcon path={file} />
+                <span className="mono path">{file}</span>
+                <span className="mono lines">{t('studio.lines', { count: text.split('\n').length })}</span>
+                <span className="meta grow-right">
+                  {isTriggers ? t('studio.triggersJson') : !check ? t('publish.checking') : check.ok ? t('studio.ready') : t('studio.blocked', { count: errors })}
+                </span>
+              </div>
+              <CodeEditor
+                label={file}
+                value={text}
+                readOnly={!editable || isTriggers}
+                marked={marked}
+                onChange={(v) =>
+                  file === 'SKILL.md'
+                    ? onChange({ ...draft, skillMd: v })
+                    : onChange({ ...draft, files: draft.files.map((f) => (f.path === file ? { ...f, text: v } : f)) })
+                }
+              />
             </div>
-            <CodeEditor
-              label={file}
-              value={text}
-              readOnly={!editable}
-              marked={marked}
-              onChange={(v) =>
-                file === 'SKILL.md'
-                  ? onChange({ ...draft, skillMd: v })
-                  : onChange({ ...draft, files: draft.files.map((f) => (f.path === file ? { ...f, text: v } : f)) })
-              }
-            />
           </article>
         </section>
 
