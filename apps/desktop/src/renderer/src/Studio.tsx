@@ -3,7 +3,6 @@ import { useTranslation } from 'react-i18next';
 import type { DraftCheck, DraftFile, HistoryEntry, SkillDraft, StudioTarget } from '@rigbox/shared';
 import { ClaudeKeyForm, useClaudeKey, useStudioEngine } from './ClaudeKey';
 import { AGENT_ICON } from './format';
-import { FolderIcon } from './Icons';
 import { cleanError, FileIcon } from './InstallReview';
 import { Loading } from './Loading';
 import { problemText } from './Publish';
@@ -145,15 +144,6 @@ export function Studio({ onUndo }: { onUndo(id: string): void }) {
 
 const TRIGGERS = 'evals/triggers.json';
 
-/** The draft's files as a folder tree: SKILL.md at the top, then references/ and evals/. */
-function tree(files: DraftFile[]): [string, string[]][] {
-  return [
-    ['', ['SKILL.md']],
-    ...(files.length ? ([['references', files.map((f) => f.path)]] as [string, string[]][]) : []),
-    ['evals', [TRIGGERS]],
-  ];
-}
-
 /** Lines of SKILL.md coloured by what they are: frontmatter, headings. Colour only, so the text keeps its width. */
 function lineKinds(lines: string[]): string[] {
   const end = lines[0] === '---' ? lines.indexOf('---', 1) : -1;
@@ -205,6 +195,7 @@ function DraftEditor({
   const [target, setTarget] = useState<StudioTarget>('claude');
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [editTriggers, setEditTriggers] = useState(false);
   const usd = useMemo(() => new Intl.NumberFormat(i18n.language, { style: 'currency', currency: 'USD', maximumFractionDigits: 3 }), [i18n.language]);
   const num = useMemo(() => new Intl.NumberFormat(i18n.language), [i18n.language]);
 
@@ -258,6 +249,11 @@ function DraftEditor({
     }
   };
 
+  const files = ['SKILL.md', ...draft.files.map((f) => f.path)];
+  const text = file === 'SKILL.md' ? draft.skillMd : (ref?.text ?? '');
+  const should = lines(draft.should);
+  const shouldNot = lines(draft.shouldNot);
+
   return (
     <>
       <header className="page-head studio-head">
@@ -270,119 +266,117 @@ function DraftEditor({
           </div>
           <h1>{name}</h1>
         </div>
+        <span className="meta studio-state">{saved ? t('studio.stateSaved') : t('studio.stateDraft')}</span>
         {saved ? (
           <button type="button" className="btn primary" onClick={() => onRestart(false)}>{t('studio.another')}</button>
         ) : (
           <>
+            <div className="studio-target" title={t('studio.target')}>
+              <Select value={target} onChange={(v) => setTarget(v as StudioTarget)} options={TARGETS.map((x) => ({ value: x, label: `${t('studio.target')}: ${t(`studio.targets.${x}`)}` }))} />
+            </div>
             <button type="button" className="btn" disabled={saving} onClick={() => onRestart(true)}>{t('studio.editRequest')}</button>
             <button type="button" className="btn primary" disabled={!check?.ok || taken || saving} onClick={() => void save()}>{t('studio.save')}</button>
           </>
         )}
       </header>
 
-      <div className="card studio-body">
-        <nav className="review-files" aria-label={t('review.files')}>
-          <div className="head">{t('review.files')}</div>
-          <div className="dir-head mono root" title={name}>
-            <FolderIcon />
-            <span>{name}/</span>
-          </div>
-          {tree(draft.files).map(([dir, paths]) => (
-            <div key={dir || '.'} className="folder">
-              {dir && (
-                <div className="dir-head mono nested" title={dir}>
-                  <FolderIcon />
-                  <span>{dir}/</span>
-                </div>
-              )}
-              {paths.map((p) => (
-                <button key={p} type="button" className={`mono ${dir ? 'nested2' : 'nested'}`} aria-current={file === p} title={p} onClick={() => setFile(p)}>
-                  <span className="name">
-                    <FileIcon path={p} />
-                    <span className="base">{p.slice(p.lastIndexOf('/') + 1)}</span>
-                  </span>
-                  {perFile.get(p) && <span className="count high">{perFile.get(p)}</span>}
+      <div className="segmented studio-files" role="tablist" aria-label={t('review.files')}>
+        {files.map((p) => (
+          <button key={p} type="button" role="tab" aria-selected={file === p} onClick={() => setFile(p)}>
+            <span className="mono">{p}</span>
+            {perFile.get(p) ? <span className="count high">{perFile.get(p)}</span> : <span className="count">{(p === 'SKILL.md' ? draft.skillMd : draft.files.find((f) => f.path === p)!.text).split('\n').length}</span>}
+          </button>
+        ))}
+      </div>
+
+      <div className="studio-cols">
+        <section className="studio-main" aria-label={t('review.content')}>
+          {(problems.length > 0 || taken || saved || error) && (
+            <div className="card studio-notes">
+              {problems.map((x, i) => (
+                <button key={i} type="button" className={`f-line studio-problem ${x.level === 'error' ? 'high' : 'warn'}`} onClick={() => setFile(fileOf(x))}>
+                  {problemText(t, x)}
                 </button>
               ))}
+              {taken && <div className="f-line high">{t('studio.taken', { name: check?.name })}</div>}
+              {saved && (
+                <div className="note">
+                  <b>{t('studio.saved', { name: saved.name })}</b> {t('studio.savedHint')}
+                  <div className="note-actions text">
+                    {saved.undoable && <button type="button" onClick={() => onUndo(saved.id)}>{t('action.undo')}</button>}
+                  </div>
+                </div>
+              )}
+              {error && <div className="note high">{error}</div>}
             </div>
-          ))}
-        </nav>
-
-        <section className="review-code" aria-label={file}>
-          <div className="code-head">
-            <FileIcon path={file} />
-            <strong className="mono">{file}</strong>
-            <span className="meta">{file === TRIGGERS ? t('studio.triggersTab') : editable ? t('studio.editable') : t('studio.readOnly')}</span>
-          </div>
-          {file === 'SKILL.md' && (
-            <CodeEditor label="SKILL.md" value={draft.skillMd} readOnly={!editable} marked={marked} onChange={(v) => onChange({ ...draft, skillMd: v })} />
           )}
-          {ref && (
+          <article className="card studio-file">
+            <div className="file-head">
+              <FileIcon path={file} />
+              <span className="mono path">{file}</span>
+              <span className="mono lines">{t('studio.lines', { count: text.split('\n').length })}</span>
+              <span className="meta grow-right">{!check ? t('publish.checking') : check.ok ? t('studio.ready') : t('studio.blocked', { count: errors })}</span>
+            </div>
             <CodeEditor
-              label={ref.path}
-              value={ref.text}
+              label={file}
+              value={text}
               readOnly={!editable}
               marked={marked}
-              onChange={(v) => onChange({ ...draft, files: draft.files.map((f) => (f.path === ref.path ? { ...f, text: v } : f)) })}
+              onChange={(v) =>
+                file === 'SKILL.md'
+                  ? onChange({ ...draft, skillMd: v })
+                  : onChange({ ...draft, files: draft.files.map((f) => (f.path === file ? { ...f, text: v } : f)) })
+              }
             />
-          )}
-          {file === TRIGGERS && (
+          </article>
+        </section>
+
+        <aside className="card studio-side" aria-label={t('studio.triggersTab')}>
+          <div className="side-title">
+            <h2>{t('studio.triggersTab')}</h2>
+            <span className="mono meta">{TRIGGERS}</span>
+          </div>
+          <div className="score-tiles">
+            <div className="tile"><span>{t('studio.should')}</span><b>{should.length}</b></div>
+            <div className="tile"><span>{t('studio.shouldNot')}</span><b>{shouldNot.length}</b></div>
+          </div>
+          {editTriggers ? (
             <div className="trigger-edit">
-              <span className="meta small">{t('studio.triggersHint')}</span>
               <label className="field">
                 <span>{t('studio.should')}</span>
-                <textarea rows={10} readOnly={!editable} value={draft.should} onChange={(e) => onChange({ ...draft, should: e.target.value })} />
+                <textarea rows={8} value={draft.should} onChange={(e) => onChange({ ...draft, should: e.target.value })} />
               </label>
               <label className="field">
                 <span>{t('studio.shouldNot')}</span>
-                <textarea rows={10} readOnly={!editable} value={draft.shouldNot} onChange={(e) => onChange({ ...draft, shouldNot: e.target.value })} />
+                <textarea rows={8} value={draft.shouldNot} onChange={(e) => onChange({ ...draft, shouldNot: e.target.value })} />
               </label>
             </div>
+          ) : (
+            <ul className="cases">
+              {should.map((x, i) => (
+                <li key={`y${i}`}><span className="badge yes">{t('studio.badgeYes')}</span><span>{x}</span></li>
+              ))}
+              {shouldNot.map((x, i) => (
+                <li key={`n${i}`}><span className="badge no">{t('studio.badgeNo')}</span><span>{x}</span></li>
+              ))}
+            </ul>
           )}
-        </section>
-
-        <aside className="review-side" aria-label={t('studio.check')}>
-          <h2>{t('studio.check')}</h2>
-          {!check && <Loading inline text={t('publish.checking')} />}
-          {check && <p className="meta">{check.ok ? t('studio.ready') : t('studio.blocked', { count: errors })}</p>}
-          {problems.map((x, i) => {
-            const f = fileOf(x);
-            return (
-              <button key={i} type="button" className={`f-line studio-problem ${x.level === 'error' ? 'high' : 'warn'}`} onClick={() => setFile(f)}>
-                {problemText(t, x)}
-              </button>
-            );
-          })}
-          {check?.description && <p className="studio-desc">{check.description}</p>}
-
-          {!saved && (
-            <div className="side-section">
-              <h3>{t('studio.target')}</h3>
-              <Select value={target} onChange={(v) => setTarget(v as StudioTarget)} options={TARGETS.map((x) => ({ value: x, label: t(`studio.targets.${x}`) }))} />
-              {taken && <div className="f-line high">{t('studio.taken', { name: check?.name })}</div>}
+          {editable && (
+            <div className="btn-row">
+              <button type="button" className="btn small" onClick={() => setEditTriggers(!editTriggers)}>{editTriggers ? t('studio.doneTriggers') : t('studio.editTriggers')}</button>
             </div>
           )}
+          <p className="meta small foot">{t('studio.triggersHint')}</p>
 
           {draft.suggestions.length > 0 && (
             <div className="side-section">
               <h3>{t('studio.suggestions')}</h3>
-              {draft.suggestions.map((s, i) => (
-                <p key={i} className="studio-suggest">{s}</p>
+              {draft.suggestions.map((x, i) => (
+                <p key={i} className="studio-suggest">{x}</p>
               ))}
             </div>
           )}
-
-          {saved && (
-            <div className="note">
-              <b>{t('studio.saved', { name: saved.name })}</b> {t('studio.savedHint')}
-              <div className="note-actions text">
-                {saved.undoable && <button type="button" onClick={() => onUndo(saved.id)}>{t('action.undo')}</button>}
-              </div>
-            </div>
-          )}
-          {error && <div className="note high">{error}</div>}
-
-          <p className="meta small studio-usage">
+          <p className="meta small foot">
             {t(draft.engine === 'cli' ? 'studio.usageCli' : 'studio.usage', {
               input: num.format(draft.usage.inputTokens),
               output: num.format(draft.usage.outputTokens),
