@@ -565,25 +565,13 @@ h1 { margin: 0; font-size: 30px; font-weight: 700; letter-spacing: -.022em; }
 .trigger-edit { flex: 1; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; gap: 12px; }
 .detail-foot.btn-row { display: flex; flex-direction: column; gap: 8px; }
 
-/* Studio draft: a page header like the mockup, then files | code | check, as in the install review */
 .studio-head .studio-path { display: flex; align-items: center; gap: 8px; font-size: 12px; color: var(--muted); min-width: 0; }
 .studio-head .studio-path .mono { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .studio-head .studio-path img { flex: none; }
 .studio-head h1 { margin-top: 6px; overflow-wrap: anywhere; }
-.page > .studio-body { flex: 1; min-height: 0; }
-.studio-body { padding: 0; overflow: hidden; display: grid; grid-template-columns: minmax(200px, 250px) minmax(0, 1fr) minmax(280px, 340px); }
-.studio-body .review-files .dir-head.root { padding-top: 2px; color: var(--ink3); }
-.studio-body .review-files .dir-head.nested { padding-left: 20px; }
-.studio-body .review-files button.nested2 { padding-left: 34px; }
-.studio-body .review-files .count.high { color: var(--del-ink); }
-.studio-body .review-side { gap: 10px; }
-.studio-body .review-side .side-section { border-top: 1px solid rgba(var(--line), .08); padding-top: 14px; margin-top: 4px; display: flex; flex-direction: column; gap: 8px; }
-.studio-desc { margin: 4px 0 0; line-height: 1.55; font-size: 13px; color: var(--ink3); }
 .studio-suggest { margin: 0; font-size: 13px; line-height: 1.5; color: var(--ink3); }
-.studio-usage { margin-top: auto !important; padding-top: 8px; }
 .studio-problem { all: unset; box-sizing: border-box; cursor: pointer; display: block; width: 100%; border-radius: 6px; padding: 4px 8px; margin: 0 -8px; font-size: 13px; line-height: 1.45; }
 .studio-problem:hover { background: rgba(var(--line), .05); }
-.studio-body .trigger-edit { padding: 16px 20px; }
 .code-editor { padding: 10px 0; }
 .ce-wrap { position: relative; min-height: 100%; }
 .ce-input {
@@ -596,3 +584,41 @@ h1 { margin: 0; font-size: 30px; font-weight: 700; letter-spacing: -.022em; }
 .code-editor .ln .tx { flex: 1; }
 .code-editor .ln.fm .tx { color: var(--muted2); }
 .code-editor .ln.h .tx { color: var(--accent); }
+
+/* Studio draft, after the Skill Studio mockup: header, file tabs, the file card and the test-prompt card */
+.page > .studio-cols { flex: 1; min-height: 0; }
+.studio-head .studio-state { margin: 0 4px 12px 0; }
+.studio-head .studio-target { min-width: 200px; }
+.studio-head .btn { height: 40px; }
+.studio-files { flex-wrap: wrap; }
+.studio-files button { padding: 6px 14px; }
+.studio-files .mono { font-size: 12.5px; }
+.studio-files .count.high { color: var(--del-ink); font-weight: 600; }
+.studio-cols { display: flex; gap: 20px; align-items: stretch; min-height: 0; }
+.studio-main { flex: 999 1 520px; min-width: 0; min-height: 0; display: flex; flex-direction: column; gap: 16px; }
+.studio-notes { flex: none; padding: 14px 18px; display: flex; flex-direction: column; gap: 6px; }
+.studio-file { flex: 1; min-height: 0; overflow: hidden; display: flex; flex-direction: column; }
+.studio-file .file-head { flex: none; display: flex; flex-wrap: wrap; align-items: center; gap: 10px; padding: 12px 16px; border-bottom: 1px solid rgba(var(--line), .08); }
+.studio-file .file-head .path { font-size: 12.5px; color: var(--muted2); }
+.studio-file .file-head .lines { font-size: 12px; color: var(--muted); }
+.studio-file .file-head .grow-right { margin: 0 0 0 auto; }
+.studio-file .code { border-radius: 0 0 14px 14px; }
+.studio-side { flex: 1 1 320px; max-width: 400px; min-height: 0; overflow-y: auto; padding: 22px; display: flex; flex-direction: column; gap: 16px; }
+.studio-side .side-title { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
+.studio-side h2 { margin: 0; font-size: 18px; font-weight: 600; letter-spacing: -.015em; }
+.studio-side h3 { margin: 0; font-size: 14px; font-weight: 600; }
+.studio-side .side-title .meta { margin: 0; font-size: 11px; }
+.score-tiles { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.score-tiles .tile { background: var(--sunk); border: 1px solid rgba(var(--line), .06); border-radius: 8px; padding: 12px; display: flex; flex-direction: column; gap: 6px; }
+.score-tiles .tile span { font-size: 12px; color: var(--muted); line-height: 1.3; }
+.score-tiles .tile b { font-size: 24px; font-weight: 600; letter-spacing: -.02em; }
+.studio-side .cases { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; }
+.studio-side .cases li { display: flex; gap: 10px; align-items: flex-start; padding: 9px 0; border-top: 1px solid rgba(var(--line), .06); font-size: 13px; line-height: 1.45; }
+.studio-side .badge { flex: none; font-family: 'SF Mono', ui-monospace, 'JetBrains Mono', monospace; font-size: 10.5px; font-weight: 500; border-radius: 6px; padding: 2px 6px; margin-top: 1px; white-space: nowrap; }
+.studio-side .badge.yes { color: var(--ok-ink); background: rgba(var(--acc), .12); }
+.studio-side .badge.no { color: var(--info-ink); background: rgba(var(--info), .14); }
+.studio-side .foot { margin: 0; line-height: 1.5; }
+.studio-side .side-section { border-top: 1px solid rgba(var(--line), .08); padding-top: 14px; display: flex; flex-direction: column; gap: 8px; }
+.studio-side .trigger-edit { padding: 0; overflow: visible; min-height: auto; }
+.studio-head .studio-target .select { height: 40px; }
+.studio-side > * { flex: none; }
