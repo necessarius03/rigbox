@@ -109,6 +109,7 @@ export async function runCapture(win: BrowserWindow, outDir: string, scenario?: 
   if (scenario === 'publish') return publishScenario(shot, js, click, wait);
   if (scenario === 'studio') return studioScenario(shot, js, click, wait);
   if (scenario === 'studio-edit') return studioEditScenario(shot, js, click, wait);
+  if (scenario === 'focus') return focusScenario(win, outDir, shot, js, wait);
   // Leaves the window to the person: a hand-driven run against the fixture home.
   if (scenario === 'idle') return;
   await wait(1500);
@@ -577,4 +578,40 @@ async function studioScenario(
   await wait(400);
   await shot('settings-end');
   app.quit();
+}
+
+/** Real mouse clicks (not element.click()), to see which focus rings a click leaves behind. */
+async function focusScenario(win: BrowserWindow, outDir: string, shot: (n: string) => Promise<void>, js: Js, wait: (ms: number) => Promise<unknown>): Promise<void> {
+  const report: string[] = [];
+  const mouse = async (selector: string, name: string) => {
+    const box = (await js(`(() => { const el = document.querySelector(${JSON.stringify(selector)}); if (!el) return null; const r = el.getBoundingClientRect(); return { x: Math.round(r.x + Math.min(r.width / 2, 40)), y: Math.round(r.y + r.height / 2) }; })()`)) as { x: number; y: number } | null;
+    if (!box) return void report.push(`${name}: not found`);
+    for (const type of ['mouseDown', 'mouseUp'] as const) win.webContents.sendInputEvent({ type, x: box.x, y: box.y, button: 'left', clickCount: 1 });
+    await wait(500);
+    const seen = await js(`(() => { const el = document.activeElement; if (!el || el === document.body) return 'body'; const s = getComputedStyle(el);
+      return el.tagName.toLowerCase() + '.' + [...el.classList].join('.') + ' outline=' + s.outlineStyle + ' ' + s.outlineWidth + ' shadow=' + s.boxShadow + ' focusVisible=' + el.matches(':focus-visible'); })()`);
+    report.push(`${name}: ${String(seen)}`);
+    await shot(`focus-${name}`);
+  };
+  await wait(1500);
+  await mouse('.row', 'row');
+  await mouse('.segmented button:nth-child(2)', 'tab');
+  await mouse('.detail .btn', 'detail-btn');
+  await mouse('.rail-item:nth-child(3)', 'rail');
+  await mouse('.search input', 'search');
+  // In the Studio: click into the editor, type, then click buttons around it.
+  await js(`document.querySelectorAll('.rail-item')[0]?.click()`);
+  await wait(600);
+  await js(`[...document.querySelectorAll('.row')].find((r) => r.textContent?.includes('changelog-entry'))?.click()`);
+  await wait(400);
+  await js(`document.querySelector('.detail-studio .btn')?.click()`);
+  await wait(1500);
+  await mouse('.ce-input', 'editor');
+  win.webContents.sendInputEvent({ type: 'keyDown', keyCode: 'End' });
+  win.webContents.sendInputEvent({ type: 'keyUp', keyCode: 'End' });
+  await wait(200);
+  await mouse('.ai-input', 'ai-input');
+  await mouse('.ai-chips .chip', 'chip-after-typing');
+  await mouse('.studio-tree button.nested', 'tree-file');
+  fs.writeFileSync(path.join(outDir, 'focus.txt'), report.join('\n') + '\n');
 }
