@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import type { CatalogItem, CatalogSource, ScanResult } from '@rigbox/shared';
+import { compareVersions, type CatalogItem, type CatalogSource, type InstalledPackage, type ScanResult } from '@rigbox/shared';
 import { SearchIcon } from './Icons';
 import { InstallReview, usePreview } from './InstallReview';
 
@@ -17,9 +17,11 @@ function useCompact() {
 interface Props {
   library: ScanResult | null;
   onUndo(id: string): void;
+  /** Shows an installed package in the Library, where it is updated and managed. */
+  onOpenInLibrary(key: string): void;
 }
 
-export function Explore({ library, onUndo }: Props) {
+export function Explore({ library, onUndo, onOpenInLibrary }: Props) {
   const { t } = useTranslation();
   const [tab, setTab] = useState<CatalogSource>('claude');
   const [query, setQuery] = useState('');
@@ -32,6 +34,7 @@ export function Explore({ library, onUndo }: Props) {
   const listRef = useRef<HTMLDivElement>(null);
 
   const installed = useMemo(() => new Set(library?.packages.map((p) => p.key) ?? []), [library]);
+  const installedPkg = (key: string) => library?.packages.find((p) => p.key === key);
 
   // Marketplace catalogs load once per tab (they are local files).
   useEffect(() => {
@@ -148,11 +151,12 @@ export function Explore({ library, onUndo }: Props) {
             )}
             {loading && items.length === 0 && <div className="empty">{t('explore.searching')}</div>}
             {!loading && !error && items.length === 0 && (tab !== 'skills_sh' || query.trim().length >= 2) && (
-              <div className="empty">{t('explore.noResults')}</div>
+              // A marketplace tab with nothing in it at all says why, rather than "nothing found".
+              <div className="empty">{tab !== 'skills_sh' && !query.trim() ? t(`explore.noMarket.${tab}`) : t('explore.noResults')}</div>
             )}
           </div>
         </section>
-        <Preview item={selected} installed={selected ? installed.has(selected.installedKey) : false} onInstall={setInstalling} />
+        <Preview item={selected} pkg={selected ? installedPkg(selected.installedKey) : undefined} onInstall={setInstalling} onOpenInLibrary={onOpenInLibrary} />
       </div>
 
       {installing && <InstallReview item={installing} projects={library?.projects ?? []} onClose={() => setInstalling(null)} onUndo={onUndo} />}
@@ -179,7 +183,18 @@ function ItemRow({ item, installed, selected, onPick }: { item: CatalogItem; ins
   );
 }
 
-function Preview({ item, installed, onInstall }: { item: CatalogItem | null; installed: boolean; onInstall(i: CatalogItem): void }) {
+function Preview({
+  item,
+  pkg,
+  onInstall,
+  onOpenInLibrary,
+}: {
+  item: CatalogItem | null;
+  /** The installed copy, when there is one. */
+  pkg: InstalledPackage | undefined;
+  onInstall(i: CatalogItem): void;
+  onOpenInLibrary(key: string): void;
+}) {
   const { t } = useTranslation();
   const compact = useCompact();
   const { preview, error } = usePreview(item?.id ?? null);
@@ -203,6 +218,7 @@ function Preview({ item, installed, onInstall }: { item: CatalogItem | null; ins
     : toReview > 0
       ? t('review.toReview', { count: toReview })
       : [t('review.fileCount', { count: preview.files.length }), execCount ? t('explore.execCount', { count: execCount }) : t('explore.noScripts')].join(', ');
+  const newer = !!(pkg?.version && item.version && (compareVersions(item.version, pkg.version) ?? 0) > 0);
   const market = item.source === 'skills_sh' ? `skills.sh · ${item.locator}` : `${t('kind.plugin')} · ${item.locator}`;
   const facts = [
     item.installs !== null ? t('explore.installs', { n: compact.format(item.installs) }) : null,
@@ -260,9 +276,23 @@ function Preview({ item, installed, onInstall }: { item: CatalogItem | null; ins
         )}
       </div>
       <div className="detail-foot">
-        <button type="button" className="btn primary wide" disabled={installed} onClick={() => onInstall(item)}>
-          {installed ? t('explore.installed') : t('explore.install')}
-        </button>
+        {pkg ? (
+          <>
+            {/* Installed: which version, whether this one is newer, and the way to the Library, where it is updated. */}
+            {pkg.version && (
+              <p className="meta small foot-note">
+                {newer ? t('explore.installedOld', { current: pkg.version, latest: item.version }) : t('explore.installedVersion', { current: pkg.version })}
+              </p>
+            )}
+            <button type="button" className={`btn wide${newer ? ' primary' : ''}`} onClick={() => onOpenInLibrary(pkg.key)}>
+              {newer ? t('explore.updateInLibrary') : t('explore.openInLibrary')}
+            </button>
+          </>
+        ) : (
+          <button type="button" className="btn primary wide" onClick={() => onInstall(item)}>
+            {t('explore.install')}
+          </button>
+        )}
       </div>
     </aside>
   );

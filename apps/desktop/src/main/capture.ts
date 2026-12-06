@@ -111,6 +111,7 @@ export async function runCapture(win: BrowserWindow, outDir: string, scenario?: 
   if (scenario === 'studio-edit') return studioEditScenario(shot, js, click, wait);
   if (scenario === 'focus') return focusScenario(win, outDir, shot, js, wait);
   if (scenario === 'library') return libraryScenario(shot, js, click, wait);
+  if (scenario === 'explore') return exploreScenario(shot, js, click, wait);
   // Leaves the window to the person: a hand-driven run against the fixture home.
   if (scenario === 'idle') return;
   await wait(1500);
@@ -654,4 +655,49 @@ async function libraryScenario(shot: (n: string) => Promise<void>, js: Js, click
   await shot('lib-search-empty');
   await js(`(() => { const el = document.querySelector('.search input'); Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(el, 'skills.sh'); el.dispatchEvent(new Event('input', { bubbles: true })); })()`);
   await shot('lib-search');
+}
+
+/** Explore on its own, for a UI review: both marketplace tabs, skills.sh (empty, a search, a pasted repo), a review. Never installs. */
+async function exploreScenario(shot: (n: string) => Promise<void>, js: Js, click: (sel: string, i?: number) => Promise<unknown>, wait: (ms: number) => Promise<unknown>): Promise<void> {
+  const pick = (text: string) => js(`[...document.querySelectorAll('.ex-row')].find((r) => r.textContent?.includes(${JSON.stringify(text)}))?.click()`);
+  const search = (text: string) =>
+    js(`(() => { const el = document.querySelector('.search input'); Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(el, ${JSON.stringify(text)}); el.dispatchEvent(new Event('input', { bubbles: true })); })()`);
+  await wait(1500);
+  await click('.rail-item', 1);
+  await wait(1200);
+  await shot('ex-claude');
+  await pick('commit-helper'); // installed, with a newer version in the marketplace
+  await shot('ex-claude-installed');
+  await click('.detail-foot .btn'); // to the Library, where it is updated
+  await wait(800);
+  await shot('ex-to-library');
+  await click('.rail-item', 1);
+  await wait(600);
+  await pick('db-explorer');
+  await shot('ex-claude-other');
+  await search('zzz');
+  await shot('ex-claude-none');
+  await search('');
+  await click('.segmented button', 1);
+  await wait(800);
+  await shot('ex-codex');
+  await click('.segmented button', 2);
+  await wait(500);
+  await shot('ex-sh-empty');
+  await search('pdf');
+  await wait(3500);
+  await shot('ex-sh-results');
+  await js(`document.querySelector('.ex-row')?.click()`);
+  await wait(2500);
+  await shot('ex-sh-detail');
+  await search('anthropics/skills');
+  await wait(5000);
+  await shot('ex-sh-repo');
+  await click('.segmented button', 0);
+  await search('');
+  await wait(500);
+  await pick('pdf-tools');
+  await click('.detail .btn.primary'); // the review only
+  await wait(1500);
+  await shot('ex-review');
 }

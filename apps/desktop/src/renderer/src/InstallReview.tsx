@@ -291,11 +291,6 @@ export function InstallReview({ item, projects, onClose, onUndo }: Props) {
               </div>
             )}
 
-            <div className="side-sec">
-              <h3>{t('review.aiSummary')}</h3>
-              <p className="meta">{t('review.aiSummaryLater')}</p>
-            </div>
-
             <div className="side-sec" role="group" aria-labelledby="review-for">
               <h3 id="review-for">{t('install.for')}</h3>
               {item.source === 'skills_sh' ? (
