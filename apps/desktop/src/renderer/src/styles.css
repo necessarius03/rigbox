@@ -693,7 +693,6 @@ h1 { margin: 0; font-size: 30px; font-weight: 700; letter-spacing: -.022em; }
 .gh-empty .btn-row .btn { justify-content: center; }
 .gh-opt { align-items: flex-start; }
 .gh-opt input { margin-top: 3px; }
-.gh-opt > span { display: flex; flex-direction: column; gap: 2px; }
 .studio-start { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(0, 1fr) 320px; gap: 20px; align-items: start; }
 .studio-start > .studio-form { max-height: 100%; }
 .studio-aside { padding: 20px; display: flex; flex-direction: column; gap: 16px; }
