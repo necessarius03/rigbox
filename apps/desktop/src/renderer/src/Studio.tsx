@@ -31,13 +31,13 @@ interface Draft {
 const lines = (s: string) => s.split(/\r?\n/).map((x) => x.trim()).filter(Boolean);
 const TARGETS: StudioTarget[] = ['claude', 'codex', 'both'];
 
-export function Studio({ onUndo, hidden }: { onUndo(id: string): void; hidden?: boolean }) {
+export function Studio({ onUndo, hidden, onSettings }: { onUndo(id: string): void; hidden?: boolean; onSettings(): void }) {
   const { t } = useTranslation();
   const { key, setKey } = useClaudeKey();
   const engine = useStudioEngine();
-  const cli = engine?.engine === 'cli';
+  const via = engine?.engine;
   // Ready when the chosen way to reach Claude is there: Claude Code installed, or a key saved.
-  const ready = !!engine && (cli ? engine.cli : !!key?.set);
+  const ready = !!engine && (via === 'api' ? !!key?.set : !!via && engine.installed[via]);
   const [model, setModel] = useState('');
   const [req, setReq] = useState<Request>({ purpose: '', examples: '', notes: '' });
   const [drafting, setDrafting] = useState(false);
@@ -81,24 +81,22 @@ export function Studio({ onUndo, hidden }: { onUndo(id: string): void; hidden?: 
         </header>
       )}
 
-      {engine && cli && !engine.cli && (
+      {engine && via && via !== 'api' && !engine.installed[via] && (
         <section className="card studio-form">
-          <p>{t('studio.noCli')}</p>
+          <p>{t('studio.noCli', { agent: t(`settings.engines.${via}`), bin: via })}</p>
           <div className="btn-row">
-            <button type="button" className="btn small" onClick={() => void window.api.setStudioEngine('api')}>{t('studio.useApi')}</button>
+            <button type="button" className="btn small" onClick={onSettings}>{t('studio.chooseEngine')}</button>
           </div>
         </section>
       )}
 
-      {engine && !cli && key && !key.set && (
+      {engine && via === 'api' && key && !key.set && (
         <section className="card studio-form">
           <p>{t('studio.needKey')}</p>
           <ClaudeKeyForm onSaved={setKey} />
-          {engine.cli && (
-            <div className="btn-row">
-              <button type="button" className="btn small" onClick={() => void window.api.setStudioEngine('cli')}>{t('studio.useCli')}</button>
-            </div>
-          )}
+          <div className="btn-row">
+            <button type="button" className="btn small" onClick={onSettings}>{t('studio.chooseEngine')}</button>
+          </div>
         </section>
       )}
 
@@ -119,7 +117,11 @@ export function Studio({ onUndo, hidden }: { onUndo(id: string): void; hidden?: 
             <span className="hint">{t('studio.notesHint')}</span>
             <textarea rows={5} value={req.notes} disabled={drafting} onChange={(e) => setReq({ ...req, notes: e.target.value })} />
           </label>
-          <span className="meta small">{cli ? t('studio.sendsCli') : t('studio.sends', { model })}</span>
+          <div className="studio-via">
+            <span className="via">{t('studio.via', { agent: via ? t(`settings.engines.${via}`) : '' })}</span>
+            <button type="button" className="link plain" disabled={drafting} onClick={onSettings}>{t('studio.change')}</button>
+          </div>
+          <span className="meta small">{via === 'claude' ? t('studio.sendsClaude') : via === 'codex' ? t('studio.sendsCodex') : t('studio.sends', { model })}</span>
           {error && <div className="note high">{error}</div>}
           <div className="btn-row studio-actions">
             {/* The Write button stays where it is and shows the wait; Cancel sits beside it. */}
@@ -425,7 +427,7 @@ function DraftEditor({
             </div>
           )}
           <p className="meta small foot">
-            {t(draft.engine === 'cli' ? 'studio.usageCli' : 'studio.usage', {
+            {t(draft.engine === 'claude' ? 'studio.usageClaude' : draft.engine === 'codex' ? 'studio.usageCodex' : 'studio.usage', {
               input: num.format(draft.usage.inputTokens),
               output: num.format(draft.usage.outputTokens),
               usd: usd.format(draft.usage.usd),

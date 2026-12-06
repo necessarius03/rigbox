@@ -11,8 +11,9 @@ export const settingsSchema = z.object({
   projects: z.array(z.string()).default([]),
   /** Look for newer skills and plugins once a day. */
   autoCheckUpdates: z.boolean().default(true),
-  /** How Skill Studio reaches Claude: the installed Claude Code (cli) or the user's API key. */
-  studioEngine: z.enum(['cli', 'api']).default('cli'),
+  /** How Skill Studio reaches a model: the installed Claude Code or Codex, or the user's Claude API key. */
+  /** 'cli' was the name for Claude Code before Codex became a choice too. */
+  studioEngine: z.preprocess((v) => (v === 'cli' ? 'claude' : v), z.enum(['claude', 'codex', 'api'])).default('claude'),
 });
 export type Settings = z.infer<typeof settingsSchema>;
 /** No defaults here: a patch must only change the keys it names. Projects and the Studio engine change through their own handlers. */

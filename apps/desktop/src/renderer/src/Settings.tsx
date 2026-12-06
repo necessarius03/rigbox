@@ -1,6 +1,6 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
-import type { HistoryEntry, ScanResult } from '@rigbox/shared';
+import type { HistoryEntry, ScanResult, StudioEngine } from '@rigbox/shared';
 import type { AppSettings, AppUpdateState, DeviceView, ProjectsChange, UpdateStatus } from '../../preload/api';
 import { AGENT_ICON } from './format';
 import { CloseIcon, FolderIcon } from './Icons';
@@ -18,11 +18,19 @@ interface Props {
   onLibrary(r: ScanResult): void;
   onProjects(c: ProjectsChange): void;
   onUndo(id: string): void;
+  /** Which section is open; the modal reports changes so App can open it at a given one. */
+  section: SettingsSection;
+  onSection(s: SettingsSection): void;
+  onClose(): void;
 }
+
+export type SettingsSection = 'general' | 'updates' | 'agents' | 'studio' | 'projects' | 'history' | 'data';
+const SECTIONS: SettingsSection[] = ['general', 'updates', 'agents', 'studio', 'projects', 'history', 'data'];
+const ENGINES: StudioEngine[] = ['claude', 'codex', 'api'];
 
 const samePath = (a: string, b: string) => a.replace(/[\\/]+$/, '').toLowerCase() === b.replace(/[\\/]+$/, '').toLowerCase();
 
-export function Settings({ settings, appUpdate, library, busy, onChange, onLibrary, onProjects, onUndo }: Props) {
+export function Settings({ settings, appUpdate, library, busy, onChange, onLibrary, onProjects, onUndo, section, onSection, onClose }: Props) {
   const { t, i18n } = useTranslation();
   const [device, setDevice] = useState<DeviceView | null>(null);
   const [rebuilding, setRebuilding] = useState(false);
@@ -32,6 +40,21 @@ export function Settings({ settings, appUpdate, library, busy, onChange, onLibra
   const gh = useGithub();
   const claude = useClaudeKey();
   const engine = useStudioEngine();
+  const dialog = useRef<HTMLDivElement>(null);
+
+  // A modal: Esc closes it, focus starts inside and goes back where it was.
+  useEffect(() => {
+    const before = document.activeElement as HTMLElement | null;
+    dialog.current?.focus();
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape' && !document.querySelector('.select-list')) onClose();
+    };
+    window.addEventListener('keydown', onKey);
+    return () => {
+      window.removeEventListener('keydown', onKey);
+      before?.focus();
+    };
+  }, [onClose]);
 
   useEffect(() => {
     void window.api.getDevice().then(setDevice);
@@ -72,19 +95,9 @@ export function Settings({ settings, appUpdate, library, busy, onChange, onLibra
   const available = library?.findings.filter((f) => f.kind === 'outdated').length ?? 0;
   const fmt = new Intl.DateTimeFormat(i18n.language, { dateStyle: 'short', timeStyle: 'short' });
 
-  return (
-    <div className="page fill">
-      <header className="page-head">
-        <div>
-          <h1>{t('settings.title')}</h1>
-          <p className="lead">{t('settings.lead')}</p>
-        </div>
-      </header>
-      <div className="scroll-area">
-        <div className="settings">
-          <div className="col">
-          <section className="group">
-            <h2>{t('settings.general')}</h2>
+  const panes: Record<SettingsSection, ReactNode> = {
+    general: (
+          <>
             <div className="card">
               <div className="set-row">
                 <div className="label">
@@ -112,10 +125,10 @@ export function Settings({ settings, appUpdate, library, busy, onChange, onLibra
                 </div>
               </div>
             </div>
-          </section>
-
-          <section className="group">
-            <h2>{t('settings.updates')}</h2>
+          </>
+    ),
+    updates: (
+          <>
             <div className="card">
               {appUpdate && (
                 <div className="set-row">
@@ -179,10 +192,10 @@ export function Settings({ settings, appUpdate, library, busy, onChange, onLibra
                 </button>
               </div>
             </div>
-          </section>
-
-          <section className="group">
-            <h2>{t('settings.agents')}</h2>
+          </>
+    ),
+    agents: (
+          <>
             <div className="card">
               {agentRow('claude-code', library?.roots.claude)}
               {agentRow('codex', library?.roots.codex)}
@@ -210,69 +223,43 @@ export function Settings({ settings, appUpdate, library, busy, onChange, onLibra
                 )}
               </div>
             </div>
-          </section>
-
-          <section className="group">
-            <h2>{t('settings.data')}</h2>
-            <div className="card">
-              <div className="set-row">
-                <div className="label"><span>{t('settings.device')}</span></div>
-                <span className="value">{device?.name}</span>
-              </div>
-              <div className="set-row">
-                <div className="label"><span>{t('settings.deviceId')}</span></div>
-                <span className="value mono">{device?.deviceId}</span>
-              </div>
-              <div className="set-row">
-                <div className="label">
-                  <span>{t('settings.dismissed')}</span>
-                  <span className="hint">{t('settings.dismissedCount', { count: library?.dismissedCount ?? 0 })}</span>
-                </div>
-                <button
-                  type="button"
-                  className="btn text"
-                  disabled={!library?.dismissedCount}
-                  onClick={() => void window.api.restoreFindings().then(onLibrary)}
-                >
-                  {t('settings.restore')}
-                </button>
-              </div>
-              <div className="set-row">
-                <div className="label">
-                  <span>{t('settings.index')}</span>
-                  <span className="hint">{rebuiltMsg || t('settings.indexHint')}</span>
-                  <span className="hint mono">{device?.indexPath}</span>
-                </div>
-                <button type="button" className="btn text" onClick={() => void rebuild()} disabled={rebuilding}>
-                  {t('settings.rebuild')}
-                </button>
-              </div>
+          </>
+    ),
+    studio: (
+          <>
+            <p className="pane-lead">{t('settings.engineLead')}</p>
+            <div className="card" role="radiogroup" aria-label={t('settings.engine')}>
+              {engine &&
+                ENGINES.map((x) => {
+                  const icon = AGENT_ICON[x === 'codex' ? 'codex' : 'claude-code'];
+                  const missing = x !== 'api' && !engine.installed[x];
+                  return (
+                    <button
+                      key={x}
+                      type="button"
+                      role="radio"
+                      aria-checked={engine.engine === x}
+                      className="set-row engine-opt"
+                      onClick={() => void window.api.setStudioEngine(x)}
+                    >
+                      <img src={icon.src} alt="" className={icon.ink ? 'ink' : ''} />
+                      <span className="label">
+                        <span>
+                          {t(`settings.engines.${x}`)}
+                          {x !== 'api' && <span className={missing ? 'tag warn' : 'tag ok'}>{missing ? t('settings.notInstalled') : t('settings.installed')}</span>}
+                        </span>
+                        <span className="hint wrap">{t(`settings.engineHints.${x}`)}</span>
+                      </span>
+                      <span className="radio" aria-hidden />
+                    </button>
+                  );
+                })}
             </div>
-          </section>
-          <section className="group">
-            <h2>{t('settings.ai')}</h2>
             <div className="card">
-              {engine && (
-                <div className="set-row">
-                  <div className="label">
-                    <span>{t('settings.engine')}</span>
-                    <span className={engine.engine === 'cli' && !engine.cli ? 'hint warn-text' : 'hint'}>
-                      {engine.engine === 'api' ? t('settings.engineApiHint') : engine.cli ? t('settings.engineCliHint') : t('settings.engineNoCli')}
-                    </span>
-                  </div>
-                  <div className="segmented" role="group" aria-label={t('settings.engine')}>
-                    {(['cli', 'api'] as const).map((x) => (
-                      <button key={x} type="button" aria-pressed={engine.engine === x} onClick={() => void window.api.setStudioEngine(x)}>
-                        {t(`settings.engines.${x}`)}
-                      </button>
-                    ))}
-                  </div>
-                </div>
-              )}
               <div className="set-row">
                 <div className="label">
                   <span>{t('settings.apiKey')}</span>
-                  <span className="hint">{t('settings.apiKeyHint')}</span>
+                  <span className="hint wrap">{t('settings.apiKeyHint')}</span>
                   {claude.key && !claude.key.set && <ClaudeKeyForm onSaved={claude.setKey} />}
                   {claude.key?.set && !claude.key.saved && <span className="hint">{t('ai.notSaved')}</span>}
                 </div>
@@ -284,12 +271,10 @@ export function Settings({ settings, appUpdate, library, busy, onChange, onLibra
                 )}
               </div>
             </div>
-          </section>
-          </div>
-
-          <div className="col">
-          <section className="group">
-            <h2>{t('settings.projects')}</h2>
+          </>
+    ),
+    projects: (
+          <>
             <div className="card">
               {projects.length === 0 && (
                 <div className="set-row">
@@ -332,10 +317,10 @@ export function Settings({ settings, appUpdate, library, busy, onChange, onLibra
                 </div>
               </div>
             </div>
-          </section>
-
-          <section className="group">
-            <h2>{t('settings.history')}</h2>
+          </>
+    ),
+    history: (
+          <>
             <div className="card hist">
               {history.length === 0 && (
                 <div className="set-row"><div className="label"><span className="hint">{t('settings.historyEmpty')}</span></div></div>
@@ -355,11 +340,75 @@ export function Settings({ settings, appUpdate, library, busy, onChange, onLibra
                 </div>
               ))}
             </div>
-          </section>
+          </>
+    ),
+    data: (
+          <>
+            <div className="card">
+              <div className="set-row">
+                <div className="label"><span>{t('settings.device')}</span></div>
+                <span className="value">{device?.name}</span>
+              </div>
+              <div className="set-row">
+                <div className="label"><span>{t('settings.deviceId')}</span></div>
+                <span className="value mono">{device?.deviceId}</span>
+              </div>
+              <div className="set-row">
+                <div className="label">
+                  <span>{t('settings.dismissed')}</span>
+                  <span className="hint">{t('settings.dismissedCount', { count: library?.dismissedCount ?? 0 })}</span>
+                </div>
+                <button
+                  type="button"
+                  className="btn text"
+                  disabled={!library?.dismissedCount}
+                  onClick={() => void window.api.restoreFindings().then(onLibrary)}
+                >
+                  {t('settings.restore')}
+                </button>
+              </div>
+              <div className="set-row">
+                <div className="label">
+                  <span>{t('settings.index')}</span>
+                  <span className="hint">{rebuiltMsg || t('settings.indexHint')}</span>
+                  <span className="hint mono">{device?.indexPath}</span>
+                </div>
+                <button type="button" className="btn text" onClick={() => void rebuild()} disabled={rebuilding}>
+                  {t('settings.rebuild')}
+                </button>
+              </div>
+            </div>
+          </>
+    ),
+  };
 
-
-          </div>
-        </div>
+  return (
+    <div
+      className="modal-scrim"
+      onMouseDown={(e) => {
+        if (e.target === e.currentTarget) onClose();
+      }}
+    >
+      <div className="settings-modal" role="dialog" aria-modal="true" aria-labelledby="settings-title" ref={dialog} tabIndex={-1}>
+        <nav className="settings-nav" aria-label={t('settings.title')}>
+          <h1 id="settings-title">{t('settings.title')}</h1>
+          {SECTIONS.map((x) => (
+            <button key={x} type="button" aria-current={section === x ? 'page' : undefined} onClick={() => onSection(x)}>
+              {t(`settings.${x}`)}
+              {x === 'updates' && appUpdate && (appUpdate.status === 'ready' || appUpdate.status === 'available') && <i className="dot" />}
+            </button>
+          ))}
+          <p className="meta small nav-foot">{t('settings.lead')}</p>
+        </nav>
+        <section className="settings-pane" aria-labelledby="settings-pane-title">
+          <header>
+            <h2 id="settings-pane-title">{t(`settings.${section}`)}</h2>
+            <button type="button" className="icon-btn bare" aria-label={t('settings.close')} title={t('settings.close')} onClick={onClose}>
+              <CloseIcon />
+            </button>
+          </header>
+          <div className="pane-body">{panes[section]}</div>
+        </section>
       </div>
     </div>
   );

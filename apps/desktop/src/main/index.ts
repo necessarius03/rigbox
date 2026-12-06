@@ -28,7 +28,7 @@ import { GithubAuth } from './github/auth';
 import { GITHUB_APP } from './github/app';
 import { ClaudeKey } from './ai/key';
 import { checkDraft, draftRequestSchema, draftSkill, DraftError, saveRequestSchema, savePlan, STUDIO_MODEL, type StudioPaths } from './studio/create';
-import { claudeRunner, draftSkillCli, findClaude } from './studio/claudeCli';
+import { agentRunner, draftWithClaude, draftWithCodex, findAgent } from './studio/agentCli';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 /** The taskbar and window icon (build/, made by `npm run icons`). macOS takes the Dock icon from the app bundle. */
@@ -249,10 +249,13 @@ function registerIpc(): void {
   ipcMain.handle('ai:key', () => (captureDir ? { set: true, last4: 'demo', saved: true } : claudeKey.state()));
   ipcMain.handle('ai:setKey', (_e, key: unknown) => claudeKey.set(z.string().max(400).parse(key)));
   ipcMain.handle('ai:clearKey', () => claudeKey.clear());
-  const engineState = (): StudioEngineState => ({ engine: settings.get().studioEngine, cli: captureDir ? true : !!findClaude() });
+  const engineState = (): StudioEngineState => ({
+    engine: settings.get().studioEngine,
+    installed: captureDir ? { claude: true, codex: true } : { claude: !!findAgent('claude'), codex: !!findAgent('codex') },
+  });
   ipcMain.handle('ai:engine', () => engineState());
   ipcMain.handle('ai:setEngine', (_e, engine: unknown) => {
-    settings.update({ studioEngine: z.enum(['cli', 'api']).parse(engine) });
+    settings.update({ studioEngine: z.enum(['claude', 'codex', 'api']).parse(engine) });
     const s = engineState();
     win?.webContents.send('ai:engine', s);
     return s;
@@ -268,10 +271,12 @@ function registerIpc(): void {
     const ac = new AbortController();
     drafting = ac;
     try {
-      if (settings.get().studioEngine === 'cli') {
-        const exe = findClaude();
+      const engine = settings.get().studioEngine;
+      if (engine !== 'api') {
+        const exe = findAgent(engine);
         if (!exe) throw new DraftError('no_cli');
-        return await draftSkillCli(claudeRunner(exe), req, installed, ac.signal);
+        const draft = engine === 'claude' ? draftWithClaude : draftWithCodex;
+        return await draft(agentRunner(exe), req, installed, ac.signal);
       }
       return await draftSkill(claudeKey.client(), req, installed, ac.signal);
     } catch (e) {

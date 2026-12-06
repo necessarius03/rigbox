@@ -35,7 +35,7 @@ export const CAPTURE_DRAFT: SkillDraft = {
   },
   suggestions: ['Confirm whether entries should link the PR or the issue.'],
   model: 'claude-sonnet-5-5',
-  engine: 'cli',
+  engine: 'claude',
   usage: { inputTokens: 1840, outputTokens: 1210, usd: 0.0158 },
 };
 
@@ -99,9 +99,10 @@ export async function runCapture(win: BrowserWindow, outDir: string, scenario?: 
   await click('.rail-item', 4); // settings
   await shot('settings-light');
   await js(`window.api.setSettings({ theme: 'dark' })`);
-  await js(`document.querySelectorAll('.segmented')[1].querySelectorAll('button')[1].click()`);
+  await js(`document.querySelectorAll('.settings-modal .segmented')[1].querySelectorAll('button')[1].click()`);
   await shot('settings-dark');
-  await click('.segmented button', 1); // English
+  await click('.settings-modal .segmented button', 1); // English
+  await js(`document.querySelector('.settings-pane header .icon-btn')?.click()`); // close the settings modal
   await click('.rail-item', 1);
   await shot('explore-dark-en');
   await click('.rail-item', 0);
@@ -154,7 +155,7 @@ async function manageScenario(
   // Settings: projects and history.
   await click('.rail-item', 4);
   await wait(800);
-  await js(`document.querySelector('.scroll-area').scrollTop = 420`);
+  await click('.settings-nav button', 4); // project folders
   await shot('m9-settings');
   fs.writeFileSync(path.join(outDir, 'done'), 'ok');
   app.quit();
@@ -202,7 +203,8 @@ async function reviewScenario(
   await js(`window.api.setSettings({ theme: 'dark' })`);
   await click('.review-foot .btn:not(.primary)');
   await click('.rail-item', 4);
-  await js(`document.querySelectorAll('.segmented')[1].querySelectorAll('button')[1].click()`);
+  await js(`document.querySelectorAll('.settings-modal .segmented')[1].querySelectorAll('button')[1].click()`);
+  await js(`document.querySelector('.settings-pane header .icon-btn')?.click()`); // close the settings modal
   await click('.rail-item', 1);
   await click('.segmented button', 0);
   await wait(800);
@@ -406,7 +408,9 @@ async function publishScenario(
   await shot('p3-signed-out');
   await click('.rail-item', 4);
   await wait(1200);
+  await click('.settings-nav button', 2); // agents and accounts: GitHub
   await shot('p4-settings');
+  await js(`document.querySelector('.settings-pane header .icon-btn')?.click()`); // close the settings modal
   await click('.rail-item', 3);
   await wait(1200);
   await js(`document.documentElement.className = 't-dark'`);
@@ -463,9 +467,10 @@ async function studioScenario(
   await click('.studio-head .btn.primary');
   await wait(1200);
   await shot('studio-saved');
-  await click('.rail-item', 4); // settings: how the Studio reaches Claude
+  await click('.rail-item', 4); // settings: how the Studio reaches a model
   await wait(600);
-  await js(`[...document.querySelectorAll('.group h2')].find((h) => h.textContent === 'Claude')?.scrollIntoView({ block: 'center' })`);
+  await click('.settings-nav button', 3);
+  await wait(300);
   await shot('studio-settings-dark');
   app.quit();
 }
