@@ -13,7 +13,7 @@ import { SettingsStore, settingsPatchSchema, type Settings } from './settings';
 import { watchFolders, watchTargets } from './watch';
 import { Manager } from './manage/service';
 import { LocalFileStateStore } from './state/store';
-import { runCapture } from './capture';
+import { CAPTURE_DRAFT, runCapture } from './capture';
 import { listClaudeCatalog, listCodexCatalog, localFile, previewLocal } from './explore/catalog';
 import { installPlan, installRequestSchema } from './explore/install';
 import { describeStep } from './manage/actions';
@@ -26,6 +26,8 @@ import { installMenu } from './menu';
 import { isOwnSkill, publishTargetSchema, Publisher } from './publish/service';
 import { GithubAuth } from './github/auth';
 import { GITHUB_APP } from './github/app';
+import { ClaudeKey } from './ai/key';
+import { checkDraft, draftRequestSchema, draftSkill, DraftError, saveRequestSchema, savePlan, STUDIO_MODEL, type StudioPaths } from './studio/create';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 /** The taskbar and window icon (build/, made by `npm run icons`). macOS takes the Dock icon from the app bundle. */
@@ -46,6 +48,8 @@ let appCheckedAt = 0;
 let reviewer: UpdateReviewer;
 let publisher: Publisher;
 let github: GithubAuth;
+let claudeKey: ClaudeKey;
+let drafting: AbortController | null = null;
 let menu: Electron.Menu | null = null;
 const setMenu = (lang: 'vi' | 'en') => {
   menu = installMenu(lang, () => win);
@@ -239,6 +243,46 @@ function registerIpc(): void {
     if (!/\.zip$/i.test(f) || !fs.existsSync(f)) throw new Error('no such zip');
     shell.showItemInFolder(f);
   });
+  // Skill Studio: the key stays in main; the renderer sends what to write and gets the draft back.
+  const studioPaths = (): StudioPaths => ({ home, codexDir: path.join(home, '.codex'), dataDir: dataDir() });
+  ipcMain.handle('ai:key', () => (captureDir ? { set: true, last4: 'demo', saved: true } : claudeKey.state()));
+  ipcMain.handle('ai:setKey', (_e, key: unknown) => claudeKey.set(z.string().max(400).parse(key)));
+  ipcMain.handle('ai:clearKey', () => claudeKey.clear());
+  ipcMain.handle('studio:draft', async (_e, raw: unknown) => {
+    const req = draftRequestSchema.parse(raw);
+    if (captureDir) return CAPTURE_DRAFT; // screenshots: no key, no call
+    const installed = current()
+      .packages.flatMap((p) => (p.kind === 'skill' ? [{ name: p.name, description: p.description }] : p.skills.map((s) => ({ name: s.name, description: s.description }))))
+      .filter((s, i, all) => all.findIndex((x) => x.name === s.name) === i)
+      .slice(0, 300);
+    drafting?.abort();
+    const ac = new AbortController();
+    drafting = ac;
+    try {
+      return await draftSkill(claudeKey.client(), req, installed, ac.signal);
+    } catch (e) {
+      // Short codes the UI translates; the API's own message otherwise.
+      if (e instanceof DraftError || (e instanceof Error && e.message === 'no_key')) throw e;
+      if (ac.signal.aborted) throw new Error('cancelled');
+      throw e;
+    } finally {
+      if (drafting === ac) drafting = null;
+    }
+  });
+  ipcMain.handle('studio:cancel', () => drafting?.abort());
+  ipcMain.handle('studio:check', (_e, skillMd: unknown, files: unknown) =>
+    checkDraft(studioPaths(), z.string().max(200_000).parse(skillMd), saveRequestSchema.shape.files.parse(files)),
+  );
+  ipcMain.handle('studio:save', async (_e, raw: unknown) => {
+    const plan = savePlan(studioPaths(), saveRequestSchema.parse(raw));
+    const first = plan.steps[0];
+    try {
+      return await manager.runPlan(plan); // recorded in History, undo moves it to Rigbox's trash
+    } finally {
+      if (first?.type === 'move') fs.rmSync(path.dirname(first.from), { recursive: true, force: true });
+    }
+  });
+  ipcMain.handle('studio:model', () => STUDIO_MODEL);
   ipcMain.handle('github:account', () => github.account());
   ipcMain.handle('github:signIn', () => github.signIn());
   ipcMain.handle('github:cancel', () => github.cancel());
@@ -363,6 +407,8 @@ app.whenReady().then(() => {
   });
   github = new GithubAuth(path.join(dataDir(), 'github.bin'), (a) => win?.webContents.send('github:account', a));
   void github.init().then(() => win?.webContents.send('github:account', github.account()));
+  claudeKey = new ClaudeKey(path.join(dataDir(), 'claude-key.bin'));
+  void claudeKey.init().then(() => !captureDir && win?.webContents.send('ai:key', claudeKey.state()));
   publisher = new Publisher({
     dataDir: dataDir(),
     github,

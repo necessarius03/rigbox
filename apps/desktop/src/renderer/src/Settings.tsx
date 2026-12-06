@@ -7,6 +7,7 @@ import { CloseIcon, FolderIcon } from './Icons';
 import { inScope } from './Library';
 import githubIcon from './assets/github.svg';
 import { GithubSignIn, useGithub } from './Github';
+import { ClaudeKeyForm, useClaudeKey } from './ClaudeKey';
 
 interface Props {
   settings: AppSettings;
@@ -29,6 +30,7 @@ export function Settings({ settings, appUpdate, library, busy, onChange, onLibra
   const [history, setHistory] = useState<HistoryEntry[]>([]);
   const [updates, setUpdates] = useState<UpdateStatus | null>(null);
   const gh = useGithub();
+  const claude = useClaudeKey();
 
   useEffect(() => {
     void window.api.getDevice().then(setDevice);
@@ -247,14 +249,21 @@ export function Settings({ settings, appUpdate, library, busy, onChange, onLibra
             </div>
           </section>
           <section className="group">
-            <h2>{t('settings.later')}</h2>
+            <h2>{t('settings.ai')}</h2>
             <div className="card">
-              <div className="set-row disabled">
+              <div className="set-row">
                 <div className="label">
                   <span>{t('settings.apiKey')}</span>
                   <span className="hint">{t('settings.apiKeyHint')}</span>
+                  {claude.key && !claude.key.set && <ClaudeKeyForm onSaved={claude.setKey} />}
+                  {claude.key?.set && !claude.key.saved && <span className="hint">{t('ai.notSaved')}</span>}
                 </div>
-                <span className="badge">{t('nav.soon')}</span>
+                {claude.key?.set && (
+                  <>
+                    <span className="value mono">{t('ai.set', { last4: claude.key.last4 })}</span>
+                    <button type="button" className="btn text" onClick={() => void window.api.clearClaudeKey().then(claude.setKey)}>{t('ai.remove')}</button>
+                  </>
+                )}
               </div>
             </div>
           </section>

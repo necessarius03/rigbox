@@ -2,6 +2,12 @@ import type {
   ActionRequest,
   ActionResult,
   CatalogItem,
+  ClaudeKeyState,
+  DraftCheck,
+  DraftFile,
+  DraftRequest,
+  SaveRequest,
+  SkillDraft,
   CatalogPreview,
   FileChange,
   FileContent,
@@ -125,5 +131,16 @@ export interface Api {
   githubRepos(): Promise<GithubRepo[]>;
   /** A fixed page on github.com: install the app, manage it, revoke it, a new repo (prefilled name), a repo. */
   openGithub(page: 'device' | 'install' | 'manage' | 'authorizations' | 'newRepo' | 'repo', arg?: string): Promise<void>;
+  /** The user's Claude API key: whether it is set, never the key. setClaudeKey checks it with Anthropic first. */
+  claudeKey(): Promise<ClaudeKeyState>;
+  setClaudeKey(key: string): Promise<ClaudeKeyState>;
+  clearClaudeKey(): Promise<ClaudeKeyState>;
+  onClaudeKey(cb: (k: ClaudeKeyState) => void): () => void;
+  /** Skill Studio: a draft written by Claude, its check, and saving it as a skill. */
+  studioModel(): Promise<string>;
+  draftSkill(req: DraftRequest): Promise<SkillDraft>;
+  cancelDraft(): Promise<void>;
+  checkDraft(skillMd: string, files: DraftFile[]): Promise<DraftCheck>;
+  saveSkill(req: SaveRequest): Promise<ActionResult>;
   platform: string;
 }

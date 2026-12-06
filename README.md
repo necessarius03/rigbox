@@ -54,7 +54,9 @@ The static scan only matches text patterns. It runs nothing, and a clean result 
 
 **Menu and shortcuts.** The menu button in the title row holds the commands: F5 rescans, Ctrl+O adds a project folder, Ctrl+1 / 2 / 3 open Library, Explore and Publish, and Ctrl+, opens Settings (Cmd on macOS). Ctrl+K searches the Library.
 
-Planned: a Skill Studio to write and improve skills with Claude.
+**Skill Studio.** Write a new skill with Claude, using your own Claude API key (set it once in Settings or on the Studio page). Say what the skill is for and what you would type to the agent when you want it. Claude writes `SKILL.md` (and `references/` files when the detail is long) plus a set of test prompts that should and should not trigger it. You edit the draft, Rigbox checks the name, description and that no key slipped in, and saves it for Claude Code, Codex, or both. The save is in History and can be undone. Sent to Claude: only what you typed and the name and description of the skills you already have, so the new one does not overlap them.
+
+Planned: improving an existing skill with Claude, scored with those test prompts, and version history.
 
 ## Install
 
@@ -121,9 +123,9 @@ SKM_CAPTURE=<output-folder> SKM_HOME=<demo-folder> SKM_SCENARIO=readme npx elect
 ## What it touches on your machine
 
 - **Reads** `~/.claude`, `~/.codex`, `~/.agents/skills` and the project folders you add, to build the list.
-- **Writes** only through the official CLIs (`claude plugin …`, `codex plugin …`, `npx skills …`), plus Codex's `config.toml` to turn plugins on and off (backed up before each change) and links in `~/.claude/skills`. A skill you delete goes to Rigbox's own trash, so it can be put back.
+- **Writes** only through the official CLIs (`claude plugin …`, `codex plugin …`, `npx skills …`), plus Codex's `config.toml` to turn plugins on and off (backed up before each change) and links in `~/.claude/skills`. A skill you save in the Studio is a new folder in `~/.claude/skills`, `~/.codex/skills` or `~/.agents/skills`. A skill you delete goes to Rigbox's own trash, so it can be put back.
 - **Keeps its own data** in `%APPDATA%\Rigbox` (Windows): settings, history, a device id, backups and the trash for undo, and a search index that can be rebuilt at any time.
-- **Network:** it searches and downloads previews from skills.sh, and the CLIs it runs reach their own servers. Update checks ask GitHub for the latest Rigbox release and for the file tree of each repo a skills.sh skill came from (only repo names leave your machine; turn it off in Settings), and Check now also runs `claude plugin marketplace update`. Publishing signs in to GitHub as the Rigbox GitHub App, which can only read and write the contents of the repositories you pick for it. The sign-in is Rigbox's own (a code you type on github.com), kept encrypted with the OS's key store, and removed by Sign out; you can revoke it on GitHub at any time. A publish sends only the checked files of the skill you chose, after you review them. Rigbox sends no telemetry.
+- **Network:** it searches and downloads previews from skills.sh, and the CLIs it runs reach their own servers. Update checks ask GitHub for the latest Rigbox release and for the file tree of each repo a skills.sh skill came from (only repo names leave your machine; turn it off in Settings), and Check now also runs `claude plugin marketplace update`. Publishing signs in to GitHub as the Rigbox GitHub App, which can only read and write the contents of the repositories you pick for it. The sign-in is Rigbox's own (a code you type on github.com), kept encrypted with the OS's key store, and removed by Sign out; you can revoke it on GitHub at any time. A publish sends only the checked files of the skill you chose, after you review them. The Skill Studio calls the Claude API (`api.anthropic.com`) with your own key, which is kept encrypted with the OS's key store and removed by Remove key; each call is billed to your Anthropic account. Rigbox sends no telemetry.
 
 ## Project layout
 

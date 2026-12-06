@@ -1,0 +1,70 @@
+import type { PublishProblem } from './publish';
+
+// Skill Studio (docs/SPEC.md §6.4): writing skills with Claude, through the user's own API key.
+
+/** The user's Claude API key, as the renderer may see it: never the key itself. */
+export interface ClaudeKeyState {
+  set: boolean;
+  /** The last 4 characters, to tell keys apart. */
+  last4: string | null;
+  /** false: the OS has no key store, so the key lasts only until Rigbox closes. */
+  saved: boolean;
+}
+
+/** What you tell the Studio about the skill you want. */
+export interface DraftRequest {
+  /** What the skill is for. */
+  purpose: string;
+  /** Things you would type to the agent when you want it. */
+  examples: string[];
+  /** Anything else: conventions, a sample, a document to follow. */
+  notes: string;
+}
+
+/** A file next to SKILL.md: only references/*.md, which the agent reads when SKILL.md says to. */
+export interface DraftFile {
+  path: string;
+  text: string;
+}
+
+export interface TriggerSet {
+  /** Prompts that should make the agent use the skill. */
+  should: string[];
+  /** Prompts that should not, some close to other installed skills. */
+  shouldNot: string[];
+}
+
+export interface SkillDraft {
+  /** The whole SKILL.md, frontmatter included. */
+  skillMd: string;
+  files: DraftFile[];
+  triggers: TriggerSet;
+  /** Further ideas from the model, shown as notes. */
+  suggestions: string[];
+  model: string;
+  usage: { inputTokens: number; outputTokens: number; usd: number };
+}
+
+/** Where a new skill goes. both: ~/.agents/skills, which Codex reads, with a link for Claude Code. */
+export type StudioTarget = 'claude' | 'codex' | 'both';
+
+export interface DraftCheck {
+  name: string;
+  description: string;
+  problems: PublishProblem[];
+  ok: boolean;
+  /** Where the skill would be saved, for each target; null when the name is not usable yet. */
+  paths: Record<StudioTarget, string> | null;
+  /** Some target already has a skill of this name. */
+  taken: StudioTarget[];
+}
+
+export interface SaveRequest {
+  skillMd: string;
+  files: DraftFile[];
+  triggers: TriggerSet;
+  target: StudioTarget;
+}
+
+/** A references/ file name the Studio writes. */
+export const DRAFT_FILE = /^references\/[A-Za-z0-9][A-Za-z0-9._-]{0,80}\.md$/;
