@@ -36,57 +36,22 @@ The interface is in English and Vietnamese, with light and dark themes.
 
 ## What it does
 
-**Library.** Everything installed for Claude Code and Codex, in one list:
-
-- Claude Code marketplace plugins, Codex plugins, skills installed with [skills.sh](https://skills.sh), skills you wrote yourself, and skills synced from claude.ai (read-only).
-- Skills and plugins installed inside project folders, with their scope.
-- Findings: duplicate copies, skills an agent cannot see, broken links, unreadable files.
-- Turn plugins on and off, update, uninstall, link a skill for Claude Code, move a hand-made skill to the trash. Every change can be undone, and the history is kept.
+- **Library:** every skill and plugin for Claude Code and Codex in one list, project folders included. It points out duplicates, skills an agent cannot see and broken links, and lets you turn plugins on and off, update and uninstall. Every change can be undone.
+- **Explore:** the plugins in your marketplaces and a search of [skills.sh](https://skills.sh). Paste `owner/repo` to list the skills in any GitHub repository.
+- **Review before installing or updating:** every file, a static scan for risky patterns linked to the line, the skills.sh audits, and the exact command that will run. An update shows the diff of what changed.
+- **Skill Studio:** write a new skill with the Claude Code or Codex you already have (or your own API key), with test prompts. Improve it with AI and see the prompts scored before and after.
+- **Publish:** check a skill you wrote and put it on GitHub in one reviewed commit, so anyone can `npx skills add` it, or export a .zip for claude.ai.
+- **Updates:** a daily check for newer versions, and a bell for what needs you.
 
 ![The Library: every skill and plugin for Claude Code and Codex, with a detail panel](docs/screenshots/library.png)
 
-![A skill that Claude Code cannot see, with a one-click fix, in the dark theme](docs/screenshots/library-dark.png)
-
-**Explore.** Plugins from the marketplaces you have added to Claude Code and Codex, and a search of skills.sh. If you already know the repository, paste `owner/repo` or its GitHub link into the skills.sh search to list the skills in it, including ones the search does not surface or skills.sh has not seen yet.
-
-![Explore: a marketplace's plugins with a preview of the one selected](docs/screenshots/explore.png)
-
-**Review before installing.** Before anything is installed you see:
-
-- every file in the package, with line numbers;
-- a static scan for risky patterns (piping a download into a shell, reading secrets, recursive deletes, hooks that run on their own, instructions aimed at the agent), with each finding linked to its line;
-- the security audits skills.sh publishes, when there are any;
-- the exact command that will run, and the scope (your user, or one project).
-
 ![The review before installing: files, the lines the scan flagged, and the command that will run](docs/screenshots/install-review.png)
-
-The static scan only matches text patterns. It runs nothing, and a clean result does not mean a package is safe. Read what you install.
-
-**Know when there is a newer version.** Once a day (or when you press Check now in Settings) Rigbox compares what you installed with the source: a plugin's version or commit against its marketplace, and a skills.sh skill's folder against the same folder on GitHub. Packages with something newer get an Update tag and their own tab in the Library, and Update all walks through them one by one.
-
-**Review before updating.** A package that was clean when you installed it can add a script or a hook later. Before an update runs you see which files it adds, changes or removes, each as a diff, and what the static scan finds that the installed version did not have. Then the agent's own update command runs.
-
-**Publish your own skills.** The Publish page lists the skills you wrote. Each is checked first: a kebab-case name that matches its folder, a description, no secret files or keys, a reasonable size. To put one on GitHub, sign in once with the Rigbox GitHub App (you type a short code on github.com, and pick the repositories it may write to). Rigbox then shows every file the commit will add, change or remove (the skill under `skills/<name>`, a README, and a Claude Code marketplace if you want one), tries the result with `npx skills add --list` and `claude plugin validate`, and makes one commit through the GitHub API. Afterwards anyone can install it with `npx skills add <you>/<repo>`. Publishing again to the same repository replaces only that skill's folder, and each publish is kept in History. A skill can also be saved as a .zip to upload to claude.ai, with no sign-in.
-
-![Publish: a skill you wrote, its check, and where it can go](docs/screenshots/publish.png)
-
-**Notifications.** The bell in the title row gathers what needs you: Rigbox updates and package updates first, then findings such as a skill an agent cannot see. Click one to jump to it.
-
-![The bell: an update and a finding, each a click away](docs/screenshots/notifications.png)
-
-**Menu and shortcuts.** The menu button in the title row holds the commands: F5 rescans, Ctrl+O adds a project folder, Ctrl+1 / 2 / 3 open Library, Explore and Publish, and Ctrl+, opens Settings (Cmd on macOS). Ctrl+K searches the Library.
-
-**Skill Studio.** Write a new skill with an agent you already have. Pick how in Settings > Skill Studio: Claude Code (`claude -p`, the default) or Codex (`codex exec`), each on your own sign-in so there is no API key to set up and it counts against your Claude or ChatGPT plan, or your own Claude API key. The CLI runs in an empty temporary folder with none of your settings, hooks or MCP servers and no saved session: Claude Code with no tools at all, Codex in its read-only sandbox, so either can only write text. Say what the skill is for and what you would type to the agent when you want it. Claude writes `SKILL.md` (and `references/` files when the detail is long) plus a set of test prompts that should and should not trigger it. You edit the draft, Rigbox checks the name, description and that no key slipped in, and saves it for Claude Code, Codex, or both. The save is in History and can be undone. A skill you already have opens in the Studio from the Library: one you made (Edit in Studio) is saved over its own folder, with the old version kept whole in Rigbox's trash for undo, and any files the Studio does not edit (scripts, assets) left as they are; one installed from elsewhere (Copy to Studio) opens as a copy to save as a new skill, since an update would overwrite edits to the original. Sent to the model: only what you typed and the name and description of the skills you already have, so the new one does not overlap them.
-
-A skill you make gets a version in its frontmatter (`metadata.version`, 1.0.0 when first saved), and each save of an edit counts it up by one patch, unless you set the version yourself. The Library and the Studio show it.
 
 ![Skill Studio: a new skill's SKILL.md in the editor, its files, and the test prompts beside it](docs/screenshots/studio.png)
 
-**Improve with AI.** In the Studio's editor, say what should change (or pick a preset, such as making the description fit the test prompts). The model proposes a revision with a reason for each change, shown as a diff, and the test prompts are scored before and after: the model is asked, for each prompt, which installed skill an agent would pick, judging only from names and descriptions. Nothing changes until you apply the proposal, and nothing is written until you save, so the usual undo still works. Sent to the model: the skill's `SKILL.md`, its `references/` files, its test prompts, what you asked, and (for the score) the name and description of the skills you already have.
+The static scan only matches text patterns. It runs nothing, and a clean result does not mean a package is safe. Read what you install.
 
-![Improve with AI: the proposed change as a diff, the test prompts scored before and after, and a reason for each change](docs/screenshots/studio-improve.png)
-
-The score is the model's judgement of which skill an agent would pick, not a run of the agent itself, so read it as a guide.
+More on each part, with screenshots: [the guide](docs/guide.md).
 
 ## Install
 
@@ -129,22 +94,9 @@ The macOS builds are made by CI and have had little testing on a real Mac. If so
 
 ### Check your download
 
-Get Rigbox only from this repository's [Releases](https://github.com/necessarius03/rigbox/releases) page. A copy from anywhere else may have been changed. Each release since 0.0.6 lists the SHA-256 of every installer in `SHA256SUMS.txt`, and GitHub records which workflow run built it:
-
-```sh
-# Windows (PowerShell): compare with the line for this file in SHA256SUMS.txt
-Get-FileHash .\Rigbox-<version>-win-x64.exe -Algorithm SHA256
-# macOS / Linux
-shasum -a 256 Rigbox-<version>-*.dmg   # or sha256sum on Linux
-# Any system with the GitHub CLI: proves the file was built by this repository's release workflow
-gh attestation verify Rigbox-<version>-win-x64.exe --repo necessarius03/rigbox
-```
-
-The packaged app also refuses to start if its code was edited after the build: the executable holds a hash of `app.asar` and checks it on every launch (Windows and macOS), and it cannot be used as a plain Node.js runtime or opened for a debugger. Until the builds are code-signed, someone could still replace the executable itself, which is why the checks above matter.
+Get Rigbox only from this repository's [Releases](https://github.com/necessarius03/rigbox/releases) page. Each release lists the SHA-256 of every installer, and GitHub records which workflow built it: see [how to check](docs/verify.md).
 
 Rigbox checks for a new release once a day. Turn that off in Settings > General if you prefer.
-
-Each push to `main` and each pull request also builds installers, kept for 7 days under the **Artifacts** of that run in the Actions tab.
 
 ## Run from source
 
@@ -165,27 +117,15 @@ Other scripts:
 | `npm run dist -w @rigbox/desktop` | Build an installer for the current system into `apps/desktop/dist` |
 | `npm run icons -w @rigbox/desktop` | Regenerate the app icons from `apps/desktop/build/icon.svg` |
 
-To regenerate the screenshots in `docs/screenshots`, build a demo home and run the capture scenario from `apps/desktop`:
-
-```sh
-node scripts/demo-home.cjs <demo-folder>
-npx electron-vite build --mode development
-SKM_CAPTURE=<output-folder> SKM_HOME=<demo-folder> SKM_SCENARIO=readme npx electron .
-```
-
-The demo at the top is the `demo` scenario turned into a GIF, framed as a Windows 11 window (needs Python with Pillow; `SKM_DEMO_LOOK=mac` and `mac` as the last argument give the macOS look instead):
-
-```sh
-SKM_CAPTURE=<output-folder> SKM_HOME=<demo-folder> SKM_SCENARIO=demo npx electron .
-python scripts/demo-gif.py <output-folder> ../../docs/demo.gif 1100 win
-```
+Screenshots, the demo GIF and CI builds: [development notes](docs/development.md).
 
 ## What it touches on your machine
 
-- **Reads** `~/.claude`, `~/.codex`, `~/.agents/skills` and the project folders you add, to build the list.
-- **Writes** only through the official CLIs (`claude plugin …`, `codex plugin …`, `npx skills …`), plus Codex's `config.toml` to turn plugins on and off (backed up before each change) and links in `~/.claude/skills`. A skill you save in the Studio is a new folder in `~/.claude/skills`, `~/.codex/skills` or `~/.agents/skills`. A skill you delete goes to Rigbox's own trash, so it can be put back.
-- **Keeps its own data** in `%APPDATA%\Rigbox` (Windows): settings, history, a device id, backups and the trash for undo, and a search index that can be rebuilt at any time.
-- **Network:** it searches and downloads previews from skills.sh, and the CLIs it runs reach their own servers. Update checks ask GitHub for the latest Rigbox release and for the file tree of each repo a skills.sh skill came from (only repo names leave your machine; turn it off in Settings), and Check now also runs `claude plugin marketplace update`. Publishing signs in to GitHub as the Rigbox GitHub App, which can only read and write the contents of the repositories you pick for it. The sign-in is Rigbox's own (a code you type on github.com), kept encrypted with the OS's key store, and removed by Sign out; you can revoke it on GitHub at any time. A publish sends only the checked files of the skill you chose, after you review them. The Skill Studio reaches the model through your installed Claude Code or Codex (on your own login, which Rigbox never reads), or, if you choose API key, calls the Claude API (`api.anthropic.com`) with your own key, which is kept encrypted with the OS's key store and removed by Remove key; each such call is billed to your Anthropic account. Rigbox sends no telemetry.
+- **Reads** `~/.claude`, `~/.codex`, `~/.agents/skills` and the project folders you add.
+- **Writes** only through the official CLIs (`claude plugin`, `codex plugin`, `npx skills`), plus Codex's `config.toml` (backed up first) and links in `~/.claude/skills`. A deleted skill goes to Rigbox's own trash.
+- **Network:** skills.sh, GitHub (update checks, and publishing to the repositories you pick), and the model through your own Claude Code, Codex or API key. No telemetry.
+
+The details, including where its data lives and how the GitHub sign-in and API key are stored: [privacy](docs/privacy.md).
 
 ## Project layout
 
