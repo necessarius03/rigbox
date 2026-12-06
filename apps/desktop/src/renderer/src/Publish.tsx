@@ -328,20 +328,34 @@ function PublishReview({ p, target, onClose, onDone }: { p: InstalledPackage; ta
     setPhase('done');
   };
 
-  const fileButton = (f: FileEntry, label: string, nested: boolean) => (
-    <button key={f.path} type="button" className={`mono${nested ? ' nested' : ''}`} aria-current={file === f.path} title={f.path} onClick={() => setFile(f.path)}>
+  const fileButton = (f: FileEntry, depth: number) => (
+    <button key={f.path} type="button" className="mono" style={{ paddingLeft: 8 + depth * 14 }} aria-current={file === f.path} title={`${f.path} · ${t(`publish.change.${f.change}`)}`} onClick={() => setFile(f.path)}>
       <span className="name">
         <FileIcon path={f.path} />
-        <span className={`base${f.change === 'remove' ? ' struck' : ''}`}>{label}</span>
-        {!nested && f.path.includes('/') && <span className="dir">{f.path.slice(0, f.path.lastIndexOf('/'))}</span>}
+        <span className={`base${f.change === 'remove' ? ' struck' : ''}`}>{f.path.slice(f.path.lastIndexOf('/') + 1)}</span>
       </span>
       {f.change === 'add' || f.change === 'change' || f.change === 'remove' ? (
-        <span className={`fmark ${MARK_CLASS[f.change]}`} title={t(`publish.change.${f.change}`)}>{MARK[f.change]}</span>
+        <span className={`fmark ${MARK_CLASS[f.change]}`}>{MARK[f.change]}</span>
       ) : (
-        <span className="meta small">{t(`publish.change.${f.change}`)}</span>
+        <span className="fstate">{t(`publish.change.${f.change}`)}</span>
       )}
     </button>
   );
+
+  // Every file the commit touches as one tree: each folder once, indented under the nearest folder above it.
+  const treeRows = useMemo(() => {
+    const files = [...generated, ...skill];
+    const dirOf = (p: string) => (p.includes('/') ? p.slice(0, p.lastIndexOf('/')) : '');
+    const dirs = [...new Set(files.map((f) => dirOf(f.path)))].sort((a, b) => (a === '' ? -1 : b === '' ? 1 : a.localeCompare(b)));
+    const parent = (d: string) => dirs.filter((x) => x && d.startsWith(`${x}/`)).sort((a, b) => b.length - a.length)[0];
+    const depth = (d: string): number => (d === '' ? 0 : parent(d) ? depth(parent(d)!) + 1 : 0);
+    return dirs.map((d) => ({
+      dir: d,
+      label: d && parent(d) ? d.slice(parent(d)!.length + 1) : d,
+      depth: depth(d),
+      files: files.filter((f) => dirOf(f.path) === d).sort((a, b) => a.path.localeCompare(b.path)),
+    }));
+  }, [generated, skill]);
 
   return (
     <div className="review-scrim">
@@ -367,16 +381,18 @@ function PublishReview({ p, target, onClose, onDone }: { p: InstalledPackage; ta
           <nav className="review-files" aria-label={t('review.files')}>
             <div className="head">{t('publish.repoFiles')}</div>
             {!preview && !error && <SkeletonRows n={6} />}
-            {generated.map((f) => fileButton(f, f.path.slice(f.path.lastIndexOf('/') + 1), false))}
-            {preview && (
-              <div className="folder">
-                <div className="dir-head mono" title={preview.folder}>
-                  <FolderIcon />
-                  <span>{preview.folder}/</span>
+            {preview &&
+              treeRows.map((r) => (
+                <div key={r.dir || '.'} className="folder">
+                  {r.dir && (
+                    <div className="dir-head mono" style={{ paddingLeft: 8 + r.depth * 14 }} title={r.dir}>
+                      <FolderIcon />
+                      <span>{r.label}/</span>
+                    </div>
+                  )}
+                  {r.files.map((f) => fileButton(f, r.dir ? r.depth + 1 : 0))}
                 </div>
-                {skill.map((f) => fileButton(f, f.path.slice(preview.folder.length + 1), true))}
-              </div>
-            )}
+              ))}
           </nav>
 
           <section className="review-code" aria-label={t('review.content')}>

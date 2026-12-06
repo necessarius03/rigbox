@@ -416,6 +416,15 @@ async function publishScenario(
   await wait(1200);
   await js(`document.documentElement.className = 't-dark'`);
   await shot('p5-dark');
+  if (process.env.SKM_GH_REPOS) {
+    // Signed in (stub): open the review. It only previews; the publish button is never pressed.
+    await js(`document.documentElement.className = 't-light'`);
+    await pick('release-notes');
+    await wait(1500);
+    await js(`document.querySelector('.btn.primary.wide')?.click()`);
+    await wait(2500);
+    await shot('p6-review');
+  }
   app.quit();
 }
 

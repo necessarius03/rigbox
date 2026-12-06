@@ -23,9 +23,10 @@
 }
 
 * { box-sizing: border-box; }
+:root { --sans: -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Inter Variable', Inter, 'Segoe UI Variable Text', 'Segoe UI', system-ui, sans-serif; }
 html, body, #root { height: 100%; margin: 0; }
 body {
-  font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Inter Variable', Inter, 'Segoe UI Variable Text', 'Segoe UI', system-ui, sans-serif;
+  font-family: var(--sans);
   font-size: 14px; color: var(--ink); background: var(--bg);
   -webkit-font-smoothing: antialiased; overflow: hidden;
 }
@@ -713,3 +714,4 @@ h1 { margin: 0; font-size: 30px; font-weight: 700; letter-spacing: -.022em; }
 .gh-field-head > span { flex: 1; color: var(--muted2); font-weight: 500; }
 .gh-field-head .link.plain { font-size: 12px; }
 .gh-field .select { max-width: none; width: 100%; }
+.review-files .fstate { flex: none; font-family: var(--sans, inherit); font-size: 11px; color: var(--muted); white-space: nowrap; }
