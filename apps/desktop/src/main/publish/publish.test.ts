@@ -37,15 +37,17 @@ describe('checkSkill', () => {
 
   it('wants a kebab-case name that matches the folder, and a description', () => {
     expect(codes(skill('PdfTools', { 'SKILL.md': md('name: PdfTools') }))).toEqual(['error:name_format', 'error:no_description']);
-    expect(codes(skill('pdf', { 'SKILL.md': md('name: pdf-tools\ndescription: x') }))).toEqual(['error:name_folder']);
+    expect(codes(skill('pdf', { 'SKILL.md': md('name: pdf-tools\ndescription: Fill PDF forms. Use when the user has a PDF.') }))).toEqual(['error:name_folder']);
     expect(codes(skill('pdf', { 'SKILL.md': '# no frontmatter' }))).toEqual(['error:no_frontmatter']);
     expect(codes(skill('pdf', { 'README.md': 'x' }))).toEqual(['error:no_skill_md']);
-    expect(codes(skill('claude-helper', { 'SKILL.md': md('name: claude-helper\ndescription: x') }))).toEqual(['warn:name_reserved']);
+    expect(codes(skill('claude-helper', { 'SKILL.md': md('name: claude-helper\ndescription: Fill PDF forms. Use when the user has a PDF.') }))).toEqual(['warn:name_reserved']);
+    // A few words say little about when to use the skill: a warning, not a block.
+    expect(codes(skill('pdf', { 'SKILL.md': md('name: pdf\ndescription: Formats SQL.') }))).toEqual(['warn:description_short']);
   });
 
   it('blocks secret files and keys in text, but not templates', () => {
     const dir = skill('s', {
-      'SKILL.md': md('name: s\ndescription: x'),
+      'SKILL.md': md('name: s\ndescription: Fill PDF forms. Use when the user has a PDF.'),
       '.env': 'TOKEN=1',
       '.env.example': 'TOKEN=',
       'ref/notes.md': `use key sk-ant-api03-${'a'.repeat(40)} here`,
@@ -59,7 +61,7 @@ describe('checkSkill', () => {
   });
 
   it('leaves out .git and node_modules, saying so for node_modules', () => {
-    const dir = skill('s', { 'SKILL.md': md('name: s\ndescription: x'), '.git/HEAD': 'x', 'node_modules/a/index.js': 'x' });
+    const dir = skill('s', { 'SKILL.md': md('name: s\ndescription: Fill PDF forms. Use when the user has a PDF.'), '.git/HEAD': 'x', 'node_modules/a/index.js': 'x' });
     const c = checkSkill('k', dir);
     expect(c.files.map((f) => f.path)).toEqual(['SKILL.md']);
     expect(c.problems).toEqual([{ level: 'warn', code: 'skipped', params: { file: 'node_modules' } }]);
