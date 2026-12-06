@@ -178,9 +178,9 @@ h1 { margin: 0; font-size: 30px; font-weight: 700; letter-spacing: -.022em; }
 .f-actions button:hover:not(:disabled) { color: var(--ink); text-decoration: underline; text-underline-offset: 2px; }
 .f-actions button.strong { color: var(--accent); font-weight: 600; }
 .f-actions button.strong:hover:not(:disabled) { color: var(--accent-hover); }
-.skill-list { display: flex; flex-direction: column; gap: 10px; padding-top: 14px; border-top: 1px solid rgba(var(--line), .08); }
-.skill-list h3 { margin: 0; font-size: 12px; font-weight: 600; color: var(--muted); }
-.skill-list div { display: flex; flex-direction: column; gap: 2px; }
+.skill-list { display: flex; flex-direction: column; gap: 12px; padding-top: 14px; border-top: 1px solid rgba(var(--line), .08); }
+.skill-list h3 { margin: 0 0 2px; font-size: 12px; font-weight: 600; color: var(--muted); }
+.skill-list div { display: flex; flex-direction: column; gap: 4px; }
 .skill-list b { font-weight: 500; font-size: 13px; }
 .skill-list span { font-size: 12px; color: var(--muted2); line-height: 1.45; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
 .detail-empty { color: var(--muted); text-align: center; padding: 40px 10px; }
@@ -622,12 +622,12 @@ h1 { margin: 0; font-size: 30px; font-weight: 700; letter-spacing: -.022em; }
 .studio-side h3 { margin: 0; font-size: 14px; font-weight: 600; }
 .studio-side .side-title .meta { margin: 0; font-size: 11px; }
 .score-tiles { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
-.score-tiles .tile { background: var(--sunk); border: 1px solid rgba(var(--line), .06); border-radius: 8px; padding: 12px; display: flex; flex-direction: column; gap: 6px; }
+.score-tiles .tile { background: var(--sunk); border: 1px solid rgba(var(--line), .06); border-radius: 8px; padding: 12px; display: flex; flex-direction: column; justify-content: space-between; gap: 6px; }
 .score-tiles .tile span { font-size: 12px; color: var(--muted); line-height: 1.3; }
 .score-tiles .tile b { font-size: 24px; font-weight: 600; letter-spacing: -.02em; }
 .studio-side .cases { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; }
 .studio-side .cases li { display: flex; gap: 10px; align-items: flex-start; padding: 9px 0; border-top: 1px solid rgba(var(--line), .06); font-size: 13px; line-height: 1.45; }
-.studio-side .badge { flex: none; font-family: 'SF Mono', ui-monospace, 'JetBrains Mono', monospace; font-size: 10.5px; font-weight: 500; border-radius: 6px; padding: 2px 6px; margin-top: 1px; white-space: nowrap; }
+.studio-side .badge { flex: none; min-width: 52px; text-align: center; box-sizing: border-box; font-family: 'SF Mono', ui-monospace, 'JetBrains Mono', monospace; font-size: 10.5px; font-weight: 500; border-radius: 6px; padding: 2px 6px; margin-top: 1px; white-space: nowrap; }
 .studio-side .badge.yes { color: var(--ok-ink); background: rgba(var(--acc), .12); }
 .studio-side .badge.no { color: var(--info-ink); background: rgba(var(--info), .14); }
 .studio-side .foot { margin: 0; line-height: 1.5; }
