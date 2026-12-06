@@ -68,7 +68,10 @@ export function runRules(input: RuleInput): Finding[] {
     if (p.readOnly) continue; // nothing the user can fix
     for (const s of p.skills) {
       if (s.description.length < WEAK_DESCRIPTION_CHARS) {
-        out.push(finding('weak_description', 'info', [p.key], { skill: s.name, length: String(s.description.length) }, `${p.key}|${s.name}`));
+        // In a plugin, the skill is named: the plugin's own description is a different text.
+        const params: Record<string, string> = { skill: s.name, length: String(s.description.length) };
+        if (p.kind === 'plugin') params.inPlugin = 'true';
+        out.push(finding('weak_description', 'info', [p.key], params, `${p.key}|${s.name}`));
       }
     }
   }

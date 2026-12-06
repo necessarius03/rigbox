@@ -57,5 +57,6 @@ export function findingShort(t: TFunction, f: Finding): string {
   if (f.kind === 'outdated') return f.params.latest ? t('findingShort.outdated', f.params) : t('findingShort.outdated_github', f.params);
   if (f.kind === 'duplicate') return t('findingShort.duplicate', { count: f.targets.length });
   if (f.kind === 'orphan_plugin') return t(`findingShort.orphan_plugin_${f.params.reason}`);
+  if (f.kind === 'weak_description' && f.params.inPlugin) return t('findingShort.weak_description_skill', f.params);
   return t(`findingShort.${f.kind}`, f.params);
 }
