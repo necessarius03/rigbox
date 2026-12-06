@@ -169,7 +169,7 @@ export function App() {
             }}
           />
         )}
-        {page === 'explore' && <Explore library={library} onUndo={actions.undo} />}
+        {page === 'explore' && <Explore library={library} onUndo={actions.undo} onOpenInLibrary={(key) => focusOn({ key })} />}
         {page === 'publish' && <Publish library={library} />}
         {studioOpened && <Studio onUndo={actions.undo} hidden={page !== 'studio'} onSettings={() => setSettingsAt('studio')} open={studioSkill} />}
       </main>
