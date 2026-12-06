@@ -259,7 +259,7 @@ function registerIpc(): void {
   });
   ipcMain.handle('studio:draft', async (_e, raw: unknown) => {
     const req = draftRequestSchema.parse(raw);
-    if (captureDir) return CAPTURE_DRAFT; // screenshots: no key, no call
+    if (captureDir) return new Promise((r) => setTimeout(() => r(CAPTURE_DRAFT), 1500)); // screenshots: no call, a short wait
     const installed = current()
       .packages.flatMap((p) => (p.kind === 'skill' ? [{ name: p.name, description: p.description }] : p.skills.map((s) => ({ name: s.name, description: s.description }))))
       .filter((s, i, all) => all.findIndex((x) => x.name === s.name) === i)

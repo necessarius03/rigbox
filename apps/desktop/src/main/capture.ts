@@ -432,7 +432,9 @@ async function studioScenario(
   await type(1, 'update the changelog\nadd a changelog entry for this fix');
   await shot('studio-form');
   await click('.studio-form .btn.primary');
-  await wait(1200);
+  await wait(300);
+  await shot('studio-writing'); // the capture draft takes a moment, to show the wait
+  await wait(2000);
   await shot('studio-draft');
   await click('.studio-tabs button', 2);
   await shot('studio-triggers');

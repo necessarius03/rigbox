@@ -525,7 +525,8 @@ h1 { margin: 0; font-size: 30px; font-weight: 700; letter-spacing: -.022em; }
 @keyframes spin { to { transform: rotate(360deg); } }
 .loading { height: 100%; min-height: 200px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; color: var(--muted); font-size: 13px; text-align: center; padding: 24px; }
 .loading .spinner { width: 24px; height: 24px; border-width: 2.5px; }
-.loading-inline { display: inline-flex; align-items: center; gap: 8px; }
+.loading-inline { display: inline-flex; align-items: center; gap: 8px; color: var(--muted); font-size: 13px; }
+.studio-actions { align-items: center; gap: 12px; }
 .skeleton-rows { display: flex; flex-direction: column; gap: 12px; padding: 8px; }
 .skeleton-rows.code { gap: 9px; padding: 4px 0; }
 .skeleton-rows .skeleton { display: block; }
