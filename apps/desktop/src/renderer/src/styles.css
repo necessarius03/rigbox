@@ -667,3 +667,6 @@ h1 { margin: 0; font-size: 30px; font-weight: 700; letter-spacing: -.022em; }
 .studio-via { display: flex; align-items: center; gap: 10px; font-size: 13px; }
 .studio-via .via { font-weight: 600; }
 .studio-via .link { font-size: 13px; }
+.pane-sub { margin: 8px 0 -6px; font-size: 12px; font-weight: 600; letter-spacing: .02em; text-transform: uppercase; color: var(--muted); }
+.set-row.soon .label > span:first-child { display: flex; align-items: center; gap: 8px; color: var(--muted2); }
+.set-row.soon .tag { background: rgba(var(--line), .08); color: var(--muted2); }
