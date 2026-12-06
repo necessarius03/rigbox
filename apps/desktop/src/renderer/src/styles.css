@@ -595,6 +595,10 @@ h1 { margin: 0; font-size: 30px; font-weight: 700; letter-spacing: -.022em; }
 
 .studio-head .studio-path { display: flex; align-items: center; gap: 8px; font-size: 12px; color: var(--muted); min-width: 0; }
 .studio-head .studio-path .mono { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cut-start { direction: rtl; text-align: left; }
+.cut-start > span { unicode-bidi: plaintext; }
+/* A scrolling card: the scrollbar stays clear of its rounded corners. */
+.studio-side::-webkit-scrollbar-track, .studio-form::-webkit-scrollbar-track { margin: 14px 0; }
 .studio-head .studio-path img { flex: none; }
 .studio-head h1 { margin-top: 6px; overflow-wrap: anywhere; }
 .studio-suggest { margin: 0; font-size: 13px; line-height: 1.5; color: var(--ink3); }
@@ -614,7 +618,10 @@ h1 { margin: 0; font-size: 30px; font-weight: 700; letter-spacing: -.022em; }
 
 /* Studio draft, after the Skill Studio mockup: header, file tabs, the file card and the test-prompt card */
 .page > .studio-cols { flex: 1; min-height: 0; }
-.studio-head .studio-state { margin: 0 4px 12px 0; }
+/* The title takes the room; the state and the buttons sit together at the right, 10px apart. */
+.page-head.studio-head { column-gap: 10px; }
+.studio-head > div:first-child { margin-right: 22px; }
+.studio-head .studio-state { margin: 0 6px 12px 0; }
 .studio-head .studio-target { min-width: 200px; }
 .studio-head .btn { height: 40px; }
 .studio-cols { display: flex; gap: 20px; align-items: stretch; min-height: 0; }
@@ -650,7 +657,7 @@ h1 { margin: 0; font-size: 30px; font-weight: 700; letter-spacing: -.022em; }
 .studio-side .foot { margin: 0; line-height: 1.5; }
 .studio-side .side-section { border-top: 1px solid rgba(var(--line), .08); padding-top: 14px; display: flex; flex-direction: column; gap: 8px; }
 .studio-side .trigger-edit { padding: 0; overflow: visible; min-height: auto; }
-.studio-head .studio-target .select { height: 40px; }
+.studio-head .studio-target .select { height: 40px; width: 100%; max-width: none; }
 .studio-side > * { flex: none; }
 /* Write while Claude is writing: the button keeps its place, with a spinner in it */
 .studio-actions .btn.primary { display: inline-flex; align-items: center; gap: 8px; }

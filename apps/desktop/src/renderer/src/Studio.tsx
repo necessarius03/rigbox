@@ -456,7 +456,11 @@ function DraftEditor({
       <header className="page-head studio-head">
         <div>
           <div className="studio-path">
-            <span className="mono">{inPlace ? inPlace.path : check?.paths ? check.paths[target] : t('nav.studio')}</span>
+            {(() => {
+              const where = inPlace ? inPlace.path : check?.paths ? check.paths[target] : t('nav.studio');
+              // Cut from the front when it does not fit: the skill's own folder, at the end, stays in view.
+              return <span className="mono cut-start" title={where}><span dir="ltr">{where}</span></span>;
+            })()}
             {!inPlace && agents.map((a) => (
               <img key={a} src={AGENT_ICON[a].src} alt={AGENT_ICON[a].label} className={AGENT_ICON[a].ink ? 'ink' : undefined} width={15} height={15} />
             ))}
