@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useRef, useState, type ReactElement } from 'react';
 import { useTranslation } from 'react-i18next';
 import { DESTRUCTIVE, type ActionRequest, type HistoryEntry } from '@rigbox/shared';
+import { CheckIcon } from './Icons';
+import { Spinner } from './Loading';
 
 export type RunAction = (req: ActionRequest, name: string) => void;
 
@@ -127,17 +129,23 @@ export function useActionRunner(): { run: RunAction; busy: boolean; undo(id: str
       )}
 
       {(toast || busy) && !confirm && (
-        <div className="toast" role="status">
+        // A card that slides in from the right; the bar along its foot runs down until it closes itself.
+        <div className="toast" role="status" key={busy ? 'busy' : toast?.entry.id}>
           {busy ? (
-            <span>{t('action.running')}</span>
+            <>
+              <span className="toast-ic busy"><Spinner /></span>
+              <span className="toast-msg">{t('action.running')}</span>
+            </>
           ) : (
             toast && (
               <>
-                <span>{t(`action.done.${toast.entry.kind}`, { name: toast.entry.name })}</span>
+                <span className="toast-ic ok"><CheckIcon /></span>
+                <span className="toast-msg">{t(`action.done.${toast.entry.kind}`, { name: toast.entry.name })}</span>
                 {toast.entry.undoable && (
                   <button type="button" className="toast-btn" onClick={() => void undo(toast.entry.id)}>{t('action.undo')}</button>
                 )}
                 <button type="button" className="toast-x" aria-label={t('action.close')} onClick={() => setToast(null)}>×</button>
+                <span className="toast-timer" aria-hidden />
               </>
             )
           )}

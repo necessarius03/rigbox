@@ -441,13 +441,28 @@ export function CommandLines({ lines }: { lines: string[] }) {
     <>
       {lines.map((l, i) => (
         <div key={i}>
-          {l.split(' ').map((w, j) => (
+          {flagGroups(l).map((w, j) => (
             <span key={j} className="nw">{j > 0 ? ' ' : ''}{w}</span>
           ))}
         </div>
       ))}
     </>
   );
+}
+
+/** The words of a command, with each option kept beside its value ("--scope user"), so a line never breaks between them. */
+export function flagGroups(line: string): string[] {
+  const words = line.split(' ');
+  const out: string[] = [];
+  for (let i = 0; i < words.length; i++) {
+    const w = words[i]!;
+    const next = words[i + 1];
+    if (/^--?[A-Za-z]/.test(w) && !w.includes('=') && next !== undefined && !next.startsWith('-')) {
+      out.push(`${w} ${next}`);
+      i++;
+    } else out.push(w);
+  }
+  return out;
 }
 
 const BINARY = /\.(exe|dll|so|dylib|bin|node|wasm|jar|pyc|class)$/i;
