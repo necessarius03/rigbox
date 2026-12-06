@@ -427,7 +427,7 @@ function createWindow(): void {
     backgroundColor: dark ? '#1e1e1e' : '#ffffff',
     titleBarStyle: 'hidden',
     // macOS: the traffic lights centred in the 40px title row, over the 72px rail.
-    ...(process.platform === 'darwin' ? { trafficLightPosition: { x: 10, y: 14 } } : { titleBarOverlay: { color: TITLEBAR[dark ? 'dark' : 'light'].color, symbolColor: TITLEBAR[dark ? 'dark' : 'light'].symbolColor, height: 40 } }),
+    ...(process.platform === 'darwin' ? { trafficLightPosition: { x: 16, y: 14 } } : { titleBarOverlay: { color: TITLEBAR[dark ? 'dark' : 'light'].color, symbolColor: TITLEBAR[dark ? 'dark' : 'light'].symbolColor, height: 40 } }),
     webPreferences: {
       preload: path.join(here, '../preload/index.cjs'),
       sandbox: true,

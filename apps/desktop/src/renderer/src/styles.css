@@ -504,6 +504,11 @@ h1 { margin: 0; font-size: 30px; font-weight: 700; letter-spacing: -.022em; }
   height: 40px; flex: none; display: flex; align-items: center; gap: 4px; margin: 0 -32px 4px; padding: 0 12px 0 16px;
   position: relative; z-index: 15; -webkit-app-region: drag;
 }
+/* macOS: the top row is one title bar across the whole window, the traffic lights at its left;
+   the rail's panel starts below it rather than squeezing the lights into a 72px column. */
+.p-mac .rail { background: linear-gradient(var(--bg) 0 40px, var(--side) 40px); border-right: 0; }
+.p-mac .rail::after { content: ''; position: absolute; top: 40px; bottom: 0; right: 0; width: .5px; background: rgba(var(--line), .16); pointer-events: none; }
+.p-mac .rail-top { margin-bottom: 8px; }
 .p-win .topbar, .p-linux .topbar { padding-right: calc(100vw - env(titlebar-area-x, 0px) - env(titlebar-area-width, calc(100vw - 138px)) + 8px); }
 .tb-btn {
   position: relative; width: 32px; height: 28px; display: grid; place-items: center; border: 0; border-radius: 7px;

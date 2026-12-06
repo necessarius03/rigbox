@@ -150,11 +150,11 @@ npx electron-vite build --mode development
 SKM_CAPTURE=<output-folder> SKM_HOME=<demo-folder> SKM_SCENARIO=readme npx electron .
 ```
 
-The demo at the top is the `demo` scenario turned into a GIF (needs Python with Pillow):
+The demo at the top is the `demo` scenario turned into a GIF, framed as a Windows 11 window (needs Python with Pillow; `SKM_DEMO_LOOK=mac` and `mac` as the last argument give the macOS look instead):
 
 ```sh
 SKM_CAPTURE=<output-folder> SKM_HOME=<demo-folder> SKM_SCENARIO=demo npx electron .
-python scripts/demo-gif.py <output-folder> ../../docs/demo.gif
+python scripts/demo-gif.py <output-folder> ../../docs/demo.gif 1100 win
 ```
 
 ## What it touches on your machine
