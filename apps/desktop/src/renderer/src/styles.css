@@ -546,24 +546,53 @@ h1 { margin: 0; font-size: 30px; font-weight: 700; letter-spacing: -.022em; }
 .set-row .label .gh-code { margin-top: 8px; }
 
 /* Skill Studio */
-.text-input, .field textarea, .code-edit {
+.text-input, .field textarea {
   font: inherit; color: var(--ink); background: var(--card); border: 1px solid rgba(var(--line), .18); border-radius: 8px;
   padding: 8px 10px; outline: none; transition: border-color .15s, box-shadow .15s;
 }
-.text-input:focus, .field textarea:focus, .code-edit:focus { border-color: rgba(var(--acc), .6); box-shadow: 0 0 0 3px rgba(var(--acc), .18); }
+.text-input:focus, .field textarea:focus { border-color: rgba(var(--acc), .6); box-shadow: 0 0 0 3px rgba(var(--acc), .18); }
 .text-input { height: 32px; padding: 0 10px; min-width: 0; flex: 1; }
-.text-input.mono, .code-edit.mono { font-family: 'SF Mono', ui-monospace, 'JetBrains Mono Variable', 'JetBrains Mono', 'Cascadia Mono', Consolas, monospace; font-size: 12.5px; font-variant-ligatures: none; }
+.text-input.mono { font-family: 'SF Mono', ui-monospace, 'JetBrains Mono Variable', 'JetBrains Mono', 'Cascadia Mono', Consolas, monospace; font-size: 12.5px; font-variant-ligatures: none; }
 .field { display: flex; flex-direction: column; gap: 4px; font-size: 13.5px; font-weight: 500; }
 .field .hint { font-weight: 400; font-size: 12.5px; color: var(--muted); }
 .field textarea { resize: vertical; line-height: 1.5; font-weight: 400; margin-top: 2px; }
-.field textarea:read-only, .code-edit:read-only { background: var(--sunk); }
+.field textarea:read-only { background: var(--sunk); }
 .key-form { display: flex; flex-direction: column; gap: 6px; margin-top: 8px; max-width: 520px; }
 .key-row { display: flex; gap: 8px; align-items: center; }
 .studio-form { max-width: 760px; padding: 22px; display: flex; flex-direction: column; gap: 16px; overflow-y: auto; }
 .studio-form p { margin: 0; line-height: 1.55; }
-.studio-editor { flex: 1; min-width: 0; padding: 14px; display: flex; flex-direction: column; gap: 12px; }
-.studio-tabs { flex-wrap: wrap; align-self: flex-start; }
-.code-edit { flex: 1; min-height: 0; resize: none; line-height: 1.6; white-space: pre-wrap; overflow-wrap: anywhere; overflow-y: auto; tab-size: 2; padding: 12px 14px; }
 .path-line { overflow-wrap: anywhere; margin: 0; }
 .trigger-edit { flex: 1; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; gap: 12px; }
 .detail-foot.btn-row { display: flex; flex-direction: column; gap: 8px; }
+
+/* Studio draft: a page header like the mockup, then files | code | check, as in the install review */
+.studio-head .studio-path { display: flex; align-items: center; gap: 8px; font-size: 12px; color: var(--muted); min-width: 0; }
+.studio-head .studio-path .mono { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.studio-head .studio-path img { flex: none; }
+.studio-head h1 { margin-top: 6px; overflow-wrap: anywhere; }
+.page > .studio-body { flex: 1; min-height: 0; }
+.studio-body { padding: 0; overflow: hidden; display: grid; grid-template-columns: minmax(200px, 250px) minmax(0, 1fr) minmax(280px, 340px); }
+.studio-body .review-files .dir-head.root { padding-top: 2px; color: var(--ink3); }
+.studio-body .review-files .dir-head.nested { padding-left: 20px; }
+.studio-body .review-files button.nested2 { padding-left: 34px; }
+.studio-body .review-files .count.high { color: var(--del-ink); }
+.studio-body .review-side { gap: 10px; }
+.studio-body .review-side .side-section { border-top: 1px solid rgba(var(--line), .08); padding-top: 14px; margin-top: 4px; display: flex; flex-direction: column; gap: 8px; }
+.studio-desc { margin: 4px 0 0; line-height: 1.55; font-size: 13px; color: var(--ink3); }
+.studio-suggest { margin: 0; font-size: 13px; line-height: 1.5; color: var(--ink3); }
+.studio-usage { margin-top: auto !important; padding-top: 8px; }
+.studio-problem { all: unset; box-sizing: border-box; cursor: pointer; display: block; width: 100%; border-radius: 6px; padding: 4px 8px; margin: 0 -8px; font-size: 13px; line-height: 1.45; }
+.studio-problem:hover { background: rgba(var(--line), .05); }
+.studio-body .trigger-edit { padding: 16px 20px; }
+.code-editor { padding: 10px 0; }
+.ce-wrap { position: relative; min-height: 100%; }
+.ce-input {
+  position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; border: 0; outline: 0; resize: none; overflow: hidden;
+  padding: 0 20px 0 60px; background: transparent; color: transparent; caret-color: var(--ink);
+  font: inherit; line-height: inherit; letter-spacing: inherit; font-variant-ligatures: none; white-space: pre-wrap; overflow-wrap: anywhere; tab-size: 2;
+}
+.ce-input::selection { background: rgba(var(--acc), .25); color: transparent; }
+.code-editor:focus-within { box-shadow: inset 0 0 0 2px rgba(var(--acc), .18); }
+.code-editor .ln .tx { flex: 1; }
+.code-editor .ln.fm .tx { color: var(--muted2); }
+.code-editor .ln.h .tx { color: var(--accent); }
