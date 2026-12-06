@@ -139,7 +139,6 @@ export function Settings({ settings, appUpdate, library, busy, onChange, onLibra
                 </div>
               </div>
             </div>
-          
             {sub('settings.updates')}
             <div className="card">
               {appUpdate && (
@@ -204,7 +203,17 @@ export function Settings({ settings, appUpdate, library, busy, onChange, onLibra
                 </button>
               </div>
             </div>
-          
+            {sub('settings.thisDevice')}
+            <div className="card">
+              <div className="set-row">
+                <div className="label"><span>{t('settings.device')}</span></div>
+                <span className="value">{device?.name}</span>
+              </div>
+              <div className="set-row">
+                <div className="label"><span>{t('settings.deviceId')}</span></div>
+                <span className="value mono">{device?.deviceId}</span>
+              </div>
+            </div>
           </>
     ),
     agents: (
@@ -290,7 +299,6 @@ export function Settings({ settings, appUpdate, library, busy, onChange, onLibra
                 )}
               </div>
             </div>
-          
             {sub('settings.next')}
             <div className="card">
               {soon('improve')}
@@ -344,7 +352,6 @@ export function Settings({ settings, appUpdate, library, busy, onChange, onLibra
                 </div>
               </div>
             </div>
-          
             {sub('settings.history')}
             <div className="card hist">
               {history.length === 0 && (
@@ -365,17 +372,8 @@ export function Settings({ settings, appUpdate, library, busy, onChange, onLibra
                 </div>
               ))}
             </div>
-          
-            {sub('settings.thisDevice')}
+            {sub('settings.maintenance')}
             <div className="card">
-              <div className="set-row">
-                <div className="label"><span>{t('settings.device')}</span></div>
-                <span className="value">{device?.name}</span>
-              </div>
-              <div className="set-row">
-                <div className="label"><span>{t('settings.deviceId')}</span></div>
-                <span className="value mono">{device?.deviceId}</span>
-              </div>
               <div className="set-row">
                 <div className="label">
                   <span>{t('settings.dismissed')}</span>
@@ -401,7 +399,6 @@ export function Settings({ settings, appUpdate, library, busy, onChange, onLibra
                 </button>
               </div>
             </div>
-          
           </>
     ),
   };

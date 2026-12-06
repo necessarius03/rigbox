@@ -91,6 +91,7 @@ const vi = {
     next: 'Tiếp theo',
     accounts: 'Tài khoản',
     thisDevice: 'Máy này',
+    maintenance: 'Bảo trì',
     soon: {
       agents: 'Thêm agent khác',
       agentsHint: 'Cursor, Gemini CLI, OpenCode… qua adapter, quản lý chung trong Thư viện như Claude Code và Codex.',
@@ -590,6 +591,7 @@ const en: typeof vi = {
     next: 'Next up',
     accounts: 'Accounts',
     thisDevice: 'This device',
+    maintenance: 'Maintenance',
     soon: {
       agents: 'More agents',
       agentsHint: 'Cursor, Gemini CLI, OpenCode… through adapters, managed in the Library alongside Claude Code and Codex.',
