@@ -940,11 +940,18 @@ const en: typeof vi = {
   error: { generic: 'Something went wrong: {{message}}' },
 };
 
-void i18n.use(initReactI18next).init({
-  resources: { vi: { translation: vi }, en: { translation: en } },
-  lng: 'vi',
-  fallbackLng: 'en',
-  interpolation: { escapeValue: false },
-});
+const resources = { vi: { translation: vi }, en: { translation: en } };
+if (i18n.isInitialized) {
+  // Development: this file was hot-reloaded. i18next keeps its first set of strings, so give it the
+  // new ones, or new keys show as their names until a full reload.
+  for (const [lng, r] of Object.entries(resources)) i18n.addResourceBundle(lng, 'translation', r.translation, true, true);
+} else {
+  void i18n.use(initReactI18next).init({
+    resources,
+    lng: 'vi',
+    fallbackLng: 'en',
+    interpolation: { escapeValue: false },
+  });
+}
 
 export default i18n;
