@@ -2,9 +2,10 @@
 
 export const Spinner = () => <span className="spinner" aria-hidden />;
 
-export function Loading({ text }: { text: string }) {
+/** inline: a spinner and a line of text that sit in a row (next to a button), not a panel-filling block. */
+export function Loading({ text, inline }: { text: string; inline?: boolean }) {
   return (
-    <div className="loading" role="status">
+    <div className={inline ? 'loading-inline' : 'loading'} role="status">
       <Spinner />
       <span>{text}</span>
     </div>

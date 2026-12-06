@@ -116,10 +116,10 @@ export function Studio({ onUndo }: { onUndo(id: string): void }) {
           </label>
           <span className="meta small">{cli ? t('studio.sendsCli') : t('studio.sends', { model })}</span>
           {error && <div className="note high">{error}</div>}
-          <div className="btn-row">
+          <div className="btn-row studio-actions">
             {drafting ? (
               <>
-                <Loading text={t('studio.writing')} />
+                <Loading inline text={t('studio.writing')} />
                 <button type="button" className="btn small" onClick={() => void window.api.cancelDraft()}>{t('install.cancel')}</button>
               </>
             ) : (
@@ -250,7 +250,7 @@ function DraftEditor({
 
           <div className="section">
             <h3>{t('studio.check')}</h3>
-            {!check && <Loading text={t('publish.checking')} />}
+            {!check && <Loading inline text={t('publish.checking')} />}
             {check && <span className="meta">{check.ok ? t('studio.ready') : t('studio.blocked', { count: errors.length })}</span>}
             {[...errors, ...warnings].map((x, i) => (
               <div key={i} className={`f-line ${x.level === 'error' ? 'high' : 'warn'}`}>{problemText(t, x)}</div>
