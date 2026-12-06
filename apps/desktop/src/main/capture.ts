@@ -110,6 +110,7 @@ export async function runCapture(win: BrowserWindow, outDir: string, scenario?: 
   if (scenario === 'studio') return studioScenario(shot, js, click, wait);
   if (scenario === 'studio-edit') return studioEditScenario(shot, js, click, wait);
   if (scenario === 'focus') return focusScenario(win, outDir, shot, js, wait);
+  if (scenario === 'library') return libraryScenario(shot, js, click, wait);
   // Leaves the window to the person: a hand-driven run against the fixture home.
   if (scenario === 'idle') return;
   await wait(1500);
@@ -614,4 +615,26 @@ async function focusScenario(win: BrowserWindow, outDir: string, shot: (n: strin
   await mouse('.ai-chips .chip', 'chip-after-typing');
   await mouse('.studio-tree button.nested', 'tree-file');
   fs.writeFileSync(path.join(outDir, 'focus.txt'), report.join('\n') + '\n');
+}
+
+/** The Library on its own, for a UI review: each kind of row selected, the row menu, the bell, a search. */
+async function libraryScenario(shot: (n: string) => Promise<void>, js: Js, click: (sel: string, i?: number) => Promise<unknown>, wait: (ms: number) => Promise<unknown>): Promise<void> {
+  const pick = (name: string) => js(`[...document.querySelectorAll('.row')].find((r) => r.querySelector('b')?.textContent?.trim() === ${JSON.stringify(name)} || r.textContent?.startsWith(${JSON.stringify(name)}))?.click()`);
+  await wait(1500);
+  for (const name of ['commit-helper', 'browser', 'review-kit', 'aa-tiny', 'xlsx', 'find-skills']) {
+    await pick(name);
+    await wait(300);
+    await shot(`lib-${name}`);
+  }
+  await pick('commit-helper');
+  await click('.detail .icon-btn');
+  await shot('lib-menu');
+  await js(`document.body.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))`);
+  await click('.bell-wrap button');
+  await shot('lib-bell');
+  await js(`document.body.click()`);
+  await js(`(() => { const el = document.querySelector('.search input'); Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(el, 'zzz'); el.dispatchEvent(new Event('input', { bubbles: true })); })()`);
+  await shot('lib-search-empty');
+  await js(`(() => { const el = document.querySelector('.search input'); Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(el, 'skills.sh'); el.dispatchEvent(new Event('input', { bubbles: true })); })()`);
+  await shot('lib-search');
 }
