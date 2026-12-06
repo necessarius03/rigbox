@@ -1,4 +1,4 @@
-import { useEffect, useState, type ReactElement } from 'react';
+import { useCallback, useEffect, useState, type ReactElement } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { ScanResult } from '@rigbox/shared';
 import type { AppSettings, AppUpdateState, ProjectsChange } from '../../preload/api';
@@ -8,10 +8,10 @@ import { Bell, type Focus } from './Notifications';
 import { Explore } from './Explore';
 import { Library, type Scope } from './Library';
 import { Publish } from './Publish';
-import { Settings } from './Settings';
+import { Settings, type SettingsSection } from './Settings';
 import { Studio } from './Studio';
 
-type Page = 'library' | 'explore' | 'studio' | 'publish' | 'settings';
+type Page = 'library' | 'explore' | 'studio' | 'publish';
 
 const NAV: { page: Page; icon: () => ReactElement; soon?: boolean }[] = [
   { page: 'library', icon: GridIcon },
@@ -38,6 +38,8 @@ export function App() {
   const [page, setPage] = useState<Page>('library');
   // The Studio stays mounted once opened, so its request and draft survive a visit to another page.
   const [studioOpened, setStudioOpened] = useState(false);
+  // Settings is a modal over whatever page is open, at one of its sections.
+  const [settingsAt, setSettingsAt] = useState<SettingsSection | null>(null);
   useEffect(() => {
     if (page === 'studio') setStudioOpened(true);
   }, [page]);
@@ -90,10 +92,12 @@ export function App() {
       window.api.onMenuCommand((c) => {
         if (c === 'rescan') void window.api.scan().then(setLibrary);
         else if (c === 'addProject') void window.api.addProject().then((r) => r && projectsChanged(r));
+        else if (c === 'settings') setSettingsAt((s) => s ?? 'general');
         else setPage(c);
       }),
   );
 
+  const closeSettings = useCallback(() => setSettingsAt(null), []);
   const changeSettings = async (patch: Partial<Pick<AppSettings, 'language' | 'theme' | 'autoCheckUpdates'>>) => {
     const next = await window.api.setSettings(patch);
     setSettings(next);
@@ -135,7 +139,7 @@ export function App() {
           </button>
         ))}
         <div className="spacer" />
-        <button type="button" className="rail-item" title={t('nav.settings')} aria-current={page === 'settings' ? 'page' : undefined} onClick={() => setPage('settings')}>
+        <button type="button" className="rail-item" title={t('nav.settings')} aria-current={settingsAt ? 'page' : undefined} aria-haspopup="dialog" onClick={() => setSettingsAt('general')}>
           <GearIcon />
           {appNews && <i className="dot rail-dot" aria-label={t('settings.appNew')} />}
           <span>{t('nav.settings')}</span>
@@ -159,22 +163,25 @@ export function App() {
             onDismiss={dismiss}
           />
         )}
-        {page === 'settings' && settings && (
-          <Settings
-            settings={settings}
-            appUpdate={appUpdate}
-            library={library}
-            busy={actions.busy}
-            onChange={(p) => void changeSettings(p)}
-            onLibrary={setLibrary}
-            onProjects={projectsChanged}
-            onUndo={actions.undo}
-          />
-        )}
         {page === 'explore' && <Explore library={library} onUndo={actions.undo} />}
         {page === 'publish' && <Publish library={library} />}
-        {studioOpened && <Studio onUndo={actions.undo} hidden={page !== 'studio'} />}
+        {studioOpened && <Studio onUndo={actions.undo} hidden={page !== 'studio'} onSettings={() => setSettingsAt('studio')} />}
       </main>
+      {settingsAt && settings && (
+        <Settings
+          settings={settings}
+          appUpdate={appUpdate}
+          library={library}
+          busy={actions.busy}
+          onChange={(p) => void changeSettings(p)}
+          onLibrary={setLibrary}
+          onProjects={projectsChanged}
+          onUndo={actions.undo}
+          section={settingsAt}
+          onSection={setSettingsAt}
+          onClose={closeSettings}
+        />
+      )}
       {actions.ui}
     </div>
   );
