@@ -3,7 +3,7 @@ import { useTranslation } from 'react-i18next';
 import { actionsFor, DESTRUCTIVE, type ActionKind, type Agent, type Finding, type InstalledPackage, type ScanResult } from '@rigbox/shared';
 import type { RunAction } from './Actions';
 import { AGENT_ICON, bySeverity, findingShort, findingText, sourceLabel, statusOf, worstByPackage } from './format';
-import { MoreIcon, SearchIcon } from './Icons';
+import { MoreIcon, PenIcon, SearchIcon } from './Icons';
 import type { Focus } from './Notifications';
 import { Select } from './Select';
 import { UpdateReview } from './UpdateReview';
@@ -24,6 +24,8 @@ interface Props {
   onScope(s: Scope): void;
   onAction: RunAction;
   onDismiss(fingerprint: string): void;
+  /** Opens a skill in the Studio: in place if you made it, else as a copy. */
+  onStudio(key: string): void;
 }
 
 /** Things the user can act on first; read-only copies last. */
@@ -33,7 +35,7 @@ const order = (a: InstalledPackage, b: InstalledPackage) =>
 export const inScope = (p: InstalledPackage, scope: Scope) =>
   scope === 'all' ? true : scope === 'user' ? !p.project : p.project?.key === scope;
 
-export function Library({ library, error, scope, focus, busy, onScope, onAction, onDismiss }: Props) {
+export function Library({ library, error, scope, focus, busy, onScope, onAction, onDismiss, onStudio }: Props) {
   const { t } = useTranslation();
   const [filter, setFilter] = useState<Filter>('all');
   const [query, setQuery] = useState('');
@@ -233,6 +235,7 @@ export function Library({ library, error, scope, focus, busy, onScope, onAction,
           onDismiss={onDismiss}
           onSelect={setSelected}
           onUpdate={(p) => setReviewing([{ key: p.key, name: p.name }])}
+          onStudio={onStudio}
         />
       </div>
       {reviewing && <UpdateReview queue={reviewing} onClose={() => setReviewing(null)} />}
@@ -285,9 +288,10 @@ interface DetailProps {
   onDismiss(fingerprint: string): void;
   onSelect(key: string): void;
   onUpdate(p: InstalledPackage): void;
+  onStudio(key: string): void;
 }
 
-function Detail({ p, all, findings, busy, onAction, onDismiss, onSelect, onUpdate }: DetailProps) {
+function Detail({ p, all, findings, busy, onAction, onDismiss, onSelect, onUpdate, onStudio }: DetailProps) {
   const { t } = useTranslation();
   const [menu, setMenu] = useState(false);
   const menuRef = useRef<HTMLDivElement>(null);
@@ -327,6 +331,7 @@ function Detail({ p, all, findings, busy, onAction, onDismiss, onSelect, onUpdat
   const removals = actions.filter((a) => DESTRUCTIVE.has(a));
   const scopeText = p.project ? t(`scope.label.${p.scope}`, { name: p.project.name }) : t('scope.label.user');
   const open = () => void window.api.openPath(p.installPath);
+  const inPlace = p.sourceKind === 'local' && !p.readOnly;
   const act = (a: ActionKind) => {
     setMenu(false);
     if (a === 'update') return onUpdate(p);
@@ -394,6 +399,15 @@ function Detail({ p, all, findings, busy, onAction, onDismiss, onSelect, onUpdat
       </div>
 
       <p>{p.description || t('detail.noDescription')}</p>
+      {p.kind === 'skill' && (
+        // A skill you made opens to edit in place; any other opens as a copy to save as your own.
+        <div className="btn-row detail-studio">
+          <button type="button" className="btn small" disabled={busy} title={inPlace ? undefined : t('detail.copyHint')} onClick={() => onStudio(p.key)}>
+            <PenIcon />
+            {inPlace ? t('detail.editInStudio') : t('detail.copyToStudio')}
+          </button>
+        </div>
+      )}
       <dl>
         {/* What needs doing sits with the facts it is about: a label, a short line, small actions. */}
         {findings.map((f) => (

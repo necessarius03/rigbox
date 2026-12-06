@@ -7,6 +7,8 @@ import type {
   DraftFile,
   DraftRequest,
   SaveRequest,
+  SkillSource,
+  EditSaveRequest,
   SkillDraft,
   StudioEngine,
   StudioEngineState,
@@ -146,7 +148,12 @@ export interface Api {
   studioModel(): Promise<string>;
   draftSkill(req: DraftRequest): Promise<SkillDraft>;
   cancelDraft(): Promise<void>;
-  checkDraft(skillMd: string, files: DraftFile[]): Promise<DraftCheck>;
+  /** With `key`: checked as the skill saved in place, so its name must stay its folder's. */
+  checkDraft(skillMd: string, files: DraftFile[], key?: string): Promise<DraftCheck>;
   saveSkill(req: SaveRequest): Promise<ActionResult>;
+  /** An installed skill's files, to edit in place (a skill you made) or to start a copy from. */
+  openSkill(key: string): Promise<SkillSource>;
+  /** Saves an edited skill over its folder; the old one goes to Rigbox's trash, and undo brings it back. */
+  saveSkillEdit(req: EditSaveRequest): Promise<ActionResult>;
   platform: string;
 }

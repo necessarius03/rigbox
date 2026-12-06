@@ -172,21 +172,26 @@ export function targetPaths(p: StudioPaths, name: string): Record<StudioTarget, 
   };
 }
 
-/** Is the draft fit to save, and where would it go. */
-export function checkDraft(p: StudioPaths, skillMd: string, files: DraftFile[]): DraftCheck {
-  const c = checkSkillMd(skillMd, null);
+/**
+ * Is the draft fit to save, and where would it go. With `folder` (a skill saved in place) the name
+ * must stay the folder's, and there is no new place to choose.
+ */
+export function checkDraft(p: StudioPaths, skillMd: string, files: DraftFile[], folder: string | null = null): DraftCheck {
+  const c = checkSkillMd(skillMd, folder);
   const problems: PublishProblem[] = [...c.problems];
   for (const f of [{ path: 'SKILL.md', text: skillMd }, ...files]) {
     const hit = findSecret(f.text);
     if (hit) problems.push({ level: 'error', code: 'secret_text', params: { file: f.path, line: String(hit.line), kind: hit.kind } });
   }
+  const ok = !problems.some((x) => x.level === 'error');
+  if (folder !== null) return { name: c.name, description: c.description, problems, ok, paths: null, taken: [] };
   const usable = !c.problems.some((x) => x.code === 'no_frontmatter' || x.code === 'bad_frontmatter' || x.code === 'no_name' || x.code === 'name_format');
   const paths = usable ? targetPaths(p, c.name) : null;
   const claudeLink = paths?.claude;
   const taken: StudioTarget[] = !paths
     ? []
     : (['claude', 'codex', 'both'] as const).filter((t) => exists(paths[t]) || (t === 'both' && !!claudeLink && exists(claudeLink)));
-  return { name: c.name, description: c.description, problems, ok: !problems.some((x) => x.level === 'error'), paths, taken };
+  return { name: c.name, description: c.description, problems, ok, paths, taken };
 }
 
 /** Writes the draft to a staging folder and returns the plan that moves it into place, with its undo. */

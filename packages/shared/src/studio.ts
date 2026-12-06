@@ -81,5 +81,32 @@ export interface SaveRequest {
   target: StudioTarget;
 }
 
+/** An installed skill opened in the Studio. */
+export interface SkillSource {
+  key: string;
+  name: string;
+  /** Its folder (a link is followed to the real one). */
+  path: string;
+  /**
+   * true: a skill you made, saved in place. false: one installed from somewhere that would put its
+   * own version back on update, so the Studio opens a copy to save as a new skill of your own.
+   */
+  editable: boolean;
+  skillMd: string;
+  /** references/*.md, which the Studio edits. */
+  files: DraftFile[];
+  /** evals/triggers.json, if the skill has one. */
+  triggers: TriggerSet | null;
+  /** Every other file in the folder: kept as it is when saved in place, not copied by a fork. */
+  others: string[];
+}
+
+export interface EditSaveRequest {
+  key: string;
+  skillMd: string;
+  files: DraftFile[];
+  triggers: TriggerSet;
+}
+
 /** A references/ file name the Studio writes. */
 export const DRAFT_FILE = /^references\/[A-Za-z0-9][A-Za-z0-9._-]{0,80}\.md$/;
