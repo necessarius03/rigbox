@@ -172,36 +172,51 @@ function Detail({ p, memory, onReview }: { p: InstalledPackage; memory?: Publish
           {gh.account && !signedIn && <GithubSignIn gh={gh} />}
           {signedIn && (
             <>
-              <span className="meta">
-                {t('github.signedInAs', { login: gh.account!.login })}
-                {repos && ` · ${t('github.repoCount', { count: repos.length })}`}
-              </span>
+              <div className="gh-account">
+                <img src={githubIcon} alt="" width={16} height={16} className="ink" />
+                <b className="mono">{gh.account!.login}</b>
+                {repos && <span className="meta">{t('github.repoCount', { count: repos.length })}</span>}
+              </div>
               {reposError && <div className="note warn">{reposError}</div>}
-              {!repos && !reposError && <Loading text={t('github.loadingRepos')} />}
-              {repos && repos.length === 0 && <div className="note">{t('github.noRepos')}</div>}
-              {repos && repos.length > 0 && (
-                <div className="field-inline scope">
-                  <span id={`repo-${p.key}`}>{t('publish.repo')}</span>
-                  <Select
-                    labelledBy={`repo-${p.key}`}
-                    value={chosen?.fullName ?? ''}
-                    onChange={setRepo}
-                    options={[
-                      ...(chosen ? [] : [{ value: '', label: t('github.pickRepo') }]),
-                      ...repos.map((r) => ({ value: r.fullName, label: r.private ? `${r.fullName} · ${t('github.private')}` : r.fullName })),
-                    ]}
-                  />
+              {!repos && !reposError && <Loading text={t('github.loadingRepos')} inline />}
+              {repos && repos.length === 0 && (
+                // Nothing to write to yet: the two steps on GitHub, then back here.
+                <div className="gh-empty">
+                  <p>{t('github.noRepos')}</p>
+                  <div className="btn-row">
+                    <button type="button" className="btn small primary" onClick={() => void window.api.openGithub('newRepo', p.name)}>{t('github.newRepo')}</button>
+                    <button type="button" className="btn small" onClick={() => void window.api.openGithub('install')}>{t('github.chooseRepos')}</button>
+                  </div>
+                  <span className="meta small">{t('github.scopeNote')}</span>
                 </div>
               )}
-              <div className="f-actions">
-                <button type="button" onClick={() => void window.api.openGithub('newRepo', p.name)}>{t('github.newRepo')}</button>
-                <button type="button" onClick={() => void window.api.openGithub('install')}>{t('github.chooseRepos')}</button>
-              </div>
-              <label className="opt">
+              {repos && repos.length > 0 && (
+                <>
+                  <div className="field-inline scope">
+                    <span id={`repo-${p.key}`}>{t('publish.repo')}</span>
+                    <Select
+                      labelledBy={`repo-${p.key}`}
+                      value={chosen?.fullName ?? ''}
+                      onChange={setRepo}
+                      options={[
+                        ...(chosen ? [] : [{ value: '', label: t('github.pickRepo') }]),
+                        ...repos.map((r) => ({ value: r.fullName, label: r.private ? `${r.fullName} · ${t('github.private')}` : r.fullName })),
+                      ]}
+                    />
+                  </div>
+                  <div className="gh-links">
+                    <button type="button" className="link plain" onClick={() => void window.api.openGithub('newRepo', p.name)}>+ {t('github.newRepoShort')}</button>
+                    <button type="button" className="link plain" onClick={() => void window.api.openGithub('install')}>{t('github.chooseMore')}</button>
+                  </div>
+                </>
+              )}
+              <label className="opt gh-opt">
                 <input type="checkbox" checked={marketplace} onChange={(e) => setMarketplace(e.target.checked)} />
-                {t('publish.marketplace')}
+                <span>
+                  {t('publish.marketplace')}
+                  <span className="meta small">{t('publish.marketplaceHint')}</span>
+                </span>
               </label>
-              <span className="meta small">{t('github.scopeNote')}</span>
             </>
           )}
         </div>

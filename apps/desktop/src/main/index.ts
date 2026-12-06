@@ -304,12 +304,21 @@ function registerIpc(): void {
   ipcMain.handle('studio:model', () => STUDIO_MODEL);
   ipcMain.handle('github:account', () =>
     // Screenshots of the sign-in code (SKM_GH_CODE): a made-up code, no request to GitHub.
-    captureDir && process.env.SKM_GH_CODE ? { ...github.account(), status: 'signing_in', userCode: process.env.SKM_GH_CODE } : github.account(),
+    // SKM_GH_REPOS (a comma list, maybe empty): signed in as "octo-dev" with those repositories.
+    captureDir && process.env.SKM_GH_CODE
+      ? { ...github.account(), status: 'signing_in', userCode: process.env.SKM_GH_CODE }
+      : captureDir && process.env.SKM_GH_REPOS !== undefined
+        ? { ...github.account(), status: 'signed_in', login: 'octo-dev', userCode: null, error: null }
+        : github.account(),
   );
   ipcMain.handle('github:signIn', () => github.signIn());
   ipcMain.handle('github:cancel', () => github.cancel());
   ipcMain.handle('github:signOut', () => github.signOut());
-  ipcMain.handle('github:repos', () => publisher.repos());
+  ipcMain.handle('github:repos', () =>
+    captureDir && process.env.SKM_GH_REPOS !== undefined
+      ? process.env.SKM_GH_REPOS.split(',').filter(Boolean).map((fullName) => ({ fullName, private: false, defaultBranch: 'main' }))
+      : publisher.repos(),
+  );
   // Fixed pages on github.com only: the renderer picks which, never the address.
   ipcMain.handle('github:open', (_e, page: unknown, arg: unknown) => {
     const which = z.enum(['device', 'install', 'manage', 'authorizations', 'newRepo', 'repo']).parse(page);
