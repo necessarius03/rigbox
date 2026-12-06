@@ -22,3 +22,7 @@ The demo at the top is the `demo` scenario turned into a GIF, framed as a Window
 SKM_CAPTURE=<output-folder> SKM_HOME=<demo-folder> SKM_SCENARIO=demo npx electron .
 python scripts/demo-gif.py <output-folder> ../../docs/demo.gif 1100 win
 ```
+
+## Social preview
+
+`docs/social/preview.png` is the image GitHub shows when the repository is shared (Settings > General > Social preview). Remake it after new screenshots with `python scripts/social-preview.py` from `apps/desktop`, then upload it there again: GitHub has no API for it.
