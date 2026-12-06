@@ -174,8 +174,8 @@ function Detail({ p, memory, onReview }: { p: InstalledPackage; memory?: Publish
             <>
               <div className="gh-account">
                 <img src={githubIcon} alt="" width={16} height={16} className="ink" />
-                <b className="mono">{gh.account!.login}</b>
-                {repos && <span className="meta">{t('github.repoCount', { count: repos.length })}</span>}
+                <b>{gh.account!.login}</b>
+                {repos && <span className="tag" title={t('github.repoCount', { count: repos.length })}>{t('github.repoShort', { count: repos.length })}</span>}
               </div>
               {reposError && <div className="note warn">{reposError}</div>}
               {!repos && !reposError && <Loading text={t('github.loadingRepos')} inline />}

@@ -680,11 +680,12 @@ h1 { margin: 0; font-size: 30px; font-weight: 700; letter-spacing: -.022em; }
 .pane-sub { margin: 8px 0 -6px; font-size: 12px; font-weight: 600; letter-spacing: .02em; text-transform: uppercase; color: var(--muted); }
 .set-row.soon .label > span:first-child { display: flex; align-items: center; gap: 8px; color: var(--muted2); }
 .set-row.soon .tag { background: rgba(var(--line), .08); color: var(--muted2); }
-.gh-account { display: flex; align-items: center; gap: 8px; font-size: 13px; }
-.gh-account b { font-weight: 600; }
-.gh-account .meta::before { content: '·'; margin-right: 8px; }
+.gh-account { display: flex; align-items: center; gap: 8px; font-size: 13.5px; min-height: 24px; }
+.gh-account b { flex: 1; min-width: 0; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.gh-account .tag { background: rgba(var(--line), .08); color: var(--muted2); }
 .gh-empty { display: flex; flex-direction: column; gap: 10px; padding: 12px 14px; border-radius: 10px; background: var(--sunk); border: .5px solid rgba(var(--line), .12); }
-.gh-empty p { margin: 0; font-size: 13px; line-height: 1.5; }
+.gh-empty p { margin: 0; font-size: 13px; line-height: 1.5; color: var(--ink2); }
+.gh-empty .meta.small { line-height: 1.45; }
 .gh-empty .btn-row { flex-direction: column; align-items: stretch; gap: 8px; }
 .gh-empty .btn-row .btn { justify-content: center; }
 .gh-links { display: flex; flex-wrap: wrap; gap: 4px 16px; font-size: 12.5px; }
