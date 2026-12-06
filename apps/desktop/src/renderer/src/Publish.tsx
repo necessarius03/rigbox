@@ -167,7 +167,7 @@ function Detail({ p, memory, onReview }: { p: InstalledPackage; memory?: Publish
           )}
         </div>
 
-        <div className="section">
+        <div className="section gh-section">
           <h3>{t('publish.github')}</h3>
           {gh.account && !signedIn && <GithubSignIn gh={gh} />}
           {signedIn && (
@@ -200,7 +200,12 @@ function Detail({ p, memory, onReview }: { p: InstalledPackage; memory?: Publish
                 <>
                   {/* The label above, so the select gets the whole width for the repository's name. */}
                   <div className="gh-field">
-                    <span id={`repo-${p.key}`}>{t('publish.repo')}</span>
+                    {/* The label, with what you may do on GitHub beside it, then the select across the panel. */}
+                    <div className="gh-field-head">
+                      <span id={`repo-${p.key}`}>{t('publish.repo')}</span>
+                      <button type="button" className="link plain" onClick={() => void window.api.openGithub('newRepo', p.name)}>+ {t('github.newRepoShort')}</button>
+                      <button type="button" className="link plain" onClick={() => void window.api.openGithub('install')}>{t('github.chooseMore')}</button>
+                    </div>
                     <Select
                       labelledBy={`repo-${p.key}`}
                       value={chosen?.fullName ?? ''}
@@ -214,10 +219,6 @@ function Detail({ p, memory, onReview }: { p: InstalledPackage; memory?: Publish
                         }),
                       ]}
                     />
-                  </div>
-                  <div className="gh-links">
-                    <button type="button" className="link plain" onClick={() => void window.api.openGithub('newRepo', p.name)}>+ {t('github.newRepoShort')}</button>
-                    <button type="button" className="link plain" onClick={() => void window.api.openGithub('install')}>{t('github.chooseMore')}</button>
                   </div>
                 </>
               )}
