@@ -430,6 +430,12 @@ function Detail({ p, all, findings, busy, onAction, onDismiss, onSelect, onUpdat
                     </button>
                   ) : null;
                 })}
+            {/* A short description: open the skill where it can be rewritten (or improved with AI). */}
+            {f.kind === 'weak_description' && p.kind === 'skill' && (
+              <button type="button" className="strong" disabled={busy} onClick={() => onStudio(p.key)}>
+                {t('findingAction.editDescription')}
+              </button>
+            )}
             <button type="button" onClick={() => onDismiss(f.fingerprint)}>{t('findingAction.dismiss')}</button>
           </FindingRow>
         ))}
@@ -501,6 +507,8 @@ function FindingRow({ f, children }: { f: Finding; children: ReactNode }) {
       <dt>{t(`findingLabel.${f.kind}`)}</dt>
       <dd className="finding">
         <span className={`f-line ${tone}`} title={findingText(t, f)}>{findingShort(t, f)}</span>
+        {/* A skill inside a plugin: its description is not the one shown above, so quote it. */}
+        {f.kind === 'weak_description' && f.params.description && <span className="f-quote">“{f.params.description}”</span>}
         <span className="f-actions">{children}</span>
       </dd>
     </>

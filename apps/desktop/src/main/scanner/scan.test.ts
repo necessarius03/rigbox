@@ -48,7 +48,7 @@ beforeEach(() => {
   fs.mkdirSync(path.join(home, '.gone'));
   link('.gone', '.claude/skills/old');
   fs.rmSync(path.join(home, '.gone'), { recursive: true });
-  w('.claude/skills/my-own/SKILL.md', skillMd('my-own', LONG));
+  w('.claude/skills/my-own/SKILL.md', skillMd('my-own', 'Too short.'));
   w('.claude/skills/synced/acct/pdf/SKILL.md', skillMd('pdf', 'x'));
 
   // Codex.
@@ -91,8 +91,8 @@ describe('scan', () => {
     expect(findings.find((f) => f.kind === 'missing_link')!.targets).toEqual(['skill:skills_sh:vercel-labs/skills:find-skills']);
     expect(findings.find((f) => f.kind === 'broken_link')!.params.name).toBe('old');
     expect(findings.find((f) => f.kind === 'orphan_plugin')!.params.id).toBe('ghost@nowhere');
-    // Weak descriptions only for things the user can edit.
-    expect(findings.filter((f) => f.kind === 'weak_description').map((f) => f.params.skill)).toEqual(['find-skills']);
+    // Weak descriptions only for skills the user made (not skills.sh, Codex's own, or synced ones).
+    expect(findings.filter((f) => f.kind === 'weak_description').map((f) => f.params.skill)).toEqual(['my-own']);
     expect(kinds).not.toContain('parse_error');
   });
 
