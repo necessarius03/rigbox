@@ -1,3 +1,4 @@
+/// <reference types="vite/client" />
 import i18n from 'i18next';
 import { initReactI18next } from 'react-i18next';
 
@@ -79,7 +80,7 @@ const vi = {
     agentFound_one: '{{count}} mục · {{path}}',
     agentFound_other: '{{count}} mục · {{path}}',
     agentMissing: 'Không tìm thấy',
-    data: 'Dữ liệu',
+    data: 'Thư viện & dữ liệu',
     device: 'Thiết bị',
     deviceId: 'Mã thiết bị',
     index: 'Index',
@@ -578,7 +579,7 @@ const en: typeof vi = {
     agentFound_one: '{{count}} item · {{path}}',
     agentFound_other: '{{count}} items · {{path}}',
     agentMissing: 'Not found',
-    data: 'Data',
+    data: 'Library & data',
     device: 'Device',
     deviceId: 'Device ID',
     index: 'Index',
@@ -1003,6 +1004,7 @@ if (i18n.isInitialized) {
   // Development: this file was hot-reloaded. i18next keeps its first set of strings, so give it the
   // new ones, or new keys show as their names until a full reload.
   for (const [lng, r] of Object.entries(resources)) i18n.addResourceBundle(lng, 'translation', r.translation, true, true);
+  void i18n.changeLanguage(i18n.language); // re-render everything that reads a string
 } else {
   void i18n.use(initReactI18next).init({
     resources,
@@ -1011,5 +1013,9 @@ if (i18n.isInitialized) {
     interpolation: { escapeValue: false },
   });
 }
+
+// Development: take an edit to this file in place (the block above), instead of relying on the
+// change reaching the entry and reloading the page, which does not always happen.
+if (import.meta.hot) import.meta.hot.accept();
 
 export default i18n;
