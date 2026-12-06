@@ -301,8 +301,6 @@ export function Settings({ settings, appUpdate, library, busy, onChange, onLibra
             </div>
             {sub('settings.next')}
             <div className="card">
-              {soon('improve')}
-              {soon('triggerTest')}
               {soon('versions')}
             </div>
           </>
