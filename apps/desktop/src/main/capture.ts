@@ -150,7 +150,7 @@ export async function runCapture(win: BrowserWindow, outDir: string, scenario?: 
   await js(`window.api.setSettings({ theme: 'dark' })`);
   await js(`document.querySelectorAll('.settings-modal .segmented')[1].querySelectorAll('button')[1].click()`);
   await shot('settings-dark');
-  await click('.settings-modal .segmented button', 1); // English
+  await click('.settings-modal .segmented button', 0); // English
   await js(`document.querySelector('.settings-pane header .icon-btn')?.click()`); // close the settings modal
   await click('.rail-item', 1);
   await shot('explore-dark-en');
