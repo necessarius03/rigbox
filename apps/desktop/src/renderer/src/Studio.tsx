@@ -4,7 +4,7 @@ import type { DraftCheck, DraftFile, HistoryEntry, SkillDraft, StudioTarget } fr
 import { ClaudeKeyForm, useClaudeKey, useStudioEngine } from './ClaudeKey';
 import { AGENT_ICON } from './format';
 import { cleanError, FileIcon } from './InstallReview';
-import { Loading } from './Loading';
+import { Loading, Spinner } from './Loading';
 import { problemText } from './Publish';
 import { Select } from './Select';
 
@@ -30,7 +30,7 @@ interface Draft {
 const lines = (s: string) => s.split(/\r?\n/).map((x) => x.trim()).filter(Boolean);
 const TARGETS: StudioTarget[] = ['claude', 'codex', 'both'];
 
-export function Studio({ onUndo }: { onUndo(id: string): void }) {
+export function Studio({ onUndo, hidden }: { onUndo(id: string): void; hidden?: boolean }) {
   const { t } = useTranslation();
   const { key, setKey } = useClaudeKey();
   const engine = useStudioEngine();
@@ -69,7 +69,8 @@ export function Studio({ onUndo }: { onUndo(id: string): void }) {
   };
 
   return (
-    <div className="page fill">
+    // Kept mounted while you look at other pages, so a draft (or one being written) is still here when you come back.
+    <div className="page fill" style={hidden ? { display: 'none' } : undefined}>
       {!draft && (
         <header className="page-head">
           <div>
@@ -120,15 +121,16 @@ export function Studio({ onUndo }: { onUndo(id: string): void }) {
           <span className="meta small">{cli ? t('studio.sendsCli') : t('studio.sends', { model })}</span>
           {error && <div className="note high">{error}</div>}
           <div className="btn-row studio-actions">
-            {drafting ? (
+            {/* The Write button stays where it is and shows the wait; Cancel sits beside it. */}
+            <button type="button" className="btn primary" disabled={drafting || req.purpose.trim().length < 10} aria-busy={drafting} onClick={() => void write()}>
+              {drafting && <Spinner />}
+              {drafting ? t('studio.writingShort') : t('studio.write')}
+            </button>
+            {drafting && (
               <>
-                <Loading inline text={t('studio.writing')} />
-                <button type="button" className="btn small" onClick={() => void window.api.cancelDraft()}>{t('install.cancel')}</button>
+                <button type="button" className="btn" onClick={() => void window.api.cancelDraft()}>{t('install.cancel')}</button>
+                <span className="meta">{t('studio.writingHint')}</span>
               </>
-            ) : (
-              <button type="button" className="btn primary" disabled={req.purpose.trim().length < 10} onClick={() => void write()}>
-                {t('studio.write')}
-              </button>
             )}
           </div>
         </section>
