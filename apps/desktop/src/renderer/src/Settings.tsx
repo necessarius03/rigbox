@@ -127,7 +127,7 @@ export function Settings({ settings, appUpdate, library, busy, onChange, onLibra
                   <span className="hint">{t('settings.languageHint')}</span>
                 </div>
                 <div className="segmented" role="group" aria-label={t('settings.language')}>
-                  {(['vi', 'en'] as const).map((l) => (
+                  {(['en', 'vi'] as const).map((l) => (
                     <button key={l} type="button" aria-pressed={settings.language === l} onClick={() => onChange({ language: l })}>
                       {l === 'vi' ? 'Tiếng Việt' : 'English'}
                     </button>
