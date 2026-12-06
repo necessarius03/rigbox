@@ -339,7 +339,7 @@ const vi = {
   },
   findingLabel: { outdated: 'Bản mới', missing_link: 'Claude Code', duplicate: 'Bản trùng', broken_link: 'Liên kết', orphan_plugin: 'Plugin', weak_description: 'Mô tả', parse_error: 'Lỗi đọc' },
   findingShort: { outdated: 'Có {{latest}}', outdated_github: 'Đã đổi trên GitHub', missing_link: 'Chưa thấy skill này (thiếu liên kết)', duplicate_one: 'Có {{count}} bản', duplicate_other: 'Có {{count}} bản', broken_link: 'Trỏ tới thư mục không còn', orphan_plugin_enabled_not_installed: 'Đang bật nhưng chưa cài', orphan_plugin_install_path_missing: 'Mất thư mục cài đặt', weak_description: 'Quá ngắn ({{length}} ký tự)', weak_description_skill: 'Skill {{skill}}: quá ngắn ({{length}} ký tự)', parse_error: '{{message}}' },
-  findingAction: { dismiss: 'Ẩn', update: 'Cập nhật', fixLink: 'Tạo liên kết', removeLink: 'Xoá liên kết', seeOther: 'Xem {{name}}', editDescription: 'Sửa trong Studio' },
+  findingAction: { dismiss: 'Ẩn', update: 'Cập nhật', fixLink: 'Tạo liên kết', removeLink: 'Xoá liên kết', seeOther: 'Xem {{name}}' },
   github: {
     why: 'Đăng nhập GitHub để đăng skill. GitHub sẽ hiện ứng dụng Rigbox và đúng quyền nó xin: đọc và ghi nội dung, chỉ ở những repo bạn chọn.',
     signIn: 'Đăng nhập GitHub',
@@ -904,7 +904,7 @@ const en: typeof vi = {
   },
   findingLabel: { outdated: 'Update', missing_link: 'Claude Code', duplicate: 'Duplicate', broken_link: 'Link', orphan_plugin: 'Plugin', weak_description: 'Description', parse_error: 'Read error' },
   findingShort: { outdated: '{{latest}} is out', outdated_github: 'Changed on GitHub', missing_link: 'Cannot see it (no link)', duplicate_one: '{{count}} copy', duplicate_other: '{{count}} copies', broken_link: 'Points to a folder that is gone', orphan_plugin_enabled_not_installed: 'Enabled but not installed', orphan_plugin_install_path_missing: 'Install folder missing', weak_description: 'Too short ({{length}} characters)', weak_description_skill: 'Skill {{skill}}: too short ({{length}} characters)', parse_error: '{{message}}' },
-  findingAction: { dismiss: 'Hide', update: 'Update', fixLink: 'Create link', removeLink: 'Remove link', seeOther: 'See {{name}}', editDescription: 'Edit in Studio' },
+  findingAction: { dismiss: 'Hide', update: 'Update', fixLink: 'Create link', removeLink: 'Remove link', seeOther: 'See {{name}}' },
   github: {
     why: 'Sign in to GitHub to publish. GitHub shows the Rigbox app and exactly what it asks for: read and write contents, only in the repositories you pick.',
     signIn: 'Sign in to GitHub',

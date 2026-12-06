@@ -256,7 +256,8 @@ interface RowProps {
 function Row({ p, severity, outdated, selected, showProject, onPick }: RowProps) {
   const { t } = useTranslation();
   const status = statusOf(p);
-  const sub = p.kind === 'plugin' ? `${t('kind.plugin')} · ${t('library.skills', { count: p.skills.length })}` : t('kind.skill');
+  // A plugin without skills (a Codex plugin that only brings an app or tools) is just "Plugin".
+  const sub = p.kind === 'plugin' ? (p.skills.length ? `${t('kind.plugin')} · ${t('library.skills', { count: p.skills.length })}` : t('kind.plugin')) : t('kind.skill');
   return (
     <button type="button" role="option" aria-selected={selected} className="row" onClick={onPick}>
       <span className="name">
@@ -430,12 +431,6 @@ function Detail({ p, all, findings, busy, onAction, onDismiss, onSelect, onUpdat
                     </button>
                   ) : null;
                 })}
-            {/* A short description: open the skill where it can be rewritten (or improved with AI). */}
-            {f.kind === 'weak_description' && p.kind === 'skill' && (
-              <button type="button" className="strong" disabled={busy} onClick={() => onStudio(p.key)}>
-                {t('findingAction.editDescription')}
-              </button>
-            )}
             <button type="button" onClick={() => onDismiss(f.fingerprint)}>{t('findingAction.dismiss')}</button>
           </FindingRow>
         ))}
