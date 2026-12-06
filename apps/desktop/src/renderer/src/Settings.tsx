@@ -8,6 +8,7 @@ import { inScope } from './Library';
 import githubIcon from './assets/github.svg';
 import { GithubSignIn, useGithub } from './Github';
 import { ClaudeKeyForm, useClaudeKey, useStudioEngine } from './ClaudeKey';
+import { PathText } from './PathText';
 
 interface Props {
   settings: AppSettings;
@@ -85,7 +86,14 @@ export function Settings({ settings, appUpdate, library, busy, onChange, onLibra
         <img src={icon.src} alt="" className={icon.ink ? 'ink' : ''} />
         <div className="label">
           <span>{icon.label}</span>
-          <span className="hint mono">{count > 0 && root ? t('settings.agentFound', { count, path: root }) : t('settings.agentMissing')}</span>
+          {count > 0 && root ? (
+            <>
+              <span className="hint">{t('settings.agentCount', { count })}</span>
+              <span className="hint mono"><PathText path={root} /></span>
+            </>
+          ) : (
+            <span className="hint">{t('settings.agentMissing')}</span>
+          )}
         </div>
       </div>
     );
@@ -324,7 +332,7 @@ export function Settings({ settings, appUpdate, library, busy, onChange, onLibra
                       <span>
                         {pr.name} <span className="hint">· {t('settings.projectCount', { count })}</span>
                       </span>
-                      <span className="hint mono">{pr.path}</span>
+                      <span className="hint mono"><PathText path={pr.path} /></span>
                       {!added && <span className="hint">{t('settings.discovered')}</span>}
                     </div>
                     {added && (
@@ -390,7 +398,7 @@ export function Settings({ settings, appUpdate, library, busy, onChange, onLibra
                 <div className="label">
                   <span>{t('settings.index')}</span>
                   <span className="hint">{rebuiltMsg || t('settings.indexHint')}</span>
-                  <span className="hint mono">{device?.indexPath}</span>
+                  {device?.indexPath && <span className="hint mono"><PathText path={device.indexPath} /></span>}
                 </div>
                 <button type="button" className="btn text" onClick={() => void rebuild()} disabled={rebuilding}>
                   {t('settings.rebuild')}

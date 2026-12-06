@@ -98,6 +98,9 @@ export async function runCapture(win: BrowserWindow, outDir: string, scenario?: 
   const click = (selector: string, index = 0) => js(`document.querySelectorAll(${JSON.stringify(selector)})[${index}]?.click()`);
 
   await js(`window.addEventListener('error', (e) => console.error('STACK ' + (e.error && e.error.stack)))`);
+  // SKM_SIZE=960x600: a smaller window, to check narrow layouts (SKM_LANG, the language, is set in index.ts).
+  const size = /^(\d+)x(\d+)$/.exec(process.env.SKM_SIZE ?? '');
+  if (size) win.setSize(Number(size[1]), Number(size[2]));
   if (scenario === 'manage') return manageScenario(win, outDir, shot, js, click, wait);
   if (scenario === 'review') return reviewScenario(outDir, shot, js, click, wait);
   if (scenario === 'readme') return readmeScenario(win, shot, js, click, wait);

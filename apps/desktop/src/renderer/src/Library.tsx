@@ -7,6 +7,7 @@ import { MoreIcon, PenIcon, SearchIcon } from './Icons';
 import type { Focus } from './Notifications';
 import { Select } from './Select';
 import { UpdateReview } from './UpdateReview';
+import { PathText } from './PathText';
 
 type Filter = 'all' | Agent | 'attention' | 'updates';
 /** 'all', 'user', or a project key. */
@@ -442,7 +443,7 @@ function Detail({ p, all, findings, busy, onAction, onDismiss, onSelect, onUpdat
         <dd>{scopeText}</dd>
         <dt>{t('detail.path')}</dt>
         <dd>
-          <button type="button" className="link mono" title={t('detail.openFolder')} onClick={open}>{p.installPath}</button>
+          <button type="button" className="link mono" title={t('detail.openFolder')} onClick={open}><PathText path={p.installPath} /></button>
         </dd>
         {p.version && (
           <>
