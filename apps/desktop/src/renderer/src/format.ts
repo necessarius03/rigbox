@@ -12,8 +12,11 @@ export function sourceLabel(t: TFunction, p: InstalledPackage): string {
   return t(`source.${p.sourceKind}`, { loc: p.sourceLocator });
 }
 
-export type StatusKind = 'on' | 'off' | 'always' | 'readOnly';
+export type StatusKind = 'on' | 'off' | 'always' | 'readOnly' | 'pending';
 export function statusOf(p: InstalledPackage): StatusKind {
+  // An MCP server is read-only here, but whether the agent runs it is worth showing.
+  // null: a project's .mcp.json server that Claude Code has not asked about yet.
+  if (p.kind === 'mcp') return p.enabled === null ? 'pending' : p.enabled ? 'on' : 'off';
   if (p.readOnly) return 'readOnly';
   if (p.enabled === null) return 'always';
   return p.enabled ? 'on' : 'off';
@@ -59,4 +62,11 @@ export function findingShort(t: TFunction, f: Finding): string {
   if (f.kind === 'orphan_plugin') return t(`findingShort.orphan_plugin_${f.params.reason}`);
   if (f.kind === 'weak_description' && f.params.inPlugin) return t('findingShort.weak_description_skill', f.params);
   return t(`findingShort.${f.kind}`, f.params);
+}
+
+/** How an MCP server is started or reached, on one line. */
+export function mcpLine(p: InstalledPackage): string {
+  if (!p.mcp) return '';
+  if (p.mcp.url) return p.mcp.url;
+  return [p.mcp.command ?? '', ...p.mcp.args.map((a) => (/[\s"]/.test(a) ? JSON.stringify(a) : a))].join(' ').trim();
 }

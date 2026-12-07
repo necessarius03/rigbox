@@ -3,7 +3,7 @@
 export const AGENTS = ['claude-code', 'codex'] as const;
 export type Agent = (typeof AGENTS)[number];
 
-export type PackageKind = 'plugin' | 'skill';
+export type PackageKind = 'plugin' | 'skill' | 'mcp';
 
 /** Where a package came from. Determines how it can be managed. */
 export type SourceKind =
@@ -12,9 +12,11 @@ export type SourceKind =
   | 'skills_sh' // skill installed by `npx skills` into ~/.agents/skills
   | 'local' // a skill folder the user created or copied by hand
   | 'claude_ai_synced' // skill synced down from claude.ai (read-only)
-  | 'codex_system'; // skill bundled with Codex (read-only)
+  | 'codex_system' // skill bundled with Codex (read-only)
+  | 'claude_config' // MCP server declared in ~/.claude.json or a project's .mcp.json (read-only)
+  | 'codex_config'; // MCP server declared in Codex's config.toml (read-only)
 
-export const READ_ONLY_SOURCES: ReadonlySet<SourceKind> = new Set(['claude_ai_synced', 'codex_system']);
+export const READ_ONLY_SOURCES: ReadonlySet<SourceKind> = new Set(['claude_ai_synced', 'codex_system', 'claude_config', 'codex_config']);
 
 /** A skill inside a plugin, or the skill a skill-package is. */
 export interface SkillComponent {
@@ -49,7 +51,7 @@ export interface InstalledPackage {
   version: string | null;
   commit: string | null;
   description: string;
-  /** Absolute path on this machine. Index only: never synced. */
+  /** Absolute path on this machine (for an MCP server: the config file that declares it). Index only: never synced. */
   installPath: string;
   /** Agents that can see this package on this machine. */
   agents: Agent[];
@@ -61,6 +63,20 @@ export interface InstalledPackage {
   project: ProjectRef | null;
   /** How to tell whether a newer version exists; absent when there is no way to know. */
   update?: UpdateSource;
+  /** For kind 'mcp': how the agent starts or reaches the server. */
+  mcp?: McpServerInfo;
+}
+
+/**
+ * An MCP server as its config declares it. Environment variables and headers are kept by name only,
+ * and secret-looking arguments and URL parameters are masked: their values never leave the config file.
+ */
+export interface McpServerInfo {
+  transport: 'stdio' | 'http' | 'sse';
+  command: string | null;
+  args: string[];
+  url: string | null;
+  envKeys: string[];
 }
 
 /**

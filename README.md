@@ -36,7 +36,7 @@ The interface is in English and Vietnamese, with light and dark themes.
 
 ## What it does
 
-- **Library:** every skill and plugin for Claude Code and Codex in one list, project folders included. It points out duplicates, skills an agent cannot see and broken links, and lets you turn plugins on and off, update and uninstall. Every change can be undone.
+- **Library:** every skill, plugin and MCP server for Claude Code and Codex in one list, project folders included. It points out duplicates, skills an agent cannot see and broken links, and lets you turn plugins on and off, update and uninstall. Every change can be undone.
 - **Explore:** the plugins in your marketplaces and a search of [skills.sh](https://skills.sh). Paste `owner/repo` to list the skills in any GitHub repository.
 - **Review before installing or updating:** every file, a static scan for risky patterns linked to the line, the skills.sh audits, and the exact command that will run. An update shows the diff of what changed.
 - **Skill Studio:** write a new skill with the Claude Code or Codex you already have (or your own API key), with test prompts. Improve it with AI and see the prompts scored before and after.
@@ -121,7 +121,7 @@ Screenshots, the demo GIF and CI builds: [development notes](docs/development.md
 
 ## What it touches on your machine
 
-- **Reads** `~/.claude`, `~/.codex`, `~/.agents/skills` and the project folders you add.
+- **Reads** `~/.claude`, `~/.claude.json` (MCP servers only), `~/.codex`, `~/.agents/skills` and the project folders you add.
 - **Writes** only through the official CLIs (`claude plugin`, `codex plugin`, `npx skills`), plus Codex's `config.toml` (backed up first) and links in `~/.claude/skills`. A deleted skill goes to Rigbox's own trash.
 - **Network:** skills.sh, GitHub (update checks, and publishing to the repositories you pick), and the model through your own Claude Code, Codex or API key. No telemetry.
 

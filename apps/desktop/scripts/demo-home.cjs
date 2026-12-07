@@ -76,7 +76,16 @@ skill('work/site/.claude/skills/deploy', 'deploy', 'Deploy the site to staging a
 skill('work/customer-portal-redesign/.agents/skills/lint', 'lint', 'Run the linters the project uses and fix what they report. Use before committing.');
 put('work/customer-portal-redesign/skills-lock.json', JSON.stringify({ version: 2, skills: { lint: { source: 'acme/lint-skills' } } }, null, 2));
 
-// Codex plugin
-put('.codex/config.toml', '[plugins."browser@bundled"]\nenabled = true\n');
+// MCP servers: two for the user in ~/.claude.json, one shared by a project in its .mcp.json
+put('.claude.json', JSON.stringify({ mcpServers: {
+  github: { type: 'http', url: 'https://api.githubcopilot.com/mcp/' },
+  playwright: { command: 'npx', args: ['@playwright/mcp@latest'] },
+}, projects: { [p.join(H, 'work/site')]: { enabledMcpjsonServers: ['postgres'] } } }, null, 2));
+put('work/site/.mcp.json', JSON.stringify({ mcpServers: {
+  postgres: { command: 'npx', args: ['-y', '@modelcontextprotocol/server-postgres'], env: { DATABASE_URL: '' } },
+} }, null, 2));
+
+// Codex plugin and MCP server
+put('.codex/config.toml', '[plugins."browser@bundled"]\nenabled = true\n\n[mcp_servers.context7]\ncommand = "npx"\nargs = ["-y", "@upstash/context7-mcp"]\n');
 put('.codex/plugins/cache/bundled/browser/1.0.0/.codex-plugin/plugin.json', JSON.stringify({ name: 'browser', version: '1.0.0', description: 'Open and control a browser from Codex.' }));
 console.log('ok', H);
