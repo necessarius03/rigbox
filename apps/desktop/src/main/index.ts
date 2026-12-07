@@ -18,6 +18,7 @@ import { listClaudeCatalog, listCodexCatalog, localFile, previewLocal } from './
 import { installPlan, installRequestSchema } from './explore/install';
 import { describeStep, moveDir } from './manage/actions';
 import { previewSkillsSh, searchSkillsSh, skillsShFile } from './explore/skillsSh';
+import { buildEntry, entryLine, getMcpServer, mcpInstallPlan, mcpInstallSchema, rawArgsOf, searchMcpRegistry } from './explore/mcpRegistry';
 import { UpdateChecker } from './updates';
 import { AppUpdater, RELEASES } from './appUpdate';
 import { UpdateReviewer } from './manage/updateReview';
@@ -190,6 +191,30 @@ function registerIpc(): void {
   ipcMain.handle('explore:install', async (_e, raw: unknown) => {
     return manager.runPlan(planInstall(raw)); // records it in History and rescans
   });
+  // MCP servers from the official registry. main fetches the server again and builds every command.
+  ipcMain.handle('mcp:search', (_e, q: unknown) => searchMcpRegistry(z.string().max(300).parse(q)));
+  const planMcp = async (raw: unknown) => {
+    const req = mcpInstallSchema.parse(raw);
+    const { item, raw: server } = await getMcpServer(req.id, req.version);
+    const option = item.options[req.option];
+    if (!option) throw new Error('unknown option');
+    const entry = buildEntry(option, req.values, option.kind === 'package' ? rawArgsOf(server, req.option) : undefined);
+    const project = req.project ? current().projects.find((p) => p.key === req.project) : null;
+    if (req.project && !project) throw new Error('unknown project; rescan');
+    let claudeProjectKeys: string[] = [];
+    try {
+      claudeProjectKeys = Object.keys(JSON.parse(fs.readFileSync(path.join(home, '.claude.json'), 'utf8')).projects ?? {});
+    } catch {
+      /* no ~/.claude.json yet */
+    }
+    const plan = mcpInstallPlan(req, item, entry, { home, project: project ?? null, installed: current().packages, claudeProjectKeys });
+    return { plan, run: entryLine(entry) };
+  };
+  ipcMain.handle('mcp:installPlan', async (_e, raw: unknown) => {
+    const { plan, run } = await planMcp(raw);
+    return { steps: plan.steps.map(describeStep), run };
+  });
+  ipcMain.handle('mcp:install', async (_e, raw: unknown) => manager.runPlan((await planMcp(raw)).plan));
   ipcMain.handle('explore:file', (_e, id: unknown, file: unknown) => {
     const v = str.parse(id);
     const f = z.string().min(1).max(500).parse(file);

@@ -2,6 +2,8 @@ import type {
   ActionRequest,
   ActionResult,
   CatalogItem,
+  McpCatalogItem,
+  McpInstallRequest,
   ClaudeKeyState,
   DraftCheck,
   DraftFile,
@@ -108,6 +110,11 @@ export interface Api {
   /** The exact commands an install would run. */
   installPlan(req: InstallRequest): Promise<string[]>;
   install(req: InstallRequest): Promise<ActionResult>;
+  /** The official MCP Registry. */
+  searchMcp(query: string): Promise<McpCatalogItem[]>;
+  /** What an MCP install would run: the steps, and the command or address the agent will use (values hidden). */
+  mcpInstallPlan(req: McpInstallRequest): Promise<{ steps: string[]; run: string }>;
+  installMcp(req: McpInstallRequest): Promise<ActionResult>;
   previewAction(req: ActionRequest): Promise<string[]>;
   runAction(req: ActionRequest): Promise<ActionResult>;
   undo(historyId: string): Promise<ActionResult>;

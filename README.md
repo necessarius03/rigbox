@@ -37,7 +37,7 @@ The interface is in English and Vietnamese, with light and dark themes.
 ## What it does
 
 - **Library:** every skill, plugin and MCP server for Claude Code and Codex in one list, project folders included. It points out duplicates, skills an agent cannot see and broken links, and lets you turn plugins on and off, update and uninstall. Every change can be undone.
-- **Explore:** the plugins in your marketplaces and a search of [skills.sh](https://skills.sh). Paste `owner/repo` to list the skills in any GitHub repository.
+- **Explore:** the plugins in your marketplaces, a search of [skills.sh](https://skills.sh), and MCP servers from the official [MCP Registry](https://registry.modelcontextprotocol.io). Paste `owner/repo` to list the skills in any GitHub repository.
 - **Review before installing or updating:** every file, a static scan for risky patterns linked to the line, the skills.sh audits, and the exact command that will run. An update shows the diff of what changed.
 - **Skill Studio:** write a new skill with the Claude Code or Codex you already have (or your own API key), with test prompts. Improve it with AI and see the prompts scored before and after.
 - **Publish:** check a skill you wrote and put it on GitHub in one reviewed commit, so anyone can `npx skills add` it, or export a .zip for claude.ai.
@@ -122,8 +122,8 @@ Screenshots, the demo GIF and CI builds: [development notes](docs/development.md
 ## What it touches on your machine
 
 - **Reads** `~/.claude`, `~/.claude.json` (MCP servers only), `~/.codex`, `~/.agents/skills` and the project folders you add.
-- **Writes** only through the official CLIs (`claude plugin`, `claude mcp`, `codex plugin`, `npx skills`), plus Codex's `config.toml` (backed up first) and links in `~/.claude/skills`. A deleted skill, or a copy of a removed MCP server, goes to Rigbox's own trash.
-- **Network:** skills.sh, GitHub (update checks, and publishing to the repositories you pick), and the model through your own Claude Code, Codex or API key. No telemetry.
+- **Writes** through the official CLIs (`claude plugin`, `claude mcp`, `codex plugin`, `npx skills`), plus Codex's `config.toml` (backed up first) and links in `~/.claude/skills`. An MCP server whose values cannot be passed on a command line safely (a header, an address with `&`) is written into `~/.claude.json` or `.mcp.json` directly, after a backup. A deleted skill, or a copy of a removed MCP server, goes to Rigbox's own trash.
+- **Network:** skills.sh, the MCP Registry (only the search text), GitHub (update checks, and publishing to the repositories you pick), and the model through your own Claude Code, Codex or API key. No telemetry.
 
 The details, including where its data lives and how the GitHub sign-in and API key are stored: [privacy](docs/privacy.md).
 

@@ -508,7 +508,7 @@ function RemoteNote({ item }: { item: CatalogItem }) {
   );
 }
 
-function ResultPane({ result, onUndo }: { result: ActionResult; onUndo(id: string): void }) {
+export function ResultPane({ result, onUndo }: { result: ActionResult; onUndo(id: string): void }) {
   const { t } = useTranslation();
   return (
     <div className="pad-lg result">

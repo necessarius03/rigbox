@@ -16,6 +16,8 @@ What each part of Rigbox does, in more detail than the [README](../README.md).
 
 **Explore.** Plugins from the marketplaces you have added to Claude Code and Codex, and a search of skills.sh. If you already know the repository, paste `owner/repo` or its GitHub link into the skills.sh search to list the skills in it, including ones the search does not surface or skills.sh has not seen yet.
 
+**MCP servers in Explore.** The MCP servers tab searches the official [MCP Registry](https://registry.modelcontextprotocol.io). A server's detail shows how it runs (an npm or PyPI package started with `npx` or `uvx`, pinned to the listed version, or a remote address) and what it needs. Install opens a form: the agent (Claude Code or Codex), where it goes (yours, a project on this machine only, or a project's shared `.mcp.json`), its name, and the values it asks for (environment variables, headers, arguments). The panel beside it shows what the agent will run and the exact steps, from main, which fetches the server from the registry again rather than trusting the form. Claude Code servers go in with `claude mcp add` when every value can be passed on a command line safely, otherwise straight into the config file after a backup; Codex servers are added to `config.toml`. Secret values are refused for a shared `.mcp.json`, and none appear in History. Every install can be undone. The registry lists servers but does not vet them; Docker and other package types are listed but not installed.
+
 ![Explore: a marketplace's plugins with a preview of the one selected](screenshots/explore.png)
 
 **Review before installing.** Before anything is installed you see:
