@@ -274,8 +274,10 @@ describe('MCP servers', () => {
   it('keeps a whole copy of a Claude Code server before `claude mcp remove`, and puts it back on undo', async () => {
     const proj = path.join(home, 'work', 'site');
     fs.mkdirSync(proj, { recursive: true });
+    // On Windows, Claude Code may write the folder in another case: the key must still be found.
+    const claudeKey = process.platform === 'win32' ? proj.toUpperCase() : proj;
     const entry = { command: 'pg', args: ['--token', 't0p'], env: { DB: 'postgres://u:p@h/db' } };
-    w('.claude.json', JSON.stringify({ numStartups: 3, projects: { [proj.toUpperCase()]: { mcpServers: { db: entry }, other: 1 } } }));
+    w('.claude.json', JSON.stringify({ numStartups: 3, projects: { [claudeKey]: { mcpServers: { db: entry }, other: 1 } } }));
     w('work/site/.mcp.json', JSON.stringify({ mcpServers: { shared: entry } }));
     const r = scan({ home, deviceId: DEVICE, projects: [proj] });
     const ctx = { home, codexDir: '', trashDir: path.join(data, 'trash') };
@@ -286,11 +288,11 @@ describe('MCP servers', () => {
     // Run the copy step, then do what the CLI would, then undo.
     expect((await runPlan({ ...local, steps: [local.steps[0]!] }, env())).ok).toBe(true);
     const json = JSON.parse(fs.readFileSync(path.join(home, '.claude.json'), 'utf8'));
-    delete json.projects[proj.toUpperCase()].mcpServers.db;
+    delete json.projects[claudeKey].mcpServers.db;
     fs.writeFileSync(path.join(home, '.claude.json'), JSON.stringify(json));
     expect((await runPlan({ ...local, steps: local.undo! }, env())).ok).toBe(true);
     const after = JSON.parse(fs.readFileSync(path.join(home, '.claude.json'), 'utf8'));
-    expect(after.projects[proj.toUpperCase()]).toEqual({ mcpServers: { db: entry }, other: 1 });
+    expect(after.projects[claudeKey]).toEqual({ mcpServers: { db: entry }, other: 1 });
     expect(after.numStartups).toBe(3);
 
     // A .mcp.json that the CLI deleted with its last server is written again.
