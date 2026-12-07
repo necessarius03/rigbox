@@ -653,6 +653,9 @@ async function libraryScenario(shot: (n: string) => Promise<void>, js: Js, click
     await wait(300);
     await shot(`lib-mcp-${name}`);
   }
+  await click('.detail .icon-btn');
+  await shot('lib-mcp-menu');
+  await js(`document.body.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))`);
   await js(`document.querySelector('.segmented button')?.click()`);
   await pick('commit-helper');
   await click('.detail .icon-btn');

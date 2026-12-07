@@ -9,7 +9,7 @@ import {
 } from '@rigbox/shared';
 import { commandLine, runCli, type CliCommand } from '../cli';
 import { REPO_RE } from '../explore/skillsSh';
-import { setCodexPluginEnabled } from './codexToml';
+import { removeCodexServer, restoreCodexServer, setCodexEnabled, setCodexPluginEnabled } from './codexToml';
 
 // Every change the app makes is a plan of small steps, with the steps that reverse it.
 // Plans are built only from what the scan found; the renderer names a package key, never a path.
@@ -19,7 +19,13 @@ export type Step =
   | { type: 'codex_enabled'; id: string; enabled: boolean }
   | { type: 'link'; at: string; target: string }
   | { type: 'unlink'; at: string }
-  | { type: 'move'; from: string; to: string };
+  | { type: 'move'; from: string; to: string }
+  // MCP servers. `keep` files are a copy of the whole entry (env values included) in Rigbox's own trash, for undo.
+  | { type: 'json_keep'; file: string; at: string[]; name: string; to: string }
+  | { type: 'json_restore'; file: string; at: string[]; name: string; from: string }
+  | { type: 'toml_enabled'; file: string; id: string; enabled: boolean }
+  | { type: 'toml_remove'; file: string; id: string; to: string }
+  | { type: 'toml_restore'; file: string; id: string; from: string };
 
 export interface Plan {
   kind: HistoryEntry['kind'];
@@ -48,13 +54,63 @@ export function describeStep(s: Step): string {
       return `remove link ${s.at}`;
     case 'move':
       return `move ${s.from} → ${s.to}`;
+    case 'json_keep':
+      return `keep a copy of ${[...s.at, s.name].join('.')} from ${s.file} in ${path.dirname(s.to)}`;
+    case 'json_restore':
+      return `${s.file}: put ${[...s.at, s.name].join('.')} back`;
+    case 'toml_enabled':
+      return `${s.file}: [mcp_servers."${s.id}"] enabled = ${s.enabled}`;
+    case 'toml_remove':
+      return `${s.file}: remove [mcp_servers."${s.id}"] (a copy goes to ${path.dirname(s.to)})`;
+    case 'toml_restore':
+      return `${s.file}: put [mcp_servers."${s.id}"] back`;
   }
+}
+
+const samePath = (a: string, b: string) =>
+  isWin ? path.resolve(a).toLowerCase() === path.resolve(b).toLowerCase() : path.resolve(a) === path.resolve(b);
+
+/** Where in a Claude Code config file a server's entry is: `mcpServers`, or a project's own in ~/.claude.json. */
+function claudeEntryPath(p: InstalledPackage): string[] {
+  if (p.scope !== 'local') return ['mcpServers'];
+  let json: { projects?: Record<string, unknown> };
+  try {
+    json = JSON.parse(fs.readFileSync(p.installPath, 'utf8'));
+  } catch {
+    throw new Error(`cannot read ${p.installPath}`);
+  }
+  // The key is the folder as Claude Code wrote it, which may differ in case or slashes.
+  const key = Object.keys(json.projects ?? {}).find((k) => p.project && samePath(k, p.project.path));
+  if (!key) throw new Error('the project is no longer in ~/.claude.json; rescan');
+  return ['projects', key, 'mcpServers'];
+}
+
+function planMcp(p: InstalledPackage, kind: ActionKind, ctx: PlanContext, plan: (steps: Step[], undo: Step[] | null) => Plan): Plan {
+  const keep = path.join(ctx.trashDir, uuidv7(), `mcp-${p.name}${p.sourceKind === 'codex_config' ? '.toml' : '.json'}`);
+  if (p.sourceKind === 'codex_config') {
+    const file = p.installPath;
+    if (kind === 'enable' || kind === 'disable') {
+      const on = kind === 'enable';
+      return plan([{ type: 'toml_enabled', file, id: p.name, enabled: on }], [{ type: 'toml_enabled', file, id: p.name, enabled: !on }]);
+    }
+    return plan([{ type: 'toml_remove', file, id: p.name, to: keep }], [{ type: 'toml_restore', file, id: p.name, from: keep }]);
+  }
+  // Claude Code: removed with its own command; the copy kept first is what undo puts back.
+  const at = claudeEntryPath(p);
+  return plan(
+    [
+      { type: 'json_keep', file: p.installPath, at, name: p.name, to: keep },
+      { type: 'cli', cmd: { bin: 'claude', args: ['mcp', 'remove', p.name, '--scope', p.scope], cwd: p.project?.path } },
+    ],
+    [{ type: 'json_restore', file: p.installPath, at, name: p.name, from: keep }],
+  );
 }
 
 export function planAction(p: InstalledPackage, kind: ActionKind, ctx: PlanContext): Plan {
   if (!actionsFor(p).includes(kind)) throw new Error(`${kind} is not available for ${p.key}`);
   const base = p.project?.path ?? ctx.home;
   const plan = (steps: Step[], undo: Step[] | null): Plan => ({ kind, name: p.name, steps, undo });
+  if (p.kind === 'mcp') return planMcp(p, kind, ctx, plan);
 
   if (p.sourceKind === 'claude_marketplace') {
     const id = `${p.name}@${p.sourceLocator}`;
@@ -154,16 +210,42 @@ export async function runStep(s: Step, env: StepEnv): Promise<string> {
       if (!r.ok) throw Object.assign(new Error(r.output || 'command failed'), { output: r.output });
       return r.output;
     }
-    case 'codex_enabled': {
-      const file = path.join(env.codexDir, 'config.toml');
-      const before = fs.readFileSync(file, 'utf8');
-      fs.mkdirSync(env.backupDir, { recursive: true });
-      fs.writeFileSync(path.join(env.backupDir, `config.toml.${Date.now()}.bak`), before);
-      pruneBackups(env.backupDir, 'config.toml.', 20);
-      const after = setCodexPluginEnabled(before, s.id, s.enabled);
-      const tmp = `${file}.skm-tmp`;
-      fs.writeFileSync(tmp, after);
-      fs.renameSync(tmp, file);
+    case 'codex_enabled':
+      editFile(path.join(env.codexDir, 'config.toml'), env, (t) => setCodexPluginEnabled(t, s.id, s.enabled));
+      return describeStep(s);
+    case 'toml_enabled':
+      editFile(s.file, env, (t) => setCodexEnabled(t, 'mcp_servers', s.id, s.enabled));
+      return describeStep(s);
+    case 'toml_remove':
+      editFile(s.file, env, (t) => {
+        const r = removeCodexServer(t, s.id);
+        writeKeep(s.to, r.removed);
+        return r.text;
+      });
+      return describeStep(s);
+    case 'toml_restore':
+      editFile(s.file, env, (t) => restoreCodexServer(t, s.id, fs.readFileSync(s.from, 'utf8')));
+      return describeStep(s);
+    case 'json_keep': {
+      const entry = walk(JSON.parse(fs.readFileSync(s.file, 'utf8')), s.at)?.[s.name];
+      if (!entry || typeof entry !== 'object') throw new Error(`${s.name} is not in ${s.file}; rescan`);
+      writeKeep(s.to, JSON.stringify(entry, null, 2));
+      return describeStep(s);
+    }
+    case 'json_restore': {
+      const entry = JSON.parse(fs.readFileSync(s.from, 'utf8'));
+      const exists = fs.existsSync(s.file);
+      const write = (text: string) => {
+        const json = text.trim() ? JSON.parse(text) : {};
+        let obj = json;
+        for (const k of s.at) obj = obj[k] && typeof obj[k] === 'object' ? obj[k] : (obj[k] = {});
+        if (obj[s.name]) throw new Error(`${s.name} is already in ${s.file}`);
+        obj[s.name] = entry;
+        return `${JSON.stringify(json, null, 2)}\n`;
+      };
+      // A project's .mcp.json that held only this server is gone after the removal: write it new.
+      if (exists) editFile(s.file, env, write);
+      else fs.writeFileSync(s.file, write(''));
       return describeStep(s);
     }
     case 'link': {
@@ -191,6 +273,30 @@ function isLink(p: string): boolean {
   } catch {
     return false;
   }
+}
+
+function walk(obj: unknown, at: string[]): Record<string, unknown> | undefined {
+  let cur = obj as Record<string, unknown> | undefined;
+  for (const k of at) cur = cur && typeof cur[k] === 'object' ? (cur[k] as Record<string, unknown>) : undefined;
+  return cur;
+}
+
+function writeKeep(file: string, text: string): void {
+  fs.mkdirSync(path.dirname(file), { recursive: true });
+  fs.writeFileSync(file, text, { mode: 0o600 });
+}
+
+/** Rewrites a config file through `change`, after a backup, replacing it in one rename. */
+function editFile(file: string, env: StepEnv, change: (text: string) => string): void {
+  const before = fs.readFileSync(file, 'utf8');
+  const after = change(before);
+  const name = path.basename(file);
+  fs.mkdirSync(env.backupDir, { recursive: true });
+  fs.writeFileSync(path.join(env.backupDir, `${name}.${Date.now()}.bak`), before, { mode: 0o600 });
+  pruneBackups(env.backupDir, `${name}.`, 20);
+  const tmp = `${file}.skm-tmp`;
+  fs.writeFileSync(tmp, after);
+  fs.renameSync(tmp, file);
 }
 
 function pruneBackups(dir: string, prefix: string, keep: number): void {

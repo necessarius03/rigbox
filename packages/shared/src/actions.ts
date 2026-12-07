@@ -1,10 +1,13 @@
 import type { InstalledPackage } from './model';
 
 /** What the user can do to an installed package from the Library. */
-export type ActionKind = 'enable' | 'disable' | 'update' | 'uninstall' | 'link_claude' | 'delete';
+export type ActionKind = 'enable' | 'disable' | 'update' | 'uninstall' | 'link_claude' | 'delete' | 'remove_mcp';
 
 /** Actions that remove something: always confirmed first. */
-export const DESTRUCTIVE: ReadonlySet<ActionKind> = new Set(['uninstall', 'delete']);
+export const DESTRUCTIVE: ReadonlySet<ActionKind> = new Set(['uninstall', 'delete', 'remove_mcp']);
+
+/** An MCP server name the CLIs can be given as a plain argument. */
+export const MCP_NAME = /^[A-Za-z0-9_.@:-]+$/;
 
 /**
  * Pure, and used by both sides: the renderer to show buttons, main to refuse anything else.
@@ -12,6 +15,11 @@ export const DESTRUCTIVE: ReadonlySet<ActionKind> = new Set(['uninstall', 'delet
  */
 export function actionsFor(p: InstalledPackage): ActionKind[] {
   if (p.readOnly) return [];
+  if (p.kind === 'mcp') {
+    if (!MCP_NAME.test(p.name)) return [];
+    // Claude Code has no command to turn a server off (that is /mcp inside a session): only removal.
+    return p.sourceKind === 'codex_config' ? [p.enabled === false ? 'enable' : 'disable', 'remove_mcp'] : ['remove_mcp'];
+  }
   const out: ActionKind[] = [];
   switch (p.sourceKind) {
     case 'claude_marketplace':
