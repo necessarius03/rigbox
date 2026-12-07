@@ -24,8 +24,12 @@ export type Step =
   | { type: 'json_keep'; file: string; at: string[]; name: string; to: string }
   | { type: 'json_restore'; file: string; at: string[]; name: string; from: string }
   | { type: 'toml_enabled'; file: string; id: string; enabled: boolean }
-  | { type: 'toml_remove'; file: string; id: string; to: string }
-  | { type: 'toml_restore'; file: string; id: string; from: string };
+  | { type: 'toml_remove'; file: string; id: string; to?: string }
+  | { type: 'toml_restore'; file: string; id: string; from: string }
+  // Installs from the MCP Registry. `entry` and `text` may hold secrets: they are never described or saved.
+  | { type: 'json_add'; file: string; at: string[]; name: string; entry: Record<string, unknown> }
+  | { type: 'json_delete'; file: string; at: string[]; name: string }
+  | { type: 'toml_add'; file: string; id: string; text: string };
 
 export interface Plan {
   kind: HistoryEntry['kind'];
@@ -45,7 +49,7 @@ const isWin = process.platform === 'win32';
 export function describeStep(s: Step): string {
   switch (s.type) {
     case 'cli':
-      return commandLine(s.cmd);
+      return commandLine({ ...s.cmd, args: hideValues(s.cmd.args) });
     case 'codex_enabled':
       return `config.toml: [plugins."${s.id}"] enabled = ${s.enabled}`;
     case 'link':
@@ -61,10 +65,26 @@ export function describeStep(s: Step): string {
     case 'toml_enabled':
       return `${s.file}: [mcp_servers."${s.id}"] enabled = ${s.enabled}`;
     case 'toml_remove':
-      return `${s.file}: remove [mcp_servers."${s.id}"] (a copy goes to ${path.dirname(s.to)})`;
+      return `${s.file}: remove [mcp_servers."${s.id}"]${s.to ? ` (a copy goes to ${path.dirname(s.to)})` : ''}`;
     case 'toml_restore':
       return `${s.file}: put [mcp_servers."${s.id}"] back`;
+    case 'json_add':
+      return `${s.file}: add ${[...s.at, s.name].join('.')}`;
+    case 'json_delete':
+      return `${s.file}: remove ${[...s.at, s.name].join('.')}`;
+    case 'toml_add':
+      return `${s.file}: add [mcp_servers."${s.id}"]`;
   }
+}
+
+/** `-e KEY=value` and `-H value` show as `-e KEY=***`: History keeps the command, not what was typed in. */
+function hideValues(args: string[]): string[] {
+  return args.map((a, i) => {
+    const prev = args[i - 1];
+    if (prev === '-e' || prev === '--env') return a.replace(/=.*$/, '=***');
+    if (prev === '-H' || prev === '--header') return '***';
+    return a;
+  });
 }
 
 const samePath = (a: string, b: string) =>
@@ -219,7 +239,7 @@ export async function runStep(s: Step, env: StepEnv): Promise<string> {
     case 'toml_remove':
       editFile(s.file, env, (t) => {
         const r = removeCodexServer(t, s.id);
-        writeKeep(s.to, r.removed);
+        if (s.to) writeKeep(s.to, r.removed);
         return r.text;
       });
       return describeStep(s);
@@ -232,20 +252,33 @@ export async function runStep(s: Step, env: StepEnv): Promise<string> {
       writeKeep(s.to, JSON.stringify(entry, null, 2));
       return describeStep(s);
     }
-    case 'json_restore': {
-      const entry = JSON.parse(fs.readFileSync(s.from, 'utf8'));
-      const exists = fs.existsSync(s.file);
-      const write = (text: string) => {
-        const json = text.trim() ? JSON.parse(text) : {};
-        let obj = json;
-        for (const k of s.at) obj = obj[k] && typeof obj[k] === 'object' ? obj[k] : (obj[k] = {});
-        if (obj[s.name]) throw new Error(`${s.name} is already in ${s.file}`);
-        obj[s.name] = entry;
-        return `${JSON.stringify(json, null, 2)}\n`;
+    case 'json_restore':
+      putJson(s.file, s.at, s.name, JSON.parse(fs.readFileSync(s.from, 'utf8')), env);
+      return describeStep(s);
+    case 'json_add':
+      putJson(s.file, s.at, s.name, s.entry, env);
+      return describeStep(s);
+    case 'json_delete':
+      editFile(s.file, env, (text) => {
+        const json = JSON.parse(text);
+        const obj = walk(json, s.at);
+        if (!obj || !(s.name in obj)) throw new Error(`${s.name} is not in ${s.file}`);
+        delete obj[s.name];
+        return `${JSON.stringify(json, null, 2)}
+`;
+      });
+      return describeStep(s);
+    case 'toml_add': {
+      const add = (t: string) => {
+        if (hasCodexServer(t, s.id)) throw new Error(`[mcp_servers.${s.id}] is already in config.toml`);
+        return restoreCodexServer(t, s.id, s.text);
       };
-      // A project's .mcp.json that held only this server is gone after the removal: write it new.
-      if (exists) editFile(s.file, env, write);
-      else fs.writeFileSync(s.file, write(''));
+      // A first server may come before Codex ever wrote its config.
+      if (fs.existsSync(s.file)) editFile(s.file, env, add);
+      else {
+        fs.mkdirSync(path.dirname(s.file), { recursive: true });
+        fs.writeFileSync(s.file, add(''));
+      }
       return describeStep(s);
     }
     case 'link': {
@@ -270,6 +303,31 @@ export async function runStep(s: Step, env: StepEnv): Promise<string> {
 function isLink(p: string): boolean {
   try {
     return fs.lstatSync(p).isSymbolicLink();
+  } catch {
+    return false;
+  }
+}
+
+/** Adds `name` under `at` in a JSON config file, never over an entry already there. A missing file is written new. */
+function putJson(file: string, at: string[], name: string, entry: unknown, env: StepEnv): void {
+  const write = (text: string) => {
+    const json = text.trim() ? JSON.parse(text) : {};
+    let obj = json;
+    for (const k of at) obj = obj[k] && typeof obj[k] === 'object' ? obj[k] : (obj[k] = {});
+    if (obj[name]) throw new Error(`${name} is already in ${file}`);
+    obj[name] = entry;
+    return `${JSON.stringify(json, null, 2)}
+`;
+  };
+  // A project's .mcp.json that held only this server is gone after a removal, or never existed.
+  if (fs.existsSync(file)) editFile(file, env, write);
+  else fs.writeFileSync(file, write(''));
+}
+
+function hasCodexServer(text: string, id: string): boolean {
+  try {
+    removeCodexServer(text, id);
+    return true;
   } catch {
     return false;
   }

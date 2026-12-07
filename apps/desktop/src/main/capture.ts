@@ -713,6 +713,24 @@ async function exploreScenario(shot: (n: string) => Promise<void>, js: Js, click
   await click('.detail .btn.primary'); // the review only
   await wait(1500);
   await shot('ex-review');
+  // MCP servers from the registry: the hint, a search, a detail, the install dialog (never installs).
+  await js(`document.querySelector('.review-head .icon-btn')?.click()`);
+  await wait(300);
+  await click('.segmented button', 3);
+  await wait(300);
+  await shot('ex-mcp-empty');
+  await search('filesystem');
+  await wait(4000);
+  await shot('ex-mcp-results');
+  await pick('Filesystem');
+  await wait(300);
+  await shot('ex-mcp-detail');
+  await click('.detail .btn.primary');
+  await wait(1500);
+  await shot('ex-mcp-install');
+  await js(`(() => { const el = document.querySelector('.mcp-form textarea'); if (!el) return; Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value').set.call(el, 'C:/work'); el.dispatchEvent(new Event('input', { bubbles: true })); })()`);
+  await wait(2500);
+  await shot('ex-mcp-install-filled');
 }
 
 /** Every Settings section, in light and dark; then the other small surfaces (bell, menus). */

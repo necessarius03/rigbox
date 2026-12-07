@@ -1,10 +1,13 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { compareVersions, type CatalogItem, type CatalogSource, type InstalledPackage, type ScanResult } from '@rigbox/shared';
+import { compareVersions, type CatalogItem, type CatalogSource, type InstalledPackage, type McpCatalogItem, type ScanResult } from '@rigbox/shared';
 import { SearchIcon } from './Icons';
 import { InstallReview, usePreview } from './InstallReview';
+import { installedMatch, McpDetail, McpInstall, McpList } from './McpExplore';
 
-const TABS: CatalogSource[] = ['claude', 'codex', 'skills_sh'];
+/** The marketplaces and skills.sh, then MCP servers from the official registry. */
+type Tab = CatalogSource | 'mcp';
+const TABS: Tab[] = ['claude', 'codex', 'skills_sh', 'mcp'];
 const SUGGESTIONS = ['pdf', 'react', 'testing', 'design', 'security', 'git'];
 
 const fold = (s: string) => s.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
@@ -23,7 +26,9 @@ interface Props {
 
 export function Explore({ library, onUndo, onOpenInLibrary }: Props) {
   const { t } = useTranslation();
-  const [tab, setTab] = useState<CatalogSource>('claude');
+  const [tab, setTab] = useState<Tab>('claude');
+  const [mcpSelected, setMcpSelected] = useState<McpCatalogItem | null>(null);
+  const [mcpInstalling, setMcpInstalling] = useState<McpCatalogItem | null>(null);
   const [query, setQuery] = useState('');
   const [catalogs, setCatalogs] = useState<Partial<Record<'claude' | 'codex', CatalogItem[]>>>({});
   const [shItems, setShItems] = useState<CatalogItem[]>([]);
@@ -38,7 +43,7 @@ export function Explore({ library, onUndo, onOpenInLibrary }: Props) {
 
   // Marketplace catalogs load once per tab (they are local files).
   useEffect(() => {
-    if (tab === 'skills_sh' || catalogs[tab]) return;
+    if (tab === 'skills_sh' || tab === 'mcp' || catalogs[tab]) return;
     setLoading(true);
     setError(null);
     window.api
@@ -73,6 +78,7 @@ export function Explore({ library, onUndo, onOpenInLibrary }: Props) {
   }, [tab, query]);
 
   const items = useMemo(() => {
+    if (tab === 'mcp') return [];
     if (tab === 'skills_sh') return shItems;
     const all = catalogs[tab] ?? [];
     const q = fold(query.trim());
@@ -87,10 +93,11 @@ export function Explore({ library, onUndo, onOpenInLibrary }: Props) {
   }, [tab, query]);
 
   const selected = items.find((i) => i.id === selectedId) ?? items[0] ?? null;
-  const counts: Record<CatalogSource, number | null> = {
+  const counts: Record<Tab, number | null> = {
     claude: catalogs.claude?.length ?? null,
     codex: catalogs.codex?.length ?? null,
     skills_sh: null,
+    mcp: null,
   };
 
   return (
@@ -105,12 +112,12 @@ export function Explore({ library, onUndo, onOpenInLibrary }: Props) {
           <span className="sr-only">{t('library.searchLabel')}</span>
           <input
             type="search"
-            placeholder={tab === 'skills_sh' ? t('explore.searchSh') : t('explore.search')}
+            placeholder={tab === 'mcp' ? t('mcpx.search') : tab === 'skills_sh' ? t('explore.searchSh') : t('explore.search')}
             value={query}
             onChange={(e) => {
               setQuery(e.target.value);
               // A GitHub link is read as a skills repo, which only the skills.sh tab installs from.
-              if (tab !== 'skills_sh' && /github\.com\//i.test(e.target.value)) {
+              if (tab !== 'skills_sh' && tab !== 'mcp' && /github\.com\//i.test(e.target.value)) {
                 setTab('skills_sh');
                 setSelectedId(null);
               }
@@ -131,6 +138,10 @@ export function Explore({ library, onUndo, onOpenInLibrary }: Props) {
       <div className="lib">
         <section className="card table" aria-label={t(`explore.tabs.${tab}`)}>
           <div className="tbody" role="listbox" ref={listRef}>
+            {tab === 'mcp' ? (
+              <McpList query={query} onQuery={setQuery} packages={library?.packages ?? []} selected={mcpSelected} onSelect={setMcpSelected} />
+            ) : (
+            <>
             {error && <div className="note high loose">{t('explore.loadFailed', { message: error })}</div>}
             {tab === 'skills_sh' && query.trim().length < 2 ? (
               <div className="hint-box">
@@ -154,11 +165,18 @@ export function Explore({ library, onUndo, onOpenInLibrary }: Props) {
               // A marketplace tab with nothing in it at all says why, rather than "nothing found".
               <div className="empty">{tab !== 'skills_sh' && !query.trim() ? t(`explore.noMarket.${tab}`) : t('explore.noResults')}</div>
             )}
+            </>
+            )}
           </div>
         </section>
-        <Preview item={selected} pkg={selected ? installedPkg(selected.installedKey) : undefined} onInstall={setInstalling} onOpenInLibrary={onOpenInLibrary} />
+        {tab === 'mcp' ? (
+          <McpDetail item={mcpSelected} installed={mcpSelected ? installedMatch(mcpSelected, library?.packages ?? []) : undefined} onInstall={setMcpInstalling} onOpenInLibrary={onOpenInLibrary} />
+        ) : (
+          <Preview item={selected} pkg={selected ? installedPkg(selected.installedKey) : undefined} onInstall={setInstalling} onOpenInLibrary={onOpenInLibrary} />
+        )}
       </div>
 
+      {mcpInstalling && <McpInstall item={mcpInstalling} projects={library?.projects ?? []} onClose={() => setMcpInstalling(null)} onUndo={onUndo} />}
       {installing && <InstallReview item={installing} projects={library?.projects ?? []} onClose={() => setInstalling(null)} onUndo={onUndo} />}
     </div>
   );
