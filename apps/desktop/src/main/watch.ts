@@ -24,7 +24,8 @@ export function watchTargets(home: string, projects: string[]): WatchTarget[] {
     { dir: codex, files: /^config\.toml$/ },
     { dir: path.join(codex, 'skills') },
     ...projects.flatMap((p) => [
-      { dir: p, files: /^skills-lock\.json$/ },
+      { dir: p, files: /^(skills-lock|\.mcp)\.json$/ },
+      { dir: path.join(p, '.codex'), files: /^config\.toml$/ },
       { dir: path.join(p, '.claude'), files: /^settings(\.local)?\.json$/ },
       { dir: path.join(p, '.claude', 'skills') },
       { dir: path.join(p, '.agents', 'skills') },
