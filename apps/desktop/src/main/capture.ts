@@ -646,6 +646,14 @@ async function libraryScenario(shot: (n: string) => Promise<void>, js: Js, click
     await wait(300);
     await shot(`lib-${name}`);
   }
+  // MCP servers: their own tab, a remote one, one a project shares, and a Codex one.
+  await js(`[...document.querySelectorAll('.segmented button')].find((b) => b.textContent?.includes('MCP'))?.click()`);
+  for (const name of ['github', 'postgres', 'context7']) {
+    await pick(name);
+    await wait(300);
+    await shot(`lib-mcp-${name}`);
+  }
+  await js(`document.querySelector('.segmented button')?.click()`);
   await pick('commit-helper');
   await click('.detail .icon-btn');
   await shot('lib-menu');

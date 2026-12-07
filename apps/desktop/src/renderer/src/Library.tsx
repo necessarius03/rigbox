@@ -2,19 +2,19 @@ import { useEffect, useId, useMemo, useRef, useState, type ReactNode } from 'rea
 import { useTranslation } from 'react-i18next';
 import { actionsFor, DESTRUCTIVE, type ActionKind, type Agent, type Finding, type InstalledPackage, type ScanResult } from '@rigbox/shared';
 import type { RunAction } from './Actions';
-import { AGENT_ICON, bySeverity, findingShort, findingText, sourceLabel, statusOf, worstByPackage } from './format';
+import { AGENT_ICON, bySeverity, findingShort, findingText, mcpLine, sourceLabel, statusOf, worstByPackage } from './format';
 import { MoreIcon, PenIcon, SearchIcon } from './Icons';
 import type { Focus } from './Notifications';
 import { Select } from './Select';
 import { UpdateReview } from './UpdateReview';
 import { PathText } from './PathText';
 
-type Filter = 'all' | Agent | 'attention' | 'updates';
+type Filter = 'all' | Agent | 'mcp' | 'attention' | 'updates';
 /** 'all', 'user', or a project key. */
 export type Scope = string;
 
 const sevRank = (s?: Finding['severity']) => (s === 'high' ? 0 : s === 'warn' ? 1 : s === 'info' ? 2 : 3);
-const FILTERS: Filter[] = ['all', 'claude-code', 'codex', 'attention', 'updates'];
+const FILTERS: Filter[] = ['all', 'claude-code', 'codex', 'mcp', 'attention', 'updates'];
 
 interface Props {
   library: ScanResult | null;
@@ -29,9 +29,10 @@ interface Props {
   onStudio(key: string): void;
 }
 
-/** Things the user can act on first; read-only copies last. */
+/** Things the user can act on first, read-only copies after, MCP servers last. */
+const KIND_RANK = { plugin: 0, skill: 1, mcp: 2 } as const;
 const order = (a: InstalledPackage, b: InstalledPackage) =>
-  Number(a.readOnly) - Number(b.readOnly) || (a.kind === b.kind ? 0 : a.kind === 'plugin' ? -1 : 1) || a.name.localeCompare(b.name);
+  Number(a.kind === 'mcp') - Number(b.kind === 'mcp') || Number(a.readOnly) - Number(b.readOnly) || KIND_RANK[a.kind] - KIND_RANK[b.kind] || a.name.localeCompare(b.name);
 
 export const inScope = (p: InstalledPackage, scope: Scope) =>
   scope === 'all' ? true : scope === 'user' ? !p.project : p.project?.key === scope;
@@ -79,7 +80,7 @@ export function Library({ library, error, scope, focus, busy, onScope, onAction,
         if (!live) return;
         const lower = q.toLowerCase();
         const extra = all
-          .filter((p) => p.key.includes(lower) || sourceLabel(t, p).toLowerCase().includes(lower) || p.project?.name.toLowerCase().includes(lower))
+          .filter((p) => p.key.includes(lower) || sourceLabel(t, p).toLowerCase().includes(lower) || p.project?.name.toLowerCase().includes(lower) || mcpLine(p).toLowerCase().includes(lower))
           .map((p) => p.key);
         setHits(new Set([...keys, ...extra]));
       });
@@ -95,6 +96,7 @@ export function Library({ library, error, scope, focus, busy, onScope, onAction,
       all: packages.length,
       'claude-code': packages.filter((p) => p.agents.includes('claude-code')).length,
       codex: packages.filter((p) => p.agents.includes('codex')).length,
+      mcp: packages.filter((p) => p.kind === 'mcp').length,
       attention: packages.filter((p) => worst.has(p.key)).length,
       updates: packages.filter((p) => outdated.has(p.key)).length,
     }),
@@ -105,7 +107,7 @@ export function Library({ library, error, scope, focus, busy, onScope, onAction,
     () =>
       packages
         .filter((p) =>
-          filter === 'all' ? true : filter === 'attention' ? worst.has(p.key) : filter === 'updates' ? outdated.has(p.key) : p.agents.includes(filter),
+          filter === 'all' ? true : filter === 'attention' ? worst.has(p.key) : filter === 'updates' ? outdated.has(p.key) : filter === 'mcp' ? p.kind === 'mcp' : p.agents.includes(filter),
         )
         .filter((p) => !hits || hits.has(p.key))
         .sort(
@@ -118,10 +120,10 @@ export function Library({ library, error, scope, focus, busy, onScope, onAction,
     [packages, filter, hits, worst, outdated],
   );
 
-  // The updates tab goes away once everything is up to date.
+  // The updates tab goes away once everything is up to date; the MCP tab is there only when there are servers.
   useEffect(() => {
-    if (filter === 'updates' && counts.updates === 0) setFilter('all');
-  }, [filter, counts.updates]);
+    if ((filter === 'updates' && counts.updates === 0) || (filter === 'mcp' && counts.mcp === 0)) setFilter('all');
+  }, [filter, counts.updates, counts.mcp]);
 
   // A filter, scope or search that hides the selected item moves the detail to the first row.
   // Not on every change of rows: "see other copies" may select a copy the filter hides.
@@ -164,7 +166,7 @@ export function Library({ library, error, scope, focus, busy, onScope, onAction,
 
       <div className="filters">
         <div className="segmented" role="tablist" aria-label={t('library.title')}>
-          {FILTERS.filter((f) => f !== 'updates' || counts.updates > 0).map((f) => (
+          {FILTERS.filter((f) => (f !== 'updates' || counts.updates > 0) && (f !== 'mcp' || counts.mcp > 0)).map((f) => (
             <button key={f} type="button" role="tab" aria-selected={filter === f} onClick={() => setFilter(f)}>
               {f === 'attention' && counts.attention > 0 && <i className="dot" aria-hidden />}
               {t(`library.filters.${f}`)}
@@ -257,7 +259,10 @@ function Row({ p, severity, outdated, selected, showProject, onPick }: RowProps)
   const { t } = useTranslation();
   const status = statusOf(p);
   // A plugin without skills (a Codex plugin that only brings an app or tools) is just "Plugin".
-  const sub = p.kind === 'plugin' ? (p.skills.length ? `${t('kind.plugin')} · ${t('library.skills', { count: p.skills.length })}` : t('kind.plugin')) : t('kind.skill');
+  const sub =
+    p.kind === 'plugin'
+      ? p.skills.length ? `${t('kind.plugin')} · ${t('library.skills', { count: p.skills.length })}` : t('kind.plugin')
+      : p.kind === 'mcp' ? `${t('kind.mcp')} · ${t(`mcp.transport.${p.mcp?.transport ?? 'stdio'}`)}` : t('kind.skill');
   return (
     <button type="button" role="option" aria-selected={selected} className="row" onClick={onPick}>
       <span className="name">
@@ -276,7 +281,7 @@ function Row({ p, severity, outdated, selected, showProject, onPick }: RowProps)
           <img key={a} src={AGENT_ICON[a].src} alt={AGENT_ICON[a].label} title={AGENT_ICON[a].label} className={AGENT_ICON[a].ink ? 'ink' : ''} />
         ))}
       </span>
-      <span className={`pill ${status === 'readOnly' ? 'ro' : status}`}>{t(`status.${status}`)}</span>
+      <span className={`pill ${status === 'readOnly' ? 'ro' : status}`} title={p.kind === 'mcp' && status === 'pending' ? t('mcp.pendingHint') : undefined}>{t(`status.${status}`)}</span>
     </button>
   );
 }
@@ -333,6 +338,7 @@ function Detail({ p, all, findings, busy, onAction, onDismiss, onSelect, onUpdat
   const removals = actions.filter((a) => DESTRUCTIVE.has(a));
   const scopeText = p.project ? t(`scope.label.${p.scope}`, { name: p.project.name }) : t('scope.label.user');
   const open = () => void window.api.openPath(p.installPath);
+  const isMcp = p.kind === 'mcp';
   const inPlace = p.sourceKind === 'local' && !p.readOnly;
   const act = (a: ActionKind) => {
     setMenu(false);
@@ -390,7 +396,7 @@ function Detail({ p, all, findings, busy, onAction, onDismiss, onSelect, onUpdat
                   {a === 'update' && canUpdate && <i className="dot" aria-label={t('detail.updateReady')} />}
                 </button>
               ))}
-              <button type="button" role="menuitem" onClick={() => { setMenu(false); open(); }}>{t('detail.openFolder')}</button>
+              <button type="button" role="menuitem" onClick={() => { setMenu(false); open(); }}>{t(isMcp ? 'detail.showFile' : 'detail.openFolder')}</button>
               {removals.length > 0 && <hr />}
               {removals.map((a) => (
                 <button key={a} type="button" role="menuitem" className="danger" disabled={busy} onClick={() => act(a)}>{t(`action.${a}`)}</button>
@@ -400,7 +406,12 @@ function Detail({ p, all, findings, busy, onAction, onDismiss, onSelect, onUpdat
         </div>
       </div>
 
-      <p>{p.description || t('detail.noDescription')}</p>
+      {isMcp ? (
+        // What the agent runs (or connects to) is the most useful fact about a server: shown whole.
+        <pre className="mcp-cmd mono" aria-label={t(p.mcp?.url ? 'mcp.url' : 'mcp.command')}>{mcpLine(p) || '—'}</pre>
+      ) : (
+        <p>{p.description || t('detail.noDescription')}</p>
+      )}
       {p.kind === 'skill' && (
         // A skill you made opens to edit in place; any other opens as a copy to save as your own.
         <div className="btn-row detail-studio">
@@ -437,14 +448,32 @@ function Detail({ p, all, findings, busy, onAction, onDismiss, onSelect, onUpdat
         {p.readOnly && (
           <>
             <dt>{t('detail.access')}</dt>
-            <dd className="plain">{t('detail.readOnlyShort', { who })}</dd>
+            <dd className="plain">{isMcp ? t('mcp.readOnly', { cli: p.agents.includes('codex') ? 'codex mcp' : 'claude mcp' }) : t('detail.readOnlyShort', { who })}</dd>
+          </>
+        )}
+        {isMcp && p.enabled === null && (
+          <>
+            <dt>{t('library.cols.status')}</dt>
+            <dd className="plain">{t('mcp.pendingHint')}</dd>
+          </>
+        )}
+        {isMcp && p.mcp && (
+          <>
+            <dt>{t('mcp.transportLabel')}</dt>
+            <dd>{t(`mcp.transport.${p.mcp.transport}`)}</dd>
+            {p.mcp.envKeys.length > 0 && (
+              <>
+                <dt>{t('mcp.env')}</dt>
+                <dd className="mono">{p.mcp.envKeys.join(', ')}</dd>
+              </>
+            )}
           </>
         )}
         <dt>{t('detail.scope')}</dt>
         <dd>{scopeText}</dd>
-        <dt>{t('detail.path')}</dt>
+        <dt>{t(isMcp ? 'mcp.declaredIn' : 'detail.path')}</dt>
         <dd>
-          <button type="button" className="link mono" title={t('detail.openFolder')} onClick={open}><PathText path={p.installPath} /></button>
+          <button type="button" className="link mono" title={t(isMcp ? 'detail.showFile' : 'detail.openFolder')} onClick={open}><PathText path={p.installPath} /></button>
         </dd>
         {p.version && (
           <>

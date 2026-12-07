@@ -131,6 +131,8 @@ function registerIpc(): void {
     const r = current();
     const known = r.packages.some((pkg) => pkg.installPath === target) || r.projects.some((p) => p.path === target);
     if (!known) throw new Error('unknown path');
+    // An MCP server's path is the config file that declares it: show it in its folder rather than open it.
+    if (r.packages.some((pkg) => pkg.kind === 'mcp' && pkg.installPath === target)) return shell.showItemInFolder(target);
     const err = await shell.openPath(target);
     if (err) throw new Error(err);
   });

@@ -24,6 +24,12 @@ const result: ScanResult = {
   projects: [{ key: 'anreo/site', name: 'site', path: 'C:/p/site' }],
   packages: [
     {
+      key: 'mcp:codex_config:~/.codex/config.toml:docs', kind: 'mcp', name: 'docs', sourceKind: 'codex_config',
+      sourceLocator: '~/.codex/config.toml', originRepo: null, version: null, commit: null, description: '',
+      installPath: 'C:/x/.codex/config.toml', agents: ['codex'], enabled: true, readOnly: true, skills: [], scope: 'user', project: null,
+      mcp: { transport: 'stdio', command: 'npx', args: ['-y', 'docs-mcp'], url: null, envKeys: ['DOCS_TOKEN'] },
+    },
+    {
       key: 'plugin:codex_marketplace:bundled:browser', kind: 'plugin', name: 'browser', sourceKind: 'codex_marketplace',
       sourceLocator: 'bundled', originRepo: null, version: '1.0', commit: null, description: 'Browser automation with résumé export',
       installPath: 'C:/y', agents: ['codex'], enabled: false, readOnly: false, skills: [], scope: 'user', project: null,
@@ -44,12 +50,12 @@ describe('IndexDb', () => {
   it('migrates, saves and loads the same result', () => {
     const file = path.join(tmp(), 'index.db');
     const db = new IndexDb(file);
-    expect(db.schemaVersion).toBe(3);
+    expect(db.schemaVersion).toBe(4);
     expect(db.load()).toBeNull();
     db.save(result);
     expect(db.load()).toEqual(result);
     db.save(result); // a second save replaces, never appends
-    expect(db.load()!.packages).toHaveLength(2);
+    expect(db.load()!.packages).toHaveLength(3);
     db.close();
     const again = new IndexDb(file); // reopening does not re-run migrations
     expect(again.load()).toEqual(result);
@@ -65,7 +71,7 @@ describe('IndexDb', () => {
     raw.exec('ALTER TABLE packages DROP COLUMN update_source; PRAGMA user_version = 2;');
     raw.close();
     const upgraded = new IndexDb(file);
-    expect(upgraded.schemaVersion).toBe(3);
+    expect(upgraded.schemaVersion).toBe(4);
     expect(upgraded.load()).toBeNull();
     upgraded.close();
   });

@@ -45,6 +45,30 @@ const MIGRATIONS: string[] = [
   // Dropping scan_meta makes load() return nothing, so the first start after this rescans and fills it.
   `ALTER TABLE packages ADD COLUMN update_source TEXT;  -- JSON UpdateSource or NULL
    DELETE FROM scan_meta;`,
+  // 4: MCP servers. SQLite cannot change a CHECK, so the table is made again; the index is a cache,
+  // and emptying scan_meta makes the next start rescan.
+  `DROP TABLE packages;
+   CREATE TABLE packages (
+     key TEXT PRIMARY KEY,
+     kind TEXT NOT NULL CHECK (kind IN ('plugin','skill','mcp')),
+     name TEXT NOT NULL,
+     source_kind TEXT NOT NULL,
+     source_locator TEXT NOT NULL,
+     origin_repo TEXT,
+     version TEXT,
+     commit_sha TEXT,
+     description TEXT NOT NULL,
+     install_path TEXT NOT NULL,
+     agents TEXT NOT NULL,
+     enabled INTEGER,
+     read_only INTEGER NOT NULL,
+     skills TEXT NOT NULL,
+     scope TEXT NOT NULL DEFAULT 'user' CHECK (scope IN ('user','project','local')),
+     project TEXT,
+     update_source TEXT,
+     mcp TEXT                    -- JSON McpServerInfo or NULL
+   ) STRICT;
+   DELETE FROM findings; DELETE FROM skills_fts; DELETE FROM scan_meta;`,
 ];
 
 export class IndexDb {
@@ -79,7 +103,7 @@ export class IndexDb {
   save(r: ScanResult): void {
     const insPkg = this.db.prepare(
       `INSERT INTO packages (key, kind, name, source_kind, source_locator, origin_repo, version, commit_sha, description,
-         install_path, agents, enabled, read_only, skills, scope, project, update_source) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
+         install_path, agents, enabled, read_only, skills, scope, project, update_source, mcp) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
     );
     const insFts = this.db.prepare('INSERT INTO skills_fts (package_key, name, description) VALUES (?,?,?)');
     const insFinding = this.db.prepare('INSERT INTO findings VALUES (?,?,?,?,?,?)');
@@ -92,6 +116,7 @@ export class IndexDb {
           p.installPath, JSON.stringify(p.agents), p.enabled === null ? null : Number(p.enabled), Number(p.readOnly),
           JSON.stringify(p.skills), p.scope, p.project ? JSON.stringify(p.project) : null,
           p.update ? JSON.stringify(p.update) : null,
+          p.mcp ? JSON.stringify(p.mcp) : null,
         );
         insFts.run(p.key, p.name, p.description);
         for (const s of p.skills) insFts.run(p.key, s.name, s.description);
@@ -131,6 +156,7 @@ export class IndexDb {
         scope: r.scope as InstalledPackage['scope'],
         project: r.project ? JSON.parse(r.project as string) : null,
         ...(r.update_source ? { update: JSON.parse(r.update_source as string) } : {}),
+        ...(r.mcp ? { mcp: JSON.parse(r.mcp as string) } : {}),
       }),
     );
     const findings = (this.db.prepare('SELECT * FROM findings ORDER BY ord').all() as Record<string, string>[]).map(

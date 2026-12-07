@@ -6,6 +6,7 @@ What each part of Rigbox does, in more detail than the [README](../README.md).
 
 - Claude Code marketplace plugins, Codex plugins, skills installed with [skills.sh](https://skills.sh), skills you wrote yourself, and skills synced from claude.ai (read-only).
 - Skills and plugins installed inside project folders, with their scope.
+- MCP servers: the ones Claude Code declares in `~/.claude.json` (for you, or for one project) and in a project's `.mcp.json`, and the ones in Codex's `config.toml`. Each shows the command it runs or the address it connects to, where it is declared, and whether the agent runs it (a project's `.mcp.json` server is "Not approved" until Claude Code asks you). Rigbox only lists them: add, change or remove them with `claude mcp` or `codex mcp`. Environment variables are shown by name only, and secret-looking arguments and URL parameters are masked.
 - Findings: duplicate copies, skills an agent cannot see, broken links, unreadable files.
 - Turn plugins on and off, update, uninstall, link a skill for Claude Code, move a hand-made skill to the trash. Every change can be undone, and the history is kept.
 

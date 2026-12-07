@@ -3,6 +3,7 @@ import type { ScanResult } from '@rigbox/shared';
 import { scanClaudePlugins } from './claudePlugins';
 import { scanCodexPlugins } from './codexPlugins';
 import { Problems } from './fsutil';
+import { claudeMcpProjects, scanMcpServers } from './mcpServers';
 import { runRules } from './rules';
 import { uniqueProjects } from './projects';
 import { scanSkills } from './skills';
@@ -23,16 +24,17 @@ export function scanRoots(home: string): Record<string, string> {
   };
 }
 
-/** Reads everything installed for Claude Code and Codex. Read-only: never writes to the agents' folders. */
+/** Reads everything installed or declared for Claude Code and Codex. Read-only: never writes to the agents' folders. */
 export function scan({ home, deviceId, projects: projectDirs = [], now = new Date() }: ScanOptions): ScanResult {
   const roots = scanRoots(home);
   const problems = new Problems();
   const claude = scanClaudePlugins(roots.claude!, problems);
-  // Projects: the ones in Settings, plus any Claude Code installed a plugin into.
-  const projects = uniqueProjects([...projectDirs, ...claude.projectPaths]);
+  // Projects: the ones in Settings, plus any Claude Code installed a plugin or an MCP server into.
+  const projects = uniqueProjects([...projectDirs, ...claude.projectPaths, ...claudeMcpProjects(home)]);
   const skills = scanSkills(home, problems, projects);
   const codex = scanCodexPlugins(roots.codex!, problems);
-  const packages = [...claude.packages, ...codex, ...skills.packages].sort((a, b) => a.key.localeCompare(b.key));
+  const mcp = scanMcpServers(home, problems, projects);
+  const packages = [...claude.packages, ...codex, ...skills.packages, ...mcp].sort((a, b) => a.key.localeCompare(b.key));
 
   const findings = runRules({
     packages,
