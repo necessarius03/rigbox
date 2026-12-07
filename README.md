@@ -14,12 +14,12 @@
 
 <!-- The links below name the files of one release: the release bump updates them. -->
 <p align="center">
-  <b>Download 0.1.7:</b>
-  <a href="https://github.com/necessarius03/rigbox/releases/download/v0.1.7/Rigbox-0.1.7-win-x64.exe">Windows</a> ·
-  <a href="https://github.com/necessarius03/rigbox/releases/download/v0.1.7/Rigbox-0.1.7-mac-arm64.dmg">macOS (Apple silicon)</a> ·
-  <a href="https://github.com/necessarius03/rigbox/releases/download/v0.1.7/Rigbox-0.1.7-mac-x64.dmg">macOS (Intel)</a> ·
-  <a href="https://github.com/necessarius03/rigbox/releases/download/v0.1.7/Rigbox-0.1.7-linux-x86_64.AppImage">Linux (AppImage)</a> ·
-  <a href="https://github.com/necessarius03/rigbox/releases/download/v0.1.7/Rigbox-0.1.7-linux-amd64.deb">Linux (.deb)</a>
+  <b>Download 0.1.8:</b>
+  <a href="https://github.com/necessarius03/rigbox/releases/download/v0.1.8/Rigbox-0.1.8-win-x64.exe">Windows</a> ·
+  <a href="https://github.com/necessarius03/rigbox/releases/download/v0.1.8/Rigbox-0.1.8-mac-arm64.dmg">macOS (Apple silicon)</a> ·
+  <a href="https://github.com/necessarius03/rigbox/releases/download/v0.1.8/Rigbox-0.1.8-mac-x64.dmg">macOS (Intel)</a> ·
+  <a href="https://github.com/necessarius03/rigbox/releases/download/v0.1.8/Rigbox-0.1.8-linux-x86_64.AppImage">Linux (AppImage)</a> ·
+  <a href="https://github.com/necessarius03/rigbox/releases/download/v0.1.8/Rigbox-0.1.8-linux-amd64.deb">Linux (.deb)</a>
 </p>
 
 <p align="center"><sub>Free and open source (MIT). The installers are not code-signed yet: see <a href="#install">Install</a> for the one-time warning on first open.</sub></p>
@@ -28,7 +28,7 @@
   <img src="docs/demo.gif" alt="Rigbox in use: the Library, the review before installing a plugin, a skill written in Skill Studio, and the checks before publishing" width="960">
 </p>
 
-Rigbox is a desktop app for the skills and plugins that Claude Code and Codex load. It finds everything already on your machine, shows where each one came from, warns about duplicates and broken links, and lets you review a package's files before you install or update it. It can also write a new skill with the agent you already have, and publish your skills to GitHub.
+Rigbox is a desktop app for the skills, plugins and MCP servers that Claude Code and Codex load. It finds everything already on your machine, shows where each one came from, warns about duplicates and broken links, and lets you review a package's files before you install or update it. It can also install MCP servers from the official MCP Registry, write a new skill with the agent you already have, and publish your skills to GitHub.
 
 The interface is in English and Vietnamese, with light and dark themes.
 
