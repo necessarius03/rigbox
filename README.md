@@ -122,7 +122,7 @@ Screenshots, the demo GIF and CI builds: [development notes](docs/development.md
 ## What it touches on your machine
 
 - **Reads** `~/.claude`, `~/.claude.json` (MCP servers only), `~/.codex`, `~/.agents/skills` and the project folders you add.
-- **Writes** only through the official CLIs (`claude plugin`, `codex plugin`, `npx skills`), plus Codex's `config.toml` (backed up first) and links in `~/.claude/skills`. A deleted skill goes to Rigbox's own trash.
+- **Writes** only through the official CLIs (`claude plugin`, `claude mcp`, `codex plugin`, `npx skills`), plus Codex's `config.toml` (backed up first) and links in `~/.claude/skills`. A deleted skill, or a copy of a removed MCP server, goes to Rigbox's own trash.
 - **Network:** skills.sh, GitHub (update checks, and publishing to the repositories you pick), and the model through your own Claude Code, Codex or API key. No telemetry.
 
 The details, including where its data lives and how the GitHub sign-in and API key are stored: [privacy](docs/privacy.md).

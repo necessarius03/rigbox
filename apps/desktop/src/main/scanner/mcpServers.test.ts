@@ -74,7 +74,7 @@ describe('MCP servers', () => {
     ]);
 
     expect(by['~/.claude.json||files']).toMatchObject({
-      agents: ['claude-code'], scope: 'user', project: null, readOnly: true, enabled: true, sourceKind: 'claude_config',
+      agents: ['claude-code'], scope: 'user', project: null, readOnly: false, enabled: true, sourceKind: 'claude_config',
       installPath: path.join(home, '.claude.json'),
       mcp: { transport: 'stdio', command: 'npx', args: ['-y', '@modelcontextprotocol/server-filesystem', '--api-key', '***', 'C:/work'], url: null, envKeys: ['API_TOKEN', 'HOME_DIR'] },
     });

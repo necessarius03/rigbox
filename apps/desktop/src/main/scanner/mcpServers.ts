@@ -4,8 +4,8 @@ import { inProject, packageKey, type Agent, type InstallScope, type InstalledPac
 import { Problems, readJson } from './fsutil';
 import { readCodexConfig } from './codexPlugins';
 
-// MCP servers, as the agents' own config files declare them. Read-only: Rigbox lists them and
-// says where they are declared; adding or removing one stays with `claude mcp` and `codex mcp`.
+// MCP servers, as the agents' own config files declare them. The scan only reads; removing one
+// and turning a Codex server on or off are plans in manage/actions.ts.
 //
 // Claude Code: ~/.claude.json `mcpServers` (user), ~/.claude.json `projects[<path>].mcpServers`
 // (local: this checkout only) and <project>/.mcp.json (project: shared with the repo).
@@ -116,7 +116,7 @@ function toPackage(d: Declared): InstalledPackage {
     installPath: d.file,
     agents: [d.agent],
     enabled: d.enabled,
-    readOnly: true,
+    readOnly: false,
     skills: [],
     scope: d.scope,
     project: d.project,

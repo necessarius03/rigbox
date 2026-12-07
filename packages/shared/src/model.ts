@@ -13,10 +13,10 @@ export type SourceKind =
   | 'local' // a skill folder the user created or copied by hand
   | 'claude_ai_synced' // skill synced down from claude.ai (read-only)
   | 'codex_system' // skill bundled with Codex (read-only)
-  | 'claude_config' // MCP server declared in ~/.claude.json or a project's .mcp.json (read-only)
-  | 'codex_config'; // MCP server declared in Codex's config.toml (read-only)
+  | 'claude_config' // MCP server declared in ~/.claude.json or a project's .mcp.json
+  | 'codex_config'; // MCP server declared in Codex's config.toml
 
-export const READ_ONLY_SOURCES: ReadonlySet<SourceKind> = new Set(['claude_ai_synced', 'codex_system', 'claude_config', 'codex_config']);
+export const READ_ONLY_SOURCES: ReadonlySet<SourceKind> = new Set(['claude_ai_synced', 'codex_system']);
 
 /** A skill inside a plugin, or the skill a skill-package is. */
 export interface SkillComponent {

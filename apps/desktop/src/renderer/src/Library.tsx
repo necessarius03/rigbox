@@ -448,7 +448,13 @@ function Detail({ p, all, findings, busy, onAction, onDismiss, onSelect, onUpdat
         {p.readOnly && (
           <>
             <dt>{t('detail.access')}</dt>
-            <dd className="plain">{isMcp ? t('mcp.readOnly', { cli: p.agents.includes('codex') ? 'codex mcp' : 'claude mcp' }) : t('detail.readOnlyShort', { who })}</dd>
+            <dd className="plain">{t('detail.readOnlyShort', { who })}</dd>
+          </>
+        )}
+        {isMcp && p.sourceKind === 'claude_config' && p.enabled !== null && (
+          <>
+            <dt>{t('library.cols.status')}</dt>
+            <dd className="plain">{t(`status.${p.enabled ? 'on' : 'off'}`)} · {t('mcp.onOffClaude')}</dd>
           </>
         )}
         {isMcp && p.enabled === null && (

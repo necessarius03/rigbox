@@ -46,7 +46,7 @@ const vi = {
     transport: { stdio: 'stdio', http: 'HTTP', sse: 'SSE' },
     env: 'Biến môi trường',
     declaredIn: 'Khai báo trong',
-    readOnly: 'Chỉ xem · thêm, sửa, xoá bằng {{cli}} hoặc trong file cấu hình',
+    onOffClaude: 'Bật, tắt bằng /mcp trong Claude Code',
     pendingHint: 'Khai báo trong .mcp.json của project. Claude Code sẽ hỏi bạn có cho chạy không khi mở project.',
   },
   detail: {
@@ -296,10 +296,11 @@ const vi = {
   },
   action: {
     enable: 'Bật', disable: 'Tắt', update: 'Cập nhật', uninstall: 'Gỡ cài đặt', link_claude: 'Liên kết cho Claude Code',
-    delete: 'Xoá', remove_broken_link: 'Xoá liên kết hỏng', undo: 'Hoàn tác',
+    delete: 'Xoá', remove_broken_link: 'Xoá liên kết hỏng', undo: 'Hoàn tác', remove_mcp: 'Xoá khỏi cấu hình',
     done: {
       enable: 'Đã bật {{name}}', disable: 'Đã tắt {{name}}', update: 'Đã cập nhật {{name}}', uninstall: 'Đã gỡ {{name}}',
       link_claude: 'Claude Code đã thấy {{name}}', delete: 'Đã chuyển {{name}} vào thùng rác', remove_broken_link: 'Đã xoá liên kết {{name}}',
+      remove_mcp: 'Đã xoá {{name}} khỏi cấu hình',
       undo: 'Đã hoàn tác: {{name}}', install: 'Đã cài {{name}}', publish: 'Đã đăng {{name}} lên GitHub', create: 'Đã tạo {{name}}', edit: 'Đã sửa {{name}}',
     },
     failed: 'Không thành công: {{name}}',
@@ -309,6 +310,7 @@ const vi = {
       uninstall: 'Gỡ {{name}} khỏi máy này. Có thể hoàn tác: ứng dụng sẽ cài lại đúng nguồn cũ.',
       delete: 'Chuyển thư mục {{name}} vào thùng rác của ứng dụng. Có thể hoàn tác để đưa lại đúng chỗ.',
       remove_broken_link: 'Xoá liên kết {{name}}. Thư mục nó trỏ tới đã không còn.',
+      remove_mcp: 'Xoá MCP server {{name}} khỏi file cấu hình. Có thể hoàn tác: ứng dụng giữ một bản sao đầy đủ trong thùng rác riêng của nó. Phiên agent đang mở vẫn dùng server này cho tới khi khởi động lại.',
     },
     steps: 'Sẽ thực hiện',
     details: 'Chi tiết',
@@ -630,7 +632,7 @@ const en: typeof vi = {
     transport: { stdio: 'stdio', http: 'HTTP', sse: 'SSE' },
     env: 'Environment',
     declaredIn: 'Declared in',
-    readOnly: 'View only · add, change or remove with {{cli}} or in the config file',
+    onOffClaude: 'Turn on or off with /mcp in Claude Code',
     pendingHint: 'Declared in the project’s .mcp.json. Claude Code asks whether to run it when you open the project.',
   },
   detail: {
@@ -879,10 +881,11 @@ const en: typeof vi = {
   },
   action: {
     enable: 'Turn on', disable: 'Turn off', update: 'Update', uninstall: 'Uninstall', link_claude: 'Link for Claude Code',
-    delete: 'Delete', remove_broken_link: 'Remove broken link', undo: 'Undo',
+    delete: 'Delete', remove_broken_link: 'Remove broken link', undo: 'Undo', remove_mcp: 'Remove from config',
     done: {
       enable: 'Turned on {{name}}', disable: 'Turned off {{name}}', update: 'Updated {{name}}', uninstall: 'Uninstalled {{name}}',
       link_claude: 'Claude Code now sees {{name}}', delete: 'Moved {{name}} to the trash', remove_broken_link: 'Removed the link {{name}}',
+      remove_mcp: 'Removed {{name}} from its config',
       undo: 'Undone: {{name}}', install: 'Installed {{name}}', publish: 'Published {{name}} to GitHub', create: 'Created {{name}}', edit: 'Edited {{name}}',
     },
     failed: 'Did not succeed: {{name}}',
@@ -892,6 +895,7 @@ const en: typeof vi = {
       uninstall: 'Removes {{name}} from this machine. You can undo: the app reinstalls it from the same source.',
       delete: 'Moves the {{name}} folder to the app’s trash. You can undo to put it back.',
       remove_broken_link: 'Removes the link {{name}}. The folder it points to is already gone.',
+      remove_mcp: 'Removes the MCP server {{name}} from its config file. You can undo: the app keeps a full copy in its own trash. An agent session already open keeps using the server until it restarts.',
     },
     steps: 'What will run',
     details: 'Details',

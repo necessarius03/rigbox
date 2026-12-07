@@ -26,7 +26,7 @@ const result: ScanResult = {
     {
       key: 'mcp:codex_config:~/.codex/config.toml:docs', kind: 'mcp', name: 'docs', sourceKind: 'codex_config',
       sourceLocator: '~/.codex/config.toml', originRepo: null, version: null, commit: null, description: '',
-      installPath: 'C:/x/.codex/config.toml', agents: ['codex'], enabled: true, readOnly: true, skills: [], scope: 'user', project: null,
+      installPath: 'C:/x/.codex/config.toml', agents: ['codex'], enabled: true, readOnly: false, skills: [], scope: 'user', project: null,
       mcp: { transport: 'stdio', command: 'npx', args: ['-y', 'docs-mcp'], url: null, envKeys: ['DOCS_TOKEN'] },
     },
     {
