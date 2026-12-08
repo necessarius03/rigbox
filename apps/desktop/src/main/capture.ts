@@ -787,9 +787,11 @@ async function demoScenario(win: BrowserWindow, outDir: string, js: Js, wait: (m
     fs.writeFileSync(path.join(dir, file), img.toPNG());
     frames.push({ file, ms, caption });
   };
+  // How long each still is shown: SKM_DEMO_SLOW=1 for the quick README pace, slower by default for posts.
+  const SLOW = Number(process.env.SKM_DEMO_SLOW ?? 1.6) || 1;
   const hold = async (ms: number) => {
     await wait(350);
-    await frame(ms);
+    await frame(Math.round(ms * SLOW));
   };
   // The pointer: a plain arrow drawn over the page, which takes no clicks itself.
   const pointer = `(() => { let c = document.getElementById('demo-pointer'); if (c) return; c = document.createElement('div'); c.id = 'demo-pointer';
@@ -804,7 +806,7 @@ async function demoScenario(win: BrowserWindow, outDir: string, js: Js, wait: (m
     await js(pointer);
     const r = (await js(`(() => { const el = ${find}; if (!el) return null; el.scrollIntoView({ block: 'nearest' }); const b = el.getBoundingClientRect(); return { x: b.left + Math.min(b.width / 2, 60), y: b.top + b.height / 2 }; })()`)) as { x: number; y: number } | null;
     if (!r) throw new Error(`demo: nothing found for ${find}`);
-    const steps = 9;
+    const steps = Math.round(9 * SLOW);
     for (let i = 1; i <= steps; i++) {
       const t = i / steps;
       const e = t < 0.5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2;
@@ -814,20 +816,20 @@ async function demoScenario(win: BrowserWindow, outDir: string, js: Js, wait: (m
     at = r;
     if (opts.click === false) return;
     await js(`document.getElementById('demo-pointer').classList.add('down')`);
-    await frame(160);
+    await frame(Math.round(160 * SLOW));
     await js(`(() => { const el = ${find}; el.click(); document.getElementById('demo-pointer').classList.remove('down'); })()`);
     await wait(opts.after ?? 500);
   };
   const byText = (sel: string, text: string) => `[...document.querySelectorAll(${JSON.stringify(sel)})].find((r) => r.textContent.includes(${JSON.stringify(text)}))`;
   const nth = (sel: string, i = 0) => `document.querySelectorAll(${JSON.stringify(sel)})[${i}]`;
-  const type = async (i: number, text: string) => {
+  const type = async (i: number, text: string, sel = '.studio-form textarea') => {
     const words = text.split(' ');
     for (let n = 3; n < words.length + 3; n += 3) {
       const part = words.slice(0, n).join(' ');
-      await js(`(() => { const el = document.querySelectorAll('.studio-form textarea')[${i}];
-        Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value').set.call(el, ${JSON.stringify('')} + ${JSON.stringify(text)}.slice(0, ${part.length}));
+      await js(`(() => { const el = document.querySelectorAll(${JSON.stringify(sel)})[${i}];
+        Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value').set.call(el, ${JSON.stringify(text)}.slice(0, ${part.length}));
         el.dispatchEvent(new Event('input', { bubbles: true })); })()`);
-      await frame(70);
+      await frame(Math.round(70 * SLOW));
     }
   };
 
@@ -848,7 +850,7 @@ async function demoScenario(win: BrowserWindow, outDir: string, js: Js, wait: (m
   }
   await js(pointer);
   await place(at.x, at.y);
-  say('All your Claude Code and Codex skills, in one place');
+  say('Skills, plugins and MCP servers, in one place');
   await hold(2200);
   // Library: a plugin with a newer version.
   await go(byText('.row', 'commit-helper'));
@@ -857,6 +859,14 @@ async function demoScenario(win: BrowserWindow, outDir: string, js: Js, wait: (m
   say('Spots skills an agent cannot see');
   await go(byText('.row', 'xlsx'));
   await hold(2200);
+  // MCP servers from Claude Code and Codex config: one for the user, one a project shares.
+  say('Every MCP server, from Claude Code and Codex');
+  await go(byText('.segmented button', 'MCP'), { after: 600 });
+  await go(byText('.row', 'github'));
+  await hold(1800);
+  await go(byText('.row', 'postgres'));
+  await hold(2200);
+  await go(nth('.segmented button', 0), { after: 400 });
   // Explore, and the review before installing (opened, never confirmed).
   say('Browse marketplaces and skills.sh');
   await go(nth('.rail-item', 1), { after: 1000 });
@@ -869,6 +879,21 @@ async function demoScenario(win: BrowserWindow, outDir: string, js: Js, wait: (m
   await go(nth('.hits button', 1));
   await hold(3200);
   await go(nth('.review-foot .btn:not(.primary)'));
+  // MCP servers from the official registry: a search, the install form (closed, never installed).
+  say('Install MCP servers from the official registry');
+  await go(nth('.segmented button', 3), { after: 500 });
+  await go(byText('.chips .chip', 'filesystem'), { after: 4500 });
+  await hold(1600);
+  await go(byText('.ex-row', 'filesystem'), { after: 400 });
+  await hold(1600);
+  say('Fill in the settings, see the exact command first');
+  await go(nth('.detail .btn.primary'), { after: 1500 });
+  await hold(900);
+  await go(nth('.mcp-form textarea'), { after: 200 });
+  await type(0, 'C:/Users/sam/work', '.mcp-form textarea');
+  await wait(2000);
+  await hold(3400);
+  await go(nth('.review-head .icon-btn'), { after: 400 });
   // Skill Studio: describe a skill, the agent writes it (a capture draft here).
   say('Write a new skill with the agent you already have');
   await go(nth('.rail-item', 2), { after: 800 });
