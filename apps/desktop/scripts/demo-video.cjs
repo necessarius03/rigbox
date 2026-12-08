@@ -15,8 +15,11 @@ const page = `<!doctype html><meta charset="utf-8"><body style="margin:0;backgro
 const fs = require('node:fs');
 const SRC = ${JSON.stringify(src)}, OUT = ${JSON.stringify(out)}, ICON = ${JSON.stringify(path.resolve(__dirname, '../build/icons/512.png'))};
 // 1088, not 1080: H.264 codes 16-pixel blocks, and this encoder leaves a green row under a cropped 1080.
-// Laid out at 1920x1088, drawn at twice that.
-const S = 2, W = 1920 * S, H = 1088 * S, WX = 280 * S, WY = 164 * S, WW = 1360 * S, WH = 880 * S, R = 10 * S, FPS = 30;
+// Laid out at 1920x1088, drawn at twice that. The window keeps the frames' own size, centred, with the
+// caption in the band above it: capture with SKM_SIZE=1480x944 SKM_DEMO_ZOOM=1.3 for a window that
+// fills the frame, so thin lines still show when the video is played small.
+const S = 2, W = 1920 * S, H = 1088 * S, R = 10 * S, FPS = 30;
+let WX, WY, WW, WH;
 const url = (f) => 'file:///' + f.split(String.fromCharCode(92)).join('/');
 const frames = JSON.parse(fs.readFileSync(SRC + '/frames.json', 'utf8'));
 const load = (u) => new Promise((ok, no) => { const i = new Image(); i.onload = () => ok(i); i.onerror = no; i.src = u; });
@@ -30,9 +33,9 @@ const bg = document.createElement('canvas'); bg.width = W; bg.height = H;
   b.fillStyle = '#f2f1f7'; b.fillRect(0, 0, W, H);
   b.filter = 'blur(' + 140 * S + 'px)';
   for (const [x, y, r, col] of [
-    [0.08, 0.12, 0.42, 'rgba(120,170,255,.85)'], [0.92, 0.08, 0.38, 'rgba(190,160,255,.75)'],
-    [0.98, 0.85, 0.45, 'rgba(255,170,200,.7)'], [0.05, 0.95, 0.42, 'rgba(255,205,160,.75)'],
-    [0.5, 1.05, 0.35, 'rgba(160,225,215,.6)'],
+    [0.08, 0.12, 0.42, 'rgba(140,180,250,.5)'], [0.92, 0.08, 0.38, 'rgba(195,175,250,.45)'],
+    [0.98, 0.85, 0.45, 'rgba(250,185,205,.42)'], [0.05, 0.95, 0.42, 'rgba(250,210,175,.45)'],
+    [0.5, 1.05, 0.35, 'rgba(170,220,212,.35)'],
   ]) { b.fillStyle = col; b.beginPath(); b.arc(x * W, y * H, r * W * 0.62, 0, Math.PI * 2); b.fill(); }
 })();
 function backdrop() { g.drawImage(bg, 0, 0); }
@@ -40,13 +43,13 @@ function rounded(x, y, w, h, r) { g.beginPath(); g.roundRect(x, y, w, h, r); }
 function windowShot(img) {
   g.save(); g.shadowColor = 'rgba(30,34,60,.28)'; g.shadowBlur = 70 * S; g.shadowOffsetY = 24 * S;
   rounded(WX, WY, WW, WH, R); g.fillStyle = '#fff'; g.fill(); g.restore();
-  g.save(); rounded(WX, WY, WW, WH, R); g.clip(); g.imageSmoothingQuality = 'high'; g.drawImage(img, WX, WY, WW, WH); g.restore();
+  g.save(); rounded(WX, WY, WW, WH, R); g.clip(); g.imageSmoothingEnabled = false; g.drawImage(img, WX, WY, WW, WH); g.restore();
   rounded(WX + .5, WY + .5, WW - 1, WH - 1, R); g.strokeStyle = 'rgba(120,126,140,.4)'; g.lineWidth = S; g.stroke();
 }
 function caption(text, alpha) {
   if (!text) return;
-  g.save(); g.globalAlpha = alpha; g.fillStyle = '#1d1d1f'; g.font = '600 ' + 48 * S + 'px ' + SANS; g.textAlign = 'center'; g.textBaseline = 'middle';
-  g.fillText(text, W / 2, WY / 2 + 4 * S); g.restore();
+  g.save(); g.globalAlpha = alpha; g.fillStyle = '#1d1d1f'; g.font = '600 ' + Math.min(48 * S, Math.round(WY * 0.5)) + 'px ' + SANS; g.textAlign = 'center'; g.textBaseline = 'middle';
+  g.fillText(text, W / 2, WY / 2 + 2 * S); g.restore();
 }
 function endCard(icon, alpha) {
   backdrop(); g.save(); g.globalAlpha = alpha; g.textAlign = 'center'; g.textBaseline = 'alphabetic';
@@ -60,6 +63,8 @@ function endCard(icon, alpha) {
 (async () => {
   console.log('LOAD ' + frames.length);
   const imgs = await Promise.all(frames.map((f) => load(url(SRC + '/frames/' + f.file))));
+  WW = imgs[0].naturalWidth * S; WH = imgs[0].naturalHeight * S;
+  WX = Math.round((W - WW) / 2); WY = H - WH - Math.max(24 * S, Math.round((H - WH) * 0.22));
   console.log('LOADED');
   const icon = await load(url(ICON));
   // The timeline: when each frame starts, then a short fade to the end card.

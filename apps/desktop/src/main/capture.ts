@@ -836,6 +836,10 @@ async function demoScenario(win: BrowserWindow, outDir: string, js: Js, wait: (m
   await js(`window.api.setSettings({ language: 'en', theme: 'light' })`);
   win.webContents.reload();
   await wait(2500);
+  // SKM_DEMO_ZOOM=1.3 with a matching SKM_SIZE: larger, still sharp UI for a video watched small.
+  const zoom = Number(process.env.SKM_DEMO_ZOOM ?? 1) || 1;
+  win.webContents.setZoomFactor(zoom);
+  await wait(500);
   // The window's own buttons are drawn by the system, so a page capture has none: draw them as each
   // system does. SKM_DEMO_LOOK=mac shows the macOS layout with its traffic lights instead.
   if (process.env.SKM_DEMO_LOOK === 'mac') {
@@ -844,7 +848,8 @@ async function demoScenario(win: BrowserWindow, outDir: string, js: Js, wait: (m
       l.innerHTML = '<i style="background:#ff5f57"></i><i style="background:#febc2e"></i><i style="background:#28c840"></i>'; document.body.appendChild(l); })()`);
   } else {
     // Windows 11 caption buttons in the title bar overlay (3 x 46 px, 40 px high), under any scrim as the real ones are tinted.
-    await js(`(() => { const st = document.createElement('style'); st.textContent = '#demo-caption{position:fixed;top:0;right:0;height:40px;display:flex;z-index:16;pointer-events:none;color:#1d1d1f}#demo-caption i{width:46px;display:grid;place-items:center;font:normal 10px "Segoe Fluent Icons","Segoe MDL2 Assets";font-style:normal}';
+    // The system draws them at their own size, whatever the page zoom.
+    await js(`(() => { const st = document.createElement('style'); st.textContent = '#demo-caption{position:fixed;top:0;right:0;height:${40 / zoom}px;display:flex;z-index:16;pointer-events:none;color:#1d1d1f}#demo-caption i{width:${46 / zoom}px;display:grid;place-items:center;font:normal ${10 / zoom}px "Segoe Fluent Icons","Segoe MDL2 Assets";font-style:normal}';
       document.head.appendChild(st); const c = document.createElement('div'); c.id = 'demo-caption';
       c.innerHTML = '<i>&#xE921;</i><i>&#xE922;</i><i>&#xE8BB;</i>'; document.body.appendChild(c); })()`);
   }
