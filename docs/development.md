@@ -26,8 +26,11 @@ python scripts/demo-gif.py <output-folder> ../../docs/demo.gif 1100 win
 `SKM_DEMO_SLOW=1` keeps the quick pace for the GIF; without it each step is shown longer, for a video people watch once. The frames make a video for posts: a 3840x2176 MP4 (twice the frame size, so H.264 keeps the colour of small text) on a soft colour backdrop, with a caption for each step and an end card, encoded by Chromium itself (it plays in real time, about 75 seconds):
 
 ```sh
+SKM_CAPTURE=<output-folder> SKM_HOME=<demo-folder> SKM_SCENARIO=demo SKM_SIZE=1480x944 SKM_DEMO_ZOOM=1.3 npx electron .
 npx electron scripts/demo-video.cjs <output-folder> <out.mp4>
 ```
+
+`SKM_SIZE` and `SKM_DEMO_ZOOM` make the window fill the frame with the interface at 1.3x, still sharp: a video in a feed is shown small, and at 1x the thin lines between rows disappear.
 
 ## Social preview
 
