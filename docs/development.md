@@ -19,11 +19,11 @@ SKM_CAPTURE=<output-folder> SKM_HOME=<demo-folder> SKM_SCENARIO=readme npx elect
 The demo at the top is the `demo` scenario turned into a GIF, framed as a Windows 11 window (needs Python with Pillow; `SKM_DEMO_LOOK=mac` and `mac` as the last argument give the macOS look instead):
 
 ```sh
-SKM_CAPTURE=<output-folder> SKM_HOME=<demo-folder> SKM_SCENARIO=demo npx electron .
+SKM_CAPTURE=<output-folder> SKM_HOME=<demo-folder> SKM_SCENARIO=demo SKM_DEMO_SLOW=1 npx electron .
 python scripts/demo-gif.py <output-folder> ../../docs/demo.gif 1100 win
 ```
 
-The same frames make a video for posts: 1920x1088 MP4 with a caption for each step and an end card, encoded by Chromium itself (it plays in real time, about 35 seconds):
+`SKM_DEMO_SLOW=1` keeps the quick pace for the GIF; without it each step is shown longer, for a video people watch once. The frames make a video for posts: a 3840x2176 MP4 (twice the frame size, so H.264 keeps the colour of small text) on a soft colour backdrop, with a caption for each step and an end card, encoded by Chromium itself (it plays in real time, about 75 seconds):
 
 ```sh
 npx electron scripts/demo-video.cjs <output-folder> <out.mp4>
