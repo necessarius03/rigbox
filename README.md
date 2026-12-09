@@ -14,12 +14,12 @@
 
 <!-- The links below name the files of one release: the release bump updates them. -->
 <p align="center">
-  <b>Download 0.1.9:</b>
-  <a href="https://github.com/necessarius03/rigbox/releases/download/v0.1.9/Rigbox-0.1.9-win-x64.exe">Windows</a> ·
-  <a href="https://github.com/necessarius03/rigbox/releases/download/v0.1.9/Rigbox-0.1.9-mac-arm64.dmg">macOS (Apple silicon)</a> ·
-  <a href="https://github.com/necessarius03/rigbox/releases/download/v0.1.9/Rigbox-0.1.9-mac-x64.dmg">macOS (Intel)</a> ·
-  <a href="https://github.com/necessarius03/rigbox/releases/download/v0.1.9/Rigbox-0.1.9-linux-x86_64.AppImage">Linux (AppImage)</a> ·
-  <a href="https://github.com/necessarius03/rigbox/releases/download/v0.1.9/Rigbox-0.1.9-linux-amd64.deb">Linux (.deb)</a>
+  <b>Download 0.1.10:</b>
+  <a href="https://github.com/necessarius03/rigbox/releases/download/v0.1.10/Rigbox-0.1.10-win-x64.exe">Windows</a> ·
+  <a href="https://github.com/necessarius03/rigbox/releases/download/v0.1.10/Rigbox-0.1.10-mac-arm64.dmg">macOS (Apple silicon)</a> ·
+  <a href="https://github.com/necessarius03/rigbox/releases/download/v0.1.10/Rigbox-0.1.10-mac-x64.dmg">macOS (Intel)</a> ·
+  <a href="https://github.com/necessarius03/rigbox/releases/download/v0.1.10/Rigbox-0.1.10-linux-x86_64.AppImage">Linux (AppImage)</a> ·
+  <a href="https://github.com/necessarius03/rigbox/releases/download/v0.1.10/Rigbox-0.1.10-linux-amd64.deb">Linux (.deb)</a>
 </p>
 
 <p align="center"><sub>Free and open source (MIT). The installers are not code-signed yet: see <a href="#install">Install</a> for the one-time warning on first open.</sub></p>
