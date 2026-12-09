@@ -256,7 +256,6 @@ export function Settings({ settings, appUpdate, library, busy, onChange, onLibra
                   <button type="button" className="btn text" onClick={gh.signIn}>{t('github.signIn')}</button>
                 )}
               </div>
-              {soon('sync')}
               {soon('team')}
             </div>
           </>

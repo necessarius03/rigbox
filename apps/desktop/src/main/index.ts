@@ -6,6 +6,7 @@ import { app, BrowserWindow, dialog, ipcMain, nativeTheme, shell } from 'electro
 import { z } from 'zod';
 import { actionsFor, findUpdates, updateFindings, type ScanResult, type StudioEngineState } from '@rigbox/shared';
 import { loadOrCreateDevice, type DeviceInfo } from './device';
+import { LanDiscovery } from './lan/discovery';
 import { migrateDataDir } from './migrate';
 import { IndexDb } from './index-db';
 import { scan } from './scanner';
@@ -55,6 +56,7 @@ let github: GithubAuth;
 let claudeKey: ClaudeKey;
 let drafting: AbortController | null = null;
 let menu: Electron.Menu | null = null;
+let nearby: LanDiscovery;
 const setMenu = (lang: 'vi' | 'en') => {
   menu = installMenu(lang, () => win);
 };
@@ -165,6 +167,9 @@ function registerIpc(): void {
     if (next.language !== before) setMenu(next.language);
     return next;
   });
+  ipcMain.handle('lan:get', () => nearby.state());
+  ipcMain.handle('lan:scan', () => nearby.scan());
+  ipcMain.handle('lan:stop', () => nearby.stop());
   ipcMain.handle('explore:list', (_e, source: unknown) =>
     z.enum(['claude', 'codex']).parse(source) === 'claude' ? listClaudeCatalog(home) : listCodexCatalog(home),
   );
@@ -486,6 +491,8 @@ else {
 app.whenReady().then(() => {
   device = loadOrCreateDevice(dataDir());
   settings = new SettingsStore(dataDir());
+  nearby = new LanDiscovery({ id: device.deviceId, name: device.name, version: app.getVersion() }, (s) => win?.webContents.send('lan:state', s));
+  app.on('before-quit', () => nearby.stop());
   // Capture (SKM_LANG=en|vi): the language the screenshots are taken in, set before the window opens.
   if (captureDir && (process.env.SKM_LANG === 'en' || process.env.SKM_LANG === 'vi')) settings.update({ language: process.env.SKM_LANG });
   nativeTheme.themeSource = settings.get().theme;

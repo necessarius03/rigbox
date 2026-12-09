@@ -3,7 +3,8 @@ import { useTranslation } from 'react-i18next';
 import type { ScanResult } from '@rigbox/shared';
 import type { AppSettings, AppUpdateState, ProjectsChange } from '../../preload/api';
 import { useActionRunner } from './Actions';
-import { CompassIcon, GearIcon, GridIcon, MenuIcon, PenIcon, UploadIcon } from './Icons';
+import { CompassIcon, DevicesIcon, GearIcon, GridIcon, MenuIcon, PenIcon, UploadIcon } from './Icons';
+import { Devices } from './Devices';
 import { Bell, type Focus } from './Notifications';
 import { Explore } from './Explore';
 import { Library, type Scope } from './Library';
@@ -11,7 +12,7 @@ import { Publish } from './Publish';
 import { Settings, type SettingsSection } from './Settings';
 import { Studio } from './Studio';
 
-type Page = 'library' | 'explore' | 'studio' | 'publish';
+type Page = 'library' | 'explore' | 'studio' | 'publish' | 'devices';
 
 const NAV: { page: Page; icon: () => ReactElement; soon?: boolean }[] = [
   { page: 'library', icon: GridIcon },
@@ -141,7 +142,12 @@ export function App() {
           </button>
         ))}
         <div className="spacer" />
-        <button type="button" className="rail-item" title={t('nav.settings')} aria-current={settingsAt ? 'page' : undefined} aria-haspopup="dialog" onClick={() => setSettingsAt('general')}>
+        {/* Nearby devices sits with Settings: a tool for this machine, not a page of the library. */}
+        <button type="button" className="rail-item" title={t('nav.devices')} aria-current={page === 'devices' && !settingsAt ? 'page' : undefined} onClick={() => setPage('devices')}>
+          <DevicesIcon />
+          <span>{t('nav.devices')}</span>
+        </button>
+        <button type="button" className="rail-item rail-settings" title={t('nav.settings')} aria-current={settingsAt ? 'page' : undefined} aria-haspopup="dialog" onClick={() => setSettingsAt('general')}>
           <GearIcon />
           {appNews && <i className="dot rail-dot" aria-label={t('settings.appNew')} />}
           <span>{t('nav.settings')}</span>
@@ -171,6 +177,7 @@ export function App() {
         )}
         {page === 'explore' && <Explore library={library} onUndo={actions.undo} onOpenInLibrary={(key) => focusOn({ key })} />}
         {page === 'publish' && <Publish library={library} />}
+        {page === 'devices' && <Devices />}
         {studioOpened && <Studio onUndo={actions.undo} hidden={page !== 'studio'} onSettings={() => setSettingsAt('studio')} open={studioSkill} />}
       </main>
       {settingsAt && settings && (

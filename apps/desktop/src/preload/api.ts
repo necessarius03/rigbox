@@ -41,6 +41,24 @@ export interface AppSettings {
   autoCheckUpdates: boolean;
 }
 
+export interface NearbyDeviceView {
+  id: string;
+  name: string;
+  os: 'win32' | 'darwin' | 'linux' | 'other';
+  version: string;
+  address: string;
+  reachable: boolean | null;
+  ms: number | null;
+  lastSeen: number;
+}
+
+export interface NearbyState {
+  on: boolean;
+  until: number | null;
+  error: string | null;
+  devices: NearbyDeviceView[];
+}
+
 export interface AppUpdateState {
   current: string;
   latest: string | null;
@@ -88,6 +106,11 @@ export interface Api {
   getDevice(): Promise<DeviceView>;
   getSettings(): Promise<AppSettings>;
   setSettings(patch: Partial<Pick<AppSettings, 'language' | 'theme' | 'autoCheckUpdates'>>): Promise<AppSettings>;
+  getNearby(): Promise<NearbyState>;
+  /** Looks for other Rigbox devices on the network for a minute, then stops by itself. */
+  scanNearby(): Promise<NearbyState>;
+  stopNearby(): Promise<NearbyState>;
+  onNearby(cb: (s: NearbyState) => void): () => void;
   getUpdateStatus(): Promise<UpdateStatus>;
   /** Pulls the marketplaces, asks GitHub, and rescans; the new library arrives through onLibraryChanged. */
   checkUpdates(): Promise<UpdateStatus>;

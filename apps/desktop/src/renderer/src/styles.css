@@ -203,6 +203,7 @@ h1 { margin: 0; font-size: 30px; font-weight: 700; letter-spacing: -.022em; }
 .set-row:first-child { border-top: 0; }
 .set-row .label { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
 .set-row .hint { font-size: 12px; color: var(--muted); overflow: hidden; text-overflow: ellipsis; }
+.set-row .hint.danger { color: var(--del-ink); }
 .set-row .value { font-size: 13px; color: var(--muted2); text-align: right; word-break: break-all; }
 .set-row img { width: 22px; height: 22px; }
 .set-row.disabled { opacity: .55; }
@@ -830,3 +831,68 @@ h1 { margin: 0; font-size: 30px; font-weight: 700; letter-spacing: -.022em; }
 .mcp-form textarea.text-input { height: auto; padding: 8px 10px; }
 .mcp-body .review-side .side-sec.first { border-top: 0; padding-top: 0; }
 .mcp-body .cmd .nw { white-space: normal; }
+
+/* Devices: waves spread from the centre button while it scans. A device that answers faster sits closer in. */
+.page-head h1 .tag { margin-left: 10px; vertical-align: 6px; }
+.page > .scan-wrap { flex: 1; min-height: 0; display: flex; gap: 16px; }
+.scan-wrap > .scan { flex: 1; min-width: 0; }
+.scan-detail { width: 340px; align-self: stretch; animation: detail-in .35s cubic-bezier(.2, .8, .3, 1) both; }
+@keyframes detail-in { from { opacity: 0; transform: translateX(24px); } to { opacity: 1; transform: none; } }
+.scan-detail-head { display: flex; align-items: center; gap: 12px; }
+.scan-detail-head h2 { margin: 0 0 4px; }
+.dev-ic.big { width: 48px; height: 48px; }
+.scan-detail .hint-text { font-size: 12.5px; color: var(--del-ink); }
+.scan-picks { display: flex; flex-direction: column; gap: 2px; padding-top: 12px; border-top: 1px solid rgba(var(--line), .08); }
+.scan-pick { display: flex; align-items: center; gap: 8px; padding: 7px 8px; border: 0; border-radius: 8px; background: none; font: inherit; font-size: 13px; color: var(--ink2); text-align: left; cursor: pointer; }
+.scan-pick:hover { background: rgba(var(--line), .06); }
+.scan-pick[aria-selected='true'] { background: rgba(var(--acc), .1); color: var(--accent); font-weight: 600; }
+.scan-pick i { width: 8px; height: 8px; border-radius: 50%; background: rgb(var(--warn)); flex: none; }
+.scan-pick.on i { background: rgb(var(--ok)); }
+.scan-pick.fail i { background: rgb(var(--del)); }
+.scan-actions { margin-top: auto; display: flex; gap: 8px; }
+.scan-actions .tag { margin-left: 6px; }
+.scan { min-height: 420px; position: relative; overflow: hidden; display: flex; flex-direction: column;
+  background: radial-gradient(ellipse at 50% 46%, rgba(var(--acc), .07), transparent 62%), var(--sunk); border-radius: 14px; box-shadow: inset 0 0 0 1px rgba(var(--line), .07); }
+.scan-field { position: relative; flex: 1; min-height: 0; container-type: size; }
+.scan-field .ring, .scan-field .wave { position: absolute; left: 50%; top: 50%; border-radius: 50%; pointer-events: none; transform: translate(-50%, -50%); }
+.scan-field .ring { border: 1px solid rgba(var(--line), .07); }
+.scan-field .wave { width: 96px; height: 96px; border: 1.5px solid rgba(var(--acc), .5); background: rgba(var(--acc), .06); opacity: 0; }
+.scan-field.live .wave { animation: scan-wave 3.6s cubic-bezier(.2, .6, .35, 1) infinite; }
+.scan-field.live .wave:nth-of-type(5) { animation-delay: 1.2s; }
+.scan-field.live .wave:nth-of-type(6) { animation-delay: 2.4s; }
+@keyframes scan-wave { 0% { width: 96px; height: 96px; opacity: .9; } 100% { width: calc(192px + 64cqmin); height: calc(192px + 64cqmin); opacity: 0; } }
+.scan-me { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -48px); z-index: 2; display: flex; flex-direction: column; align-items: center; gap: 3px; text-align: center; }
+.scan-me > b { margin-top: 8px; font-size: 13px; font-weight: 600; max-width: 180px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.scan-me > small { font-size: 11px; color: var(--muted); }
+.scan-btn { width: 96px; height: 96px; border-radius: 50%; border: 0; cursor: pointer; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px;
+  background: var(--accent-bg); color: var(--on-accent); font: inherit; font-size: 17px; font-weight: 600; letter-spacing: -.01em;
+  box-shadow: 0 10px 30px rgba(var(--acc), .35), inset 0 1px 0 rgba(255, 255, 255, .25); transition: transform .15s ease, box-shadow .2s ease, background .2s ease; }
+.scan-btn:hover { transform: translateY(-1px) scale(1.03); box-shadow: 0 14px 36px rgba(var(--acc), .42), inset 0 1px 0 rgba(255, 255, 255, .25); }
+.scan-btn:active { transform: scale(.97); }
+.scan-btn:focus-visible { outline: 3px solid rgba(var(--acc), .45); outline-offset: 4px; }
+.scan-btn.again { font-size: 14px; }
+.scan-btn span { white-space: nowrap; }
+.scan-btn small { font-size: 12px; font-weight: 500; opacity: .85; font-variant-numeric: tabular-nums; }
+.scan-btn[aria-pressed='true'] { background: var(--card); color: var(--ink); box-shadow: 0 6px 22px rgba(0, 0, 0, .1), 0 0 0 1.5px rgba(var(--acc), .55); }
+.scan-field .peer { position: absolute; z-index: 1; padding: 0; border: 0; background: none; font: inherit; color: inherit; cursor: pointer; display: flex; flex-direction: column; align-items: center; gap: 5px; transform: translate(-50%, -24px); animation: peer-in .45s cubic-bezier(.2, .9, .3, 1.3) both; }
+.scan-field .peer .dot { width: 48px; height: 48px; border-radius: 50%; display: grid; place-items: center; background: var(--card); color: var(--muted2); box-shadow: 0 0 0 2px rgba(var(--warn), .5), 0 4px 14px rgba(0, 0, 0, .08); }
+.scan-field .peer b { font-size: 12.5px; font-weight: 600; max-width: 150px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.scan-field .peer.on .dot { color: var(--ok-ink); box-shadow: 0 0 0 2px rgba(var(--ok), .6), 0 4px 14px rgba(0, 0, 0, .08); }
+.scan-field .peer.fail .dot { color: var(--del-ink); box-shadow: 0 0 0 2px rgba(var(--del), .5), 0 4px 14px rgba(0, 0, 0, .08); }
+.scan-field .peer[aria-pressed='true'] .dot { box-shadow: 0 0 0 3px rgba(var(--acc), .9), 0 6px 18px rgba(var(--acc), .3); }
+.scan-field .peer[aria-pressed='true'] b { color: var(--accent); }
+.scan-field .peer:focus-visible { outline: none; }
+.scan-field .peer:focus-visible .dot { outline: 3px solid rgba(var(--acc), .45); outline-offset: 3px; }
+@keyframes peer-in { from { opacity: 0; transform: translate(-50%, -24px) scale(.4); } to { opacity: 1; transform: translate(-50%, -24px) scale(1); } }
+.scan-foot { position: relative; z-index: 3; flex: none; padding: 0 28px 22px; pointer-events: none; display: flex; flex-direction: column; align-items: center; gap: 10px; min-height: 44px; }
+.scan-note { margin: 0; font-size: 13px; font-weight: 500; color: var(--muted2); text-align: center; }
+.scan-note.danger { color: var(--del-ink); }
+.scan-tip { margin: -4px 0 0; font-size: 12px; color: var(--muted); text-align: center; }
+.dev-ic { width: 32px; height: 32px; border-radius: 50%; display: grid; place-items: center; flex: none; background: var(--sunk); color: var(--muted2); }
+.dev-ic.on { color: var(--ok-ink); background: rgba(var(--ok), .12); }
+.dev-ic.fail { color: var(--del-ink); background: rgba(var(--del), .1); }
+@media (prefers-reduced-motion: reduce) {
+  .scan-field.live .wave { animation: none; opacity: .3; width: calc(96px + 12cqmin); height: calc(96px + 12cqmin); }
+  .scan-field .peer { animation: none; }
+}
+
