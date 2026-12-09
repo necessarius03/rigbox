@@ -7,6 +7,7 @@ import { z } from 'zod';
 import { actionsFor, findUpdates, updateFindings, type ScanResult, type StudioEngineState } from '@rigbox/shared';
 import { loadOrCreateDevice, type DeviceInfo } from './device';
 import { LanDiscovery } from './lan/discovery';
+import { sendTo } from './send';
 import { migrateDataDir } from './migrate';
 import { IndexDb } from './index-db';
 import { scan } from './scanner';
@@ -102,7 +103,7 @@ function view(r: ScanResult): ScanResult {
 /** Rescan and push the result to the window. */
 function rescanAndNotify(): ScanResult {
   const r = view(rescan());
-  win?.webContents.send('library:changed', r);
+  sendTo(win, 'library:changed', r);
   return r;
 }
 
@@ -291,7 +292,7 @@ function registerIpc(): void {
   ipcMain.handle('ai:setEngine', (_e, engine: unknown) => {
     settings.update({ studioEngine: z.enum(['claude', 'codex', 'api']).parse(engine) });
     const s = engineState();
-    win?.webContents.send('ai:engine', s);
+    sendTo(win, 'ai:engine', s);
     return s;
   });
   const installedSkills = () =>
@@ -468,6 +469,9 @@ function createWindow(): void {
       webSecurity: true,
     },
   });
+  win.on('closed', () => {
+    win = null;
+  });
   win.once('ready-to-show', () => win?.show());
   // No pop-ups, no navigation away from the app.
   win.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
@@ -491,7 +495,7 @@ else {
 app.whenReady().then(() => {
   device = loadOrCreateDevice(dataDir());
   settings = new SettingsStore(dataDir());
-  nearby = new LanDiscovery({ id: device.deviceId, name: device.name, version: app.getVersion() }, (s) => win?.webContents.send('lan:state', s));
+  nearby = new LanDiscovery({ id: device.deviceId, name: device.name, version: app.getVersion() }, (s) => sendTo(win, 'lan:state', s));
   app.on('before-quit', () => nearby.stop());
   // Capture (SKM_LANG=en|vi): the language the screenshots are taken in, set before the window opens.
   if (captureDir && (process.env.SKM_LANG === 'en' || process.env.SKM_LANG === 'vi')) settings.update({ language: process.env.SKM_LANG });
@@ -516,8 +520,8 @@ app.whenReady().then(() => {
       rescan();
     },
     onChange: () => {
-      win?.webContents.send('updates:status', updates.status());
-      win?.webContents.send('library:changed', view(current()));
+      sendTo(win, 'updates:status', updates.status());
+      sendTo(win, 'library:changed', view(current()));
     },
   });
   reviewer = new UpdateReviewer({
@@ -525,10 +529,10 @@ app.whenReady().then(() => {
     trees: () => updates.trees(),
     steps: (p) => manager.preview({ kind: 'update', key: p.key }),
   });
-  github = new GithubAuth(path.join(dataDir(), 'github.bin'), (a) => win?.webContents.send('github:account', a));
-  void github.init().then(() => win?.webContents.send('github:account', github.account()));
+  github = new GithubAuth(path.join(dataDir(), 'github.bin'), (a) => sendTo(win, 'github:account', a));
+  void github.init().then(() => sendTo(win, 'github:account', github.account()));
   claudeKey = new ClaudeKey(path.join(dataDir(), 'claude-key.bin'));
-  void claudeKey.init().then(() => !captureDir && win?.webContents.send('ai:key', claudeKey.state()));
+  void claudeKey.init().then(() => !captureDir && sendTo(win, 'ai:key', claudeKey.state()));
   publisher = new Publisher({
     dataDir: dataDir(),
     github,
@@ -544,7 +548,7 @@ app.whenReady().then(() => {
           })
         : undefined,
   });
-  appUpdater = new AppUpdater((s) => win?.webContents.send('app:update', s));
+  appUpdater = new AppUpdater((s) => sendTo(win, 'app:update', s));
   registerIpc();
   setMenu(settings.get().language);
   createWindow();

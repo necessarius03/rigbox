@@ -1,4 +1,5 @@
 import { app, Menu, shell, type BrowserWindow, type MenuItemConstructorOptions } from 'electron';
+import { sendTo } from './send';
 import type { MenuCommand } from '../preload/api';
 import { RELEASES } from './appUpdate';
 
@@ -74,7 +75,7 @@ export function buildMenu(lang: 'vi' | 'en', send: (c: MenuCommand) => void): Me
 
 /** Sets the menu (macOS menu bar, keyboard shortcuts everywhere) and returns it for the ☰ popup. */
 export function installMenu(lang: 'vi' | 'en', win: () => BrowserWindow | null): Menu {
-  const menu = buildMenu(lang, (c) => win()?.webContents.send('menu:command', c));
+  const menu = buildMenu(lang, (c) => sendTo(win(), 'menu:command', c));
   Menu.setApplicationMenu(menu);
   return menu;
 }

@@ -117,6 +117,16 @@ export async function runCapture(win: BrowserWindow, outDir: string, scenario?: 
   if (scenario === 'settings') return settingsScenario(win, shot, js, click, wait);
   if (scenario === 'demo') return demoScenario(win, outDir, js, wait);
   if (scenario === 'nearby') return nearbyScenario(shot, js, click, wait);
+  // Closing the window while a scan runs: the app must quit without an error in the main process.
+  if (scenario === 'close-scanning') {
+    await wait(1500);
+    await click('.rail-item', 4); // Devices
+    await wait(500);
+    await js(`document.querySelector('.scan-btn')?.click()`);
+    await wait(2500);
+    win.close();
+    return;
+  }
   // Leaves the window to the person: a hand-driven run against the fixture home.
   if (scenario === 'idle') return;
   await wait(1500);
