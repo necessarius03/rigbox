@@ -10,6 +10,14 @@ const api: Api = {
   getDevice: () => ipcRenderer.invoke('device:get'),
   getSettings: () => ipcRenderer.invoke('settings:get'),
   setSettings: (patch) => ipcRenderer.invoke('settings:set', patch),
+  getNearby: () => ipcRenderer.invoke('lan:get'),
+  scanNearby: () => ipcRenderer.invoke('lan:scan'),
+  stopNearby: () => ipcRenderer.invoke('lan:stop'),
+  onNearby: (cb) => {
+    const listener = (_e: IpcRendererEvent, s: Parameters<typeof cb>[0]) => cb(s);
+    ipcRenderer.on('lan:state', listener);
+    return () => ipcRenderer.removeListener('lan:state', listener);
+  },
   getUpdateStatus: () => ipcRenderer.invoke('updates:get'),
   checkUpdates: () => ipcRenderer.invoke('updates:check'),
   onUpdateStatus: (cb) => {

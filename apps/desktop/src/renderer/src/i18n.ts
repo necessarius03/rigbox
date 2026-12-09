@@ -3,7 +3,7 @@ import i18n from 'i18next';
 import { initReactI18next } from 'react-i18next';
 
 const vi = {
-  nav: { projects: 'Project', library: 'Thư viện', explore: 'Khám phá', studio: 'Studio', publish: 'Xuất bản', settings: 'Cài đặt', agents: 'Agent', soon: 'Sắp có', label: 'Điều hướng chính', menu: 'Menu' },
+  nav: { projects: 'Project', library: 'Thư viện', explore: 'Khám phá', studio: 'Studio', publish: 'Xuất bản', devices: 'Thiết bị', settings: 'Cài đặt', agents: 'Agent', soon: 'Sắp có', label: 'Điều hướng chính', menu: 'Menu' },
   notify: { title: 'Thông báo', label_one: 'Thông báo, {{count}} mục mới', label_other: 'Thông báo, {{count}} mục mới', empty: 'Không có thông báo nào.', newVersion: 'Bản mới', changedSince: 'Đã đổi trên GitHub kể từ {{current}}', clickRestart: 'bấm để khởi động lại', clickDownload: 'bấm để mở trang tải', update: 'Có bản mới của {{name}}', app_ready: 'Rigbox {{version}} đã sẵn sàng. Bấm để khởi động lại.', app_available: 'Đã có Rigbox {{version}}. Bấm để mở trang tải.', updates_one: '{{count}} bản cập nhật', updates_other: '{{count}} bản cập nhật', reviewAll: 'Xem lại tất cả', attention: 'Cần xem', attention_one: 'Cần xem ({{count}})', attention_other: 'Cần xem ({{count}})', seeAll: 'Xem trong Thư viện', changed: 'Đã đổi trên GitHub' },
   library: {
     title: 'Thư viện',
@@ -224,6 +224,31 @@ const vi = {
       github: 'skills.sh chưa có bản của skill này, nên các file được đọc thẳng từ GitHub. Lệnh cài cũng lấy từ đó.',
     },
     pick: 'Chọn một mục để xem trước.',
+  },
+  nearby: {
+    title: 'Thiết bị gần đây',
+    test: 'Thử nghiệm',
+    hint: 'Tìm các máy khác đang mở Rigbox trong cùng mạng wifi. Bản thử: chỉ tìm và kiểm tra kết nối, chưa đồng bộ gì. Trong lúc quét, máy này báo tên máy và phiên bản Rigbox cho các máy trong mạng.',
+    none: 'Chưa thấy máy nào. Mở Rigbox trên máy kia và bấm Quét ở đó cùng lúc.',
+    scan: 'Quét',
+    stop: 'Dừng',
+    idle: 'Bấm Quét để tìm các máy cùng wifi trong 1 phút',
+    reachable: 'Kết nối được',
+    blocked: 'Chưa kết nối được',
+    checking: 'Đang kiểm tra…',
+    blockedHint: 'Nghe thấy máy này nhưng không kết nối thẳng được. Tường lửa của máy kia có thể đang chặn Rigbox.',
+    error: 'Không quét được: {{message}}',
+    searching: 'Đang tìm các máy cùng wifi…',
+    found_one: 'Đã thấy {{count}} máy',
+    found_other: 'Đã thấy {{count}} máy',
+    thisDevice: 'Máy này',
+    again: 'Quét lại',
+    os: 'Hệ điều hành',
+    address: 'Địa chỉ',
+    latency: 'Phản hồi',
+    seen: 'Thấy lúc',
+    sync: 'Đồng bộ',
+    soon: 'Sắp có',
   },
   mcpx: {
     search: 'Tìm MCP server: github, postgres, notion…',
@@ -625,7 +650,7 @@ const vi = {
 };
 
 const en: typeof vi = {
-  nav: { projects: 'Projects', library: 'Library', explore: 'Explore', studio: 'Studio', publish: 'Publish', settings: 'Settings', agents: 'Agents', soon: 'Soon', label: 'Main navigation', menu: 'Menu' },
+  nav: { projects: 'Projects', library: 'Library', explore: 'Explore', studio: 'Studio', publish: 'Publish', devices: 'Devices', settings: 'Settings', agents: 'Agents', soon: 'Soon', label: 'Main navigation', menu: 'Menu' },
   notify: { title: 'Notifications', label_one: 'Notifications, {{count}} new', label_other: 'Notifications, {{count}} new', empty: 'No notifications.', newVersion: 'Update', changedSince: 'Changed on GitHub since {{current}}', clickRestart: 'click to restart', clickDownload: 'click to open downloads', update: 'A new version of {{name}} is out', app_ready: 'Rigbox {{version}} is ready. Click to restart.', app_available: 'Rigbox {{version}} is out. Click to open downloads.', updates_one: '{{count}} update', updates_other: '{{count}} updates', reviewAll: 'Review all', attention: 'Needs a look', attention_one: 'Needs a look ({{count}})', attention_other: 'Needs a look ({{count}})', seeAll: 'Show in Library', changed: 'Changed on GitHub' },
   library: {
     title: 'Library',
@@ -846,6 +871,31 @@ const en: typeof vi = {
       github: 'skills.sh has no copy of this skill yet, so its files are read straight from GitHub. The install takes them from there too.',
     },
     pick: 'Pick an item to preview it.',
+  },
+  nearby: {
+    title: 'Nearby devices',
+    test: 'Test',
+    hint: 'Find other devices running Rigbox on the same Wi-Fi network. A test: it only finds them and checks the connection, nothing is synced yet. While scanning, this device tells the network its name and Rigbox version.',
+    none: 'No devices yet. Open Rigbox on the other device and press Scan there at the same time.',
+    scan: 'Scan',
+    stop: 'Stop',
+    idle: 'Press Scan to look for devices on this Wi-Fi for a minute',
+    reachable: 'Connected',
+    blocked: 'Can’t connect',
+    checking: 'Checking…',
+    blockedHint: 'This device is heard but a direct connection fails. Its firewall may be blocking Rigbox.',
+    error: 'Couldn’t scan: {{message}}',
+    searching: 'Looking for devices on this Wi-Fi…',
+    found_one: '{{count}} device found',
+    found_other: '{{count}} devices found',
+    thisDevice: 'This device',
+    again: 'Scan again',
+    os: 'System',
+    address: 'Address',
+    latency: 'Response',
+    seen: 'Last seen',
+    sync: 'Sync',
+    soon: 'Soon',
   },
   mcpx: {
     search: 'Search MCP servers: github, postgres, notion…',

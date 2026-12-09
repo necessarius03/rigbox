@@ -85,6 +85,8 @@ export function captureScore(req: ScoreRequest): TriggerScore {
  */
 export async function runCapture(win: BrowserWindow, outDir: string, scenario?: string): Promise<void> {
   fs.mkdirSync(outDir, { recursive: true });
+  // Two capture windows can run at once (Nearby devices); the one behind must keep its timers running.
+  win.webContents.setBackgroundThrottling(false);
   const log = path.join(outDir, 'console.log');
   win.webContents.on('console-message', (e) => fs.appendFileSync(log, `[${e.level}] ${e.message}
 `));
@@ -114,6 +116,7 @@ export async function runCapture(win: BrowserWindow, outDir: string, scenario?: 
   if (scenario === 'explore') return exploreScenario(shot, js, click, wait);
   if (scenario === 'settings') return settingsScenario(win, shot, js, click, wait);
   if (scenario === 'demo') return demoScenario(win, outDir, js, wait);
+  if (scenario === 'nearby') return nearbyScenario(shot, js, click, wait);
   // Leaves the window to the person: a hand-driven run against the fixture home.
   if (scenario === 'idle') return;
   await wait(1500);
@@ -149,7 +152,7 @@ export async function runCapture(win: BrowserWindow, outDir: string, scenario?: 
   await js(`[...document.querySelectorAll('.row')].find((r) => r.textContent?.includes('aa-tiny'))?.click()`);
   await shot('library-attention-detail');
   await click('.segmented button', 0);
-  await click('.rail-item', 4); // settings
+  await click('.rail-settings'); // settings
   await shot('settings-light');
   await js(`window.api.setSettings({ theme: 'dark' })`);
   await js(`document.querySelectorAll('.settings-modal .segmented')[1].querySelectorAll('button')[1].click()`);
@@ -206,7 +209,7 @@ async function manageScenario(
   await wait(1500);
   await shot('m8-codex-off');
   // Settings: projects and history.
-  await click('.rail-item', 4);
+  await click('.rail-settings');
   await wait(800);
   await click('.settings-nav button', 3); // library and data: project folders, history
   await shot('m9-settings');
@@ -255,7 +258,7 @@ async function reviewScenario(
   await shot('r6-skills-sh');
   await js(`window.api.setSettings({ theme: 'dark' })`);
   await click('.review-foot .btn:not(.primary)');
-  await click('.rail-item', 4);
+  await click('.rail-settings');
   await js(`document.querySelectorAll('.settings-modal .segmented')[1].querySelectorAll('button')[1].click()`);
   await js(`document.querySelector('.settings-pane header .icon-btn')?.click()`); // close the settings modal
   await click('.rail-item', 1);
@@ -476,7 +479,7 @@ async function publishScenario(
   await pick('release-notes');
   await wait(1500);
   await shot('p3-signed-out');
-  await click('.rail-item', 4);
+  await click('.rail-settings');
   await wait(1200);
   await click('.settings-nav button', 1); // agents and accounts: GitHub
   await shot('p4-settings');
@@ -586,7 +589,7 @@ async function studioScenario(
   await click('.studio-head .btn.primary');
   await wait(1200);
   await shot('studio-saved');
-  await click('.rail-item', 4); // settings: how the Studio reaches a model
+  await click('.rail-settings'); // settings: how the Studio reaches a model
   await wait(600);
   await click('.settings-nav button', 2);
   await wait(300);
@@ -733,6 +736,28 @@ async function exploreScenario(shot: (n: string) => Promise<void>, js: Js, click
   await shot('ex-mcp-install-filled');
 }
 
+/**
+ * Nearby devices: opens the Devices page, presses Scan, shoots what this device sees over 20 seconds,
+ * then stops and shoots the result. Run two copies with their own SKM_CAPTURE (each its own device id) to see them meet.
+ */
+async function nearbyScenario(shot: (n: string) => Promise<void>, js: Js, click: (sel: string, i?: number) => Promise<unknown>, wait: (ms: number) => Promise<unknown>): Promise<void> {
+  await wait(1500);
+  await click('.rail-item', 4); // Devices, above Settings
+  await wait(800);
+  await shot('nearby-idle');
+  await js(`document.querySelector('.scan-btn')?.click()`);
+  await wait(1200);
+  await shot('nearby-0');
+  for (let i = 1; i <= 4; i++) {
+    await wait(5000);
+    await shot(`nearby-${i}`);
+  }
+  await js(`document.querySelector('.scan-btn')?.click()`); // Stop: the radar moves left, the device found on the right
+  await wait(1200);
+  await shot('nearby-done');
+  app.quit();
+}
+
 /** Every Settings section, in light and dark; then the other small surfaces (bell, menus). */
 async function settingsScenario(
   win: BrowserWindow,
@@ -746,7 +771,7 @@ async function settingsScenario(
     await js(`window.api.setSettings({ theme: '${theme}' })`);
     win.webContents.reload();
     await wait(2500);
-    await click('.rail-item', 4);
+    await click('.rail-settings');
     await wait(800);
     for (let i = 0; i < sections.length; i++) {
       await click('.settings-nav button', i);
