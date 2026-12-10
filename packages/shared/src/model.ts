@@ -1,15 +1,11 @@
 // Data model shared by the desktop app (and, later, the server). See docs/SPEC.md §3.
 
-// Adding an agent: add it here, then give it a scanner (apps/desktop/src/main/scanner), an icon
-// (renderer format.ts AGENT_ICON) and its source labels (renderer i18n.ts `source.*`).
+// Adding an agent: add it here, describe where it reads skills from in agents.ts AGENT_PROFILES
+// (the compiler asks for it), and give it an icon (renderer format.ts AGENT_ICON). Plugins and
+// MCP servers of its own need a scanner (apps/desktop/src/main/scanner) and source labels
+// (renderer i18n.ts `source.*`).
 export const AGENTS = ['claude-code', 'codex', 'antigravity'] as const;
 export type Agent = (typeof AGENTS)[number];
-
-export const AGENT_LABEL: Record<Agent, string> = {
-  'claude-code': 'Claude Code',
-  codex: 'Codex',
-  antigravity: 'Antigravity',
-};
 
 export type PackageKind = 'plugin' | 'skill' | 'mcp';
 

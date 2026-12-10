@@ -3,6 +3,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { packageKey, type InstalledPackage } from '@rigbox/shared';
 import { exists, listDirs, pluginSkills, readJson, type Problems } from './fsutil';
+import { agentInstalled } from './agents';
 
 // Google Antigravity (https://antigravity.google/docs/customization-discovery/). Personal things live
 // in ~/.gemini/config, laid out like a project's .agents folder:
@@ -18,9 +19,7 @@ export const geminiDir = (home: string) => path.join(home, '.gemini');
 export const antigravityConfigDir = (home: string) => path.join(home, '.gemini', 'config');
 
 /** Antigravity (the app or its CLI) has been run on this machine. */
-export function antigravityInstalled(home: string): boolean {
-  return exists(antigravityConfigDir(home)) || exists(path.join(geminiDir(home), 'antigravity'));
-}
+export const antigravityInstalled = (home: string): boolean => agentInstalled(home, 'antigravity');
 
 /** Reads a JSON file that may be empty: Antigravity creates mcp_config.json with nothing in it. */
 export function readJsonOrEmpty<T>(file: string, problems: Problems): T | null {

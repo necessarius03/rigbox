@@ -1,4 +1,5 @@
 export * from './model';
+export * from './agents';
 export * from './keys';
 export * from './state';
 export * from './catalog';

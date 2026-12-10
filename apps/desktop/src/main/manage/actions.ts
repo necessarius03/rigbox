@@ -2,6 +2,8 @@ import fs from 'node:fs';
 import path from 'node:path';
 import {
   actionsFor,
+  agentSkillDirs,
+  AGENT_PROFILES,
   uuidv7,
   type ActionKind,
   type HistoryEntry,
@@ -192,7 +194,7 @@ export function planAction(p: InstalledPackage, kind: ActionKind, ctx: PlanConte
   }
   if (kind === 'link_antigravity') {
     // Only skills in ~/.agents/skills need one: Antigravity reads a project's .agents/skills itself.
-    const at = path.join(ctx.home, '.gemini', 'config', 'skills', p.name);
+    const at = path.join(ctx.home, ...AGENT_PROFILES.antigravity.linkDir!.user!.split('/'), p.name);
     return plan([{ type: 'link', at, target: p.installPath }], [{ type: 'unlink', at }]);
   }
 
@@ -233,9 +235,9 @@ export function planAction(p: InstalledPackage, kind: ActionKind, ctx: PlanConte
 
 /** Removing a link whose target is gone. Only links directly inside a `.claude/skills` or `.gemini/config/skills` folder. */
 export function planRemoveBrokenLink(linkPath: string): Plan {
-  const parent = path.dirname(linkPath);
-  const up = path.dirname(parent);
-  const inSkills = path.basename(parent) === 'skills' && (path.basename(up) === '.claude' || (path.basename(up) === 'config' && path.basename(path.dirname(up)) === '.gemini'));
+  const parent = path.resolve(path.dirname(linkPath));
+  // Only in a folder an agent reads skills from (the scan reports broken links nowhere else).
+  const inSkills = [...agentSkillDirs('user'), ...agentSkillDirs('project')].some((rel) => parent.endsWith(path.sep + path.join(...rel.split('/'))));
   if (!inSkills) throw new Error('not a skills link');
   const st = fs.lstatSync(linkPath);
   if (!st.isSymbolicLink()) throw new Error('not a link');
