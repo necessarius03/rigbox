@@ -1,6 +1,9 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import {
+  AGENT_PROFILES,
+  AGENTS,
+  SHARED_SKILLS_DIR,
   inProject,
   normaliseRepo,
   packageKey,
@@ -10,7 +13,8 @@ import {
   type SourceKind,
   type UpdateSource,
 } from '@rigbox/shared';
-import { antigravityConfigDir, antigravityInstalled, geminiDir } from './antigravity';
+import { agentInstalled, scannedAgents } from './agents';
+import { geminiDir } from './antigravity';
 import { entryKind, listDirs, readJson, readSkillMd, realpath, samePath, type Problems } from './fsutil';
 
 export interface LockEntry {
@@ -28,7 +32,7 @@ export interface SkillScan {
   packages: InstalledPackage[];
   /** skills.sh skills Claude Code cannot see (no entry in .claude/skills next to them). */
   missingLinks: string[];
-  /** Links in a .claude/skills (or ~/.gemini/config/skills) folder whose target is gone. */
+  /** Links in an agent's skills folder (.claude/skills, ~/.gemini/config/skills…) whose target is gone. */
   brokenLinks: { name: string; path: string; project: string | null }[];
 }
 
@@ -90,7 +94,7 @@ function listDirsAndLinks(dir: string): string[] {
 function scanLinkDir(
   dir: string,
   locator: string,
-  agent: Agent,
+  agents: Agent[],
   agentsReal: string | null,
   project: ProjectRef | null,
   problems: Problems,
@@ -114,7 +118,7 @@ function scanLinkDir(
       }
     }
     if (kind === 'dir' || kind === 'link') {
-      const pkg = skillPackage({ dir: p, name, sourceKind: 'local', locator, originRepo: null, commit: null, agents: [agent], readOnly: false, project }, problems);
+      const pkg = skillPackage({ dir: p, name, sourceKind: 'local', locator, originRepo: null, commit: null, agents, readOnly: false, project }, problems);
       if (pkg) out.packages.push(pkg);
     }
   }
@@ -122,47 +126,58 @@ function scanLinkDir(
 }
 
 /**
- * The folders as skills.sh lays them out: canonical copies in `.agents/skills`, which Codex reads
- * directly, and links to them in `.claude/skills` (how Claude Code sees them). Antigravity reads a
- * project's `.agents/skills` directly too, but at home it reads ~/.gemini/config/skills, where
- * skills.sh puts links the same way. Used for the home folder and for each project.
+ * The folders as skills.sh lays them out: canonical copies in `.agents/skills`, and links to them
+ * in the folders of agents that do not read it (`.claude/skills` for Claude Code,
+ * ~/.gemini/config/skills for Antigravity). Which agent reads which folder comes from
+ * AGENT_PROFILES. Used for the home folder and for each project.
  */
-function scanPair(
+function scanBase(
   base: string,
   project: ProjectRef | null,
   lockFile: string,
   problems: Problems,
   out: SkillScan,
-  antigravity: boolean,
+  scanned: Agent[],
+  installed: Agent[],
 ): void {
-  const agentsDir = path.join(base, '.agents', 'skills');
+  const scope = project ? 'project' : 'user';
+  const agentsDir = path.join(base, ...SHARED_SKILLS_DIR.split('/'));
   const lockSkills = readJson<{ skills?: Record<string, LockEntry> }>(lockFile, problems)?.skills ?? {};
   const prefix = project ? '' : '~/';
   const agentsReal = realpath(agentsDir);
 
-  const linkedFromClaude = scanLinkDir(path.join(base, '.claude', 'skills'), `${prefix}.claude/skills`, 'claude-code', agentsReal, project, problems, out, (n) => n === 'synced' && !project);
-  const linkedFromAntigravity =
-    antigravity && !project
-      ? scanLinkDir(path.join(antigravityConfigDir(base), 'skills'), '~/.gemini/config/skills', 'antigravity', agentsReal, null, problems, out)
-      : new Set<string>();
+  // Each folder once, with every agent that reads it.
+  const readers = new Map<string, Agent[]>();
+  for (const a of scanned) for (const rel of AGENT_PROFILES[a].skills[scope]) readers.set(rel, [...(readers.get(rel) ?? []), a]);
 
+  const seenVia = new Map<string, Set<Agent>>();
+  for (const [rel, agents] of readers) {
+    if (rel === SHARED_SKILLS_DIR) continue;
+    // claude.ai synced skills live in ~/.claude/skills/synced; they are read below.
+    const skip = (n: string) => !project && rel === '.claude/skills' && n === 'synced';
+    const linked = scanLinkDir(path.join(base, ...rel.split('/')), `${prefix}${rel}`, agents, agentsReal, project, problems, out, skip);
+    for (const n of linked) seenVia.set(n, new Set([...(seenVia.get(n) ?? []), ...agents]));
+  }
+
+  const direct = readers.get(SHARED_SKILLS_DIR) ?? [];
   for (const name of listDirs(agentsDir)) {
     const lockEntry = lockSkills[name];
-    const seenByClaude = linkedFromClaude.has(name);
-    const seenByAntigravity = antigravity && (project !== null || linkedFromAntigravity.has(name));
-    const agents: Agent[] = [...(seenByClaude ? (['claude-code'] as const) : []), 'codex', ...(seenByAntigravity ? (['antigravity'] as const) : [])];
+    const sees = new Set<Agent>([...direct, ...(seenVia.get(name) ?? [])]);
+    const agents = AGENTS.filter((a) => sees.has(a));
     const repo = normaliseRepo(lockEntry?.sourceUrl ?? lockEntry?.source);
     const dir = path.join(agentsDir, name);
     const pkg = skillPackage(
       lockEntry
         ? { dir, name, sourceKind: 'skills_sh', locator: repo ?? lockEntry.source ?? 'unknown', originRepo: repo, commit: lockEntry.commit ?? null, agents, readOnly: false, project, update: treeUpdate(lockEntry, repo) }
-        : { dir, name, sourceKind: 'local', locator: `${prefix}.agents/skills`, originRepo: null, commit: null, agents, readOnly: false, project },
+        : { dir, name, sourceKind: 'local', locator: `${prefix}${SHARED_SKILLS_DIR}`, originRepo: null, commit: null, agents, readOnly: false, project },
       problems,
     );
     if (!pkg) continue;
-    if (antigravity && !seenByAntigravity) pkg.linkable = ['antigravity'];
+    // Installed agents a link would make it visible to. Claude Code's missing link is a finding of its own.
+    const linkable = installed.filter((a) => a !== 'claude-code' && AGENT_PROFILES[a].linkDir?.[scope] && !sees.has(a));
+    if (linkable.length) pkg.linkable = linkable;
     out.packages.push(pkg);
-    if (!seenByClaude) out.missingLinks.push(pkg.key);
+    if (!sees.has('claude-code')) out.missingLinks.push(pkg.key);
   }
 }
 
@@ -175,9 +190,10 @@ function treeUpdate(e: LockEntry, repo: string | null): UpdateSource | undefined
 
 export function scanSkills(home: string, problems: Problems, projects: ProjectRef[] = []): SkillScan {
   const out: SkillScan = { packages: [], missingLinks: [], brokenLinks: [] };
-  const antigravity = antigravityInstalled(home);
-  scanPair(home, null, path.join(home, '.agents', '.skill-lock.json'), problems, out, antigravity);
-  for (const p of projects) scanPair(p.path, p, path.join(p.path, 'skills-lock.json'), problems, out, antigravity);
+  const scanned = scannedAgents(home);
+  const installed = AGENTS.filter((a) => agentInstalled(home, a));
+  scanBase(home, null, path.join(home, '.agents', '.skill-lock.json'), problems, out, scanned, installed);
+  for (const p of projects) scanBase(p.path, p, path.join(p.path, 'skills-lock.json'), problems, out, scanned, installed);
 
   const claudeSkillsDir = path.join(home, '.claude', 'skills');
   const codexSkillsDir = path.join(home, '.codex', 'skills');
@@ -194,17 +210,10 @@ export function scanSkills(home: string, problems: Problems, projects: ProjectRe
     }
   }
 
-  // Codex: bundled system skills (read-only) and the user's own folders.
+  // Codex: bundled system skills (read-only). Its own ~/.codex/skills is read with the other agent folders.
   for (const name of listDirs(path.join(codexSkillsDir, '.system'))) {
     const pkg = skillPackage(
       { dir: path.join(codexSkillsDir, '.system', name), name, sourceKind: 'codex_system', locator: 'codex', originRepo: null, commit: null, agents: ['codex'], readOnly: true, project: null },
-      problems,
-    );
-    if (pkg) out.packages.push(pkg);
-  }
-  for (const name of listDirs(codexSkillsDir)) {
-    const pkg = skillPackage(
-      { dir: path.join(codexSkillsDir, name), name, sourceKind: 'local', locator: '~/.codex/skills', originRepo: null, commit: null, agents: ['codex'], readOnly: false, project: null },
       problems,
     );
     if (pkg) out.packages.push(pkg);

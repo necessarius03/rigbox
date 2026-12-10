@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
-import type { Agent, HistoryEntry, ScanResult, StudioEngine } from '@rigbox/shared';
+import { AGENTS, type Agent, type HistoryEntry, type ScanResult, type StudioEngine } from '@rigbox/shared';
 import type { AppSettings, AppUpdateState, DeviceView, ProjectsChange, UpdateStatus } from '../../preload/api';
 import { AGENT_ICON } from './format';
 import { CloseIcon, FolderIcon } from './Icons';
@@ -227,9 +227,7 @@ export function Settings({ settings, appUpdate, library, busy, onChange, onLibra
     agents: (
           <>
             <div className="card">
-              {agentRow('claude-code', library?.roots.claude)}
-              {agentRow('codex', library?.roots.codex)}
-              {agentRow('antigravity', library?.roots.gemini)}
+              {AGENTS.map((a) => agentRow(a, library?.roots[a]))}
               {soon('agents')}
             </div>
             {sub('settings.accounts')}

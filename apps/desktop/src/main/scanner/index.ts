@@ -1,8 +1,7 @@
 import path from 'node:path';
-import type { ScanResult } from '@rigbox/shared';
-import fs from 'node:fs';
-import type { Agent } from '@rigbox/shared';
-import { antigravityInstalled, antigravityProjects, scanAntigravityPlugins } from './antigravity';
+import { AGENT_PROFILES, AGENTS, type ScanResult } from '@rigbox/shared';
+import { installedAgents } from './agents';
+import { antigravityProjects, scanAntigravityPlugins } from './antigravity';
 import { scanClaudePlugins } from './claudePlugins';
 import { scanCodexPlugins } from './codexPlugins';
 import { Problems } from './fsutil';
@@ -25,6 +24,8 @@ export function scanRoots(home: string): Record<string, string> {
     agents: path.join(home, '.agents'),
     codex: path.join(home, '.codex'),
     gemini: path.join(home, '.gemini'),
+    // Each agent's home folder, by agent id, for Settings.
+    ...Object.fromEntries(AGENTS.map((a) => [a, path.join(home, AGENT_PROFILES[a].root)])),
   };
 }
 
@@ -51,10 +52,5 @@ export function scan({ home, deviceId, projects: projectDirs = [], now = new Dat
     problems: problems.list,
   });
 
-  const installedAgents: Agent[] = [
-    ...(fs.existsSync(roots.claude!) ? (['claude-code'] as const) : []),
-    ...(fs.existsSync(roots.codex!) ? (['codex'] as const) : []),
-    ...(antigravityInstalled(home) ? (['antigravity'] as const) : []),
-  ];
-  return { scannedAt: now.toISOString(), deviceId, packages, findings, roots, projects, installedAgents };
+  return { scannedAt: now.toISOString(), deviceId, packages, findings, roots, projects, installedAgents: installedAgents(home) };
 }

@@ -1,5 +1,6 @@
 import fs from 'node:fs';
 import path from 'node:path';
+import { agentSkillDirs } from '@rigbox/shared';
 
 export interface WatchTarget {
   dir: string;
@@ -19,21 +20,20 @@ export function watchTargets(home: string, projects: string[]): WatchTarget[] {
   return [
     { dir: claude, files: /^settings\.json$/ },
     { dir: path.join(claude, 'plugins'), files: /\.json$/ },
-    { dir: path.join(claude, 'skills') },
     { dir: agents, files: /^\.skill-lock\.json$/ },
     { dir: path.join(agents, 'skills') },
     { dir: codex, files: /^config\.toml$/ },
-    { dir: path.join(codex, 'skills') },
     { dir: gemini, files: /^(config|mcp_config)\.json$/ },
-    { dir: path.join(gemini, 'skills') },
     { dir: path.join(gemini, 'plugins') },
+    // Every folder an agent reads skills from.
+    ...agentSkillDirs('user').map((rel) => ({ dir: path.join(home, ...rel.split('/')) })),
     ...projects.flatMap((p) => [
       { dir: p, files: /^(skills-lock|\.mcp)\.json$/ },
       { dir: path.join(p, '.codex'), files: /^config\.toml$/ },
       { dir: path.join(p, '.claude'), files: /^settings(\.local)?\.json$/ },
-      { dir: path.join(p, '.claude', 'skills') },
       { dir: path.join(p, '.agents'), files: /^mcp_config\.json$/ },
       { dir: path.join(p, '.agents', 'skills') },
+      ...agentSkillDirs('project').map((rel) => ({ dir: path.join(p, ...rel.split('/')) })),
     ]),
   ];
 }
