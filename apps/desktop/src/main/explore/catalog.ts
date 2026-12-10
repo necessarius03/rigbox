@@ -14,7 +14,8 @@ import { exists, pluginSkills, readJson, Problems } from '../scanner/fsutil';
 
 // Explore reads the marketplaces the agents already know about. Claude Code keeps a clone of each
 // in ~/.claude/plugins/marketplaces and a catalog with install counts and token costs; Codex keeps
-// local marketplaces named in config.toml. Nothing here touches the network.
+// local marketplaces named in config.toml; Antigravity keeps the catalogs of its two Marketplaces
+// in ~/.gemini/antigravity/cache/marketplaces. Nothing here touches the network.
 
 interface ClaudeMarketEntry {
   name?: string;
@@ -157,6 +158,66 @@ export function listCodexCatalog(home: string): CatalogItem[] {
   return items;
 }
 
+interface AntigravityMarketEntry {
+  name?: string;
+  displayName?: string;
+  version?: string;
+  description?: string;
+  author?: { name?: string } | string;
+  homepage?: string;
+  repository?: string;
+  keywords?: string[];
+}
+
+const MARKET_NAME = /^[A-Za-z0-9_.-]+$/;
+export const antigravityMarketsDir = (home: string) => path.join(home, '.gemini', 'antigravity', 'cache', 'marketplaces');
+
+function readAntigravityMarket(home: string, market: string): AntigravityMarketEntry[] {
+  const mf = readJson<{ plugins?: AntigravityMarketEntry[] }>(path.join(antigravityMarketsDir(home), market, 'marketplace.json'));
+  return Array.isArray(mf?.plugins) ? mf.plugins.filter((p) => typeof p.name === 'string' && MARKET_NAME.test(p.name)) : [];
+}
+
+/** Antigravity's Marketplaces, from the copy of their catalogs the app keeps. Plugins come as archives it downloads. */
+export function listAntigravityCatalog(home: string): CatalogItem[] {
+  const items: CatalogItem[] = [];
+  let markets: string[] = [];
+  try {
+    markets = fs.readdirSync(antigravityMarketsDir(home)).filter((m) => MARKET_NAME.test(m)).sort();
+  } catch {
+    return [];
+  }
+  for (const market of markets) {
+    for (const p of readAntigravityMarket(home, market)) {
+      const name = p.name!;
+      const dir = antigravityCachedDir(home, market, p);
+      items.push({
+        id: `antigravity:${name}@${market}`,
+        source: 'antigravity',
+        name,
+        displayName: p.displayName ?? name,
+        description: p.description ?? '',
+        locator: market,
+        version: p.version ?? null,
+        category: null,
+        author: authorName(p.author) ?? (market.endsWith('-official') ? 'Google' : null),
+        homepage: p.homepage ?? p.repository ?? null,
+        installs: null,
+        tokensAlwaysOn: null,
+        components: dir ? { skills: pluginSkills(dir, new Problems()).map((s) => s.name), commands: 0, agents: 0, hooks: 0, mcpServers: [] } : null,
+        installedKey: packageKey('plugin', 'antigravity_plugin', market, name),
+      });
+    }
+  }
+  return items;
+}
+
+/** The unpacked copy Antigravity keeps of a plugin version it has downloaded, if any. */
+function antigravityCachedDir(home: string, market: string, entry: AntigravityMarketEntry): string | null {
+  if (!entry.version || !MARKET_NAME.test(entry.version)) return null;
+  const dir = path.join(antigravityMarketsDir(home), market, 'plugins', entry.name!, entry.version);
+  return exists(path.join(dir, 'plugin.json')) || exists(path.join(dir, 'skills')) ? dir : null;
+}
+
 const EXEC_EXT = /\.(sh|bash|zsh|ps1|psm1|bat|cmd|exe|py|js|mjs|cjs|ts|rb|pl)$/i;
 const EXEC_NAMES = /(^|\/)(hooks\.json|\.mcp\.json|\.app\.json)$/i;
 export const isExecutable = (rel: string) => EXEC_EXT.test(rel) || EXEC_NAMES.test(rel);
@@ -186,9 +247,15 @@ export function listFiles(root: string, cap = 400): PreviewFile[] {
 
 /** Where a marketplace plugin's files are, when they live in the local clone of the marketplace. */
 function resolveLocal(home: string, id: string): { dir: string | null; description: string } {
-  const m = /^(claude|codex):(.+)@([^@]+)$/.exec(id);
+  const m = /^(claude|codex|antigravity):(.+)@([^@]+)$/.exec(id);
   if (!m) throw new Error('bad id');
-  const [, source, name, market] = m as unknown as [string, 'claude' | 'codex', string, string];
+  const [, source, name, market] = m as unknown as [string, 'claude' | 'codex' | 'antigravity', string, string];
+  if (source === 'antigravity') {
+    if (!MARKET_NAME.test(market)) throw new Error('bad id');
+    const entry = readAntigravityMarket(home, market).find((p) => p.name === name);
+    if (!entry) throw new Error('not in catalog');
+    return { dir: antigravityCachedDir(home, market, entry), description: entry.description ?? '' };
+  }
   if (source === 'claude') {
     const marketDir = claudeMarketDirs(home)[market];
     const entry = marketDir ? readClaudeMarket(marketDir).find((p) => p.name === name) : undefined;
@@ -219,7 +286,8 @@ export const localPluginDir = (home: string, id: string): string | null => {
 export function previewLocal(home: string, id: string): CatalogPreview {
   const { dir, description } = resolveLocal(home, id);
   if (!dir || !exists(dir)) {
-    return { id, description, files: [], audits: [], hits: [], risk: 'low', skills: [], note: 'remote_source' };
+    // An Antigravity plugin is an archive its app downloads; the cache holds only the versions already fetched.
+    return { id, description, files: [], audits: [], hits: [], risk: 'low', skills: [], note: id.startsWith('antigravity:') ? 'remote_archive' : 'remote_source' };
   }
   const files = listFiles(dir);
   const hits = sortHits(

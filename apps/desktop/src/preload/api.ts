@@ -125,7 +125,7 @@ export interface Api {
   openMenu(x: number, y: number): Promise<void>;
   onMenuCommand(cb: (c: MenuCommand) => void): () => void;
   rebuildIndex(): Promise<ScanResult>;
-  listCatalog(source: 'claude' | 'codex'): Promise<CatalogItem[]>;
+  listCatalog(source: 'claude' | 'codex' | 'antigravity'): Promise<CatalogItem[]>;
   searchSkillsSh(query: string): Promise<CatalogItem[]>;
   preview(id: string): Promise<CatalogPreview>;
   /** One file of a package being previewed. */

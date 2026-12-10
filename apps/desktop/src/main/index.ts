@@ -16,7 +16,7 @@ import { watchFolders, watchTargets } from './watch';
 import { Manager } from './manage/service';
 import { LocalFileStateStore } from './state/store';
 import { CAPTURE_DRAFT, captureImprove, captureScore, runCapture } from './capture';
-import { listClaudeCatalog, listCodexCatalog, localFile, previewLocal } from './explore/catalog';
+import { listAntigravityCatalog, listClaudeCatalog, listCodexCatalog, localFile, previewLocal } from './explore/catalog';
 import { installPlan, installRequestSchema } from './explore/install';
 import { describeStep, moveDir } from './manage/actions';
 import { previewSkillsSh, searchSkillsSh, skillsShFile } from './explore/skillsSh';
@@ -171,9 +171,9 @@ function registerIpc(): void {
   ipcMain.handle('lan:get', () => nearby.state());
   ipcMain.handle('lan:scan', () => nearby.scan());
   ipcMain.handle('lan:stop', () => nearby.stop());
-  ipcMain.handle('explore:list', (_e, source: unknown) =>
-    z.enum(['claude', 'codex']).parse(source) === 'claude' ? listClaudeCatalog(home) : listCodexCatalog(home),
-  );
+  const listCatalog = (source: 'claude' | 'codex' | 'antigravity') =>
+    source === 'claude' ? listClaudeCatalog(home) : source === 'codex' ? listCodexCatalog(home) : listAntigravityCatalog(home);
+  ipcMain.handle('explore:list', (_e, source: unknown) => listCatalog(z.enum(['claude', 'codex', 'antigravity']).parse(source)));
   ipcMain.handle('explore:search', (_e, q: unknown) => searchSkillsSh(z.string().max(300).parse(q)));
   ipcMain.handle('explore:preview', (_e, id: unknown) => {
     const v = str.parse(id);
@@ -185,13 +185,13 @@ function registerIpc(): void {
     const req = installRequestSchema.parse(raw);
     // Marketplace installs must name something the catalog actually lists.
     if (req.source !== 'skills_sh') {
-      const list = req.source === 'claude' ? listClaudeCatalog(home) : listCodexCatalog(home);
+      const list = listCatalog(req.source);
       if (!list.some((i) => i.id === `${req.source}:${req.name}@${req.market}`)) throw new Error('not in catalog');
     }
-    const key = req.source === 'codex' ? undefined : req.project;
+    const key = req.source === 'claude' || req.source === 'skills_sh' ? req.project : undefined;
     const project = key ? current().projects.find((p) => p.key === key) : null;
     if (key && !project) throw new Error('unknown project; rescan');
-    return installPlan(req, project ?? null);
+    return installPlan(req, project ?? null, home);
   };
   ipcMain.handle('explore:installPlan', (_e, raw: unknown) => planInstall(raw).steps.map(describeStep));
   ipcMain.handle('explore:install', async (_e, raw: unknown) => {

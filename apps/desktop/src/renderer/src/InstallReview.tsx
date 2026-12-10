@@ -78,14 +78,16 @@ export function InstallReview({ item, projects, installedAgents, onClose, onUndo
   const infos = hits.filter((h) => h.severity === 'info');
   const auditWarn = (preview?.audits ?? []).filter((a) => a.status !== 'pass');
   const reviewCount = serious.length + auditWarn.length;
-  const remote = preview?.note === 'remote_source';
-  const canProject = item.source !== 'codex' && projects.length > 0;
+  const remote = preview?.note === 'remote_source' || preview?.note === 'remote_archive';
+  const canProject = (item.source === 'claude' || item.source === 'skills_sh') && projects.length > 0;
   const scopeLabel = useId();
+  const sourceAgent: Agent = item.source === 'claude' ? 'claude-code' : item.source === 'antigravity' ? 'antigravity' : 'codex';
 
   const req: InstallRequest = useMemo(() => {
     const p = project || undefined;
     if (item.source === 'skills_sh') return { source: 'skills_sh', repo: item.locator, skill: item.name, agents, ...(p ? { project: p } : {}) };
     if (item.source === 'claude') return { source: 'claude', name: item.name, market: item.locator, ...(p ? { project: p } : {}) };
+    if (item.source === 'antigravity') return { source: 'antigravity', name: item.name, market: item.locator };
     return { source: 'codex', name: item.name, market: item.locator };
   }, [item, agents, project]);
 
@@ -307,8 +309,8 @@ export function InstallReview({ item, projects, installedAgents, onClose, onUndo
                 ))
               ) : (
                 <div className="opt static">
-                  <img src={AGENT_ICON[item.source === 'claude' ? 'claude-code' : 'codex'].src} alt="" width={16} height={16} className={item.source === 'codex' ? 'ink' : ''} />
-                  {AGENT_ICON[item.source === 'claude' ? 'claude-code' : 'codex'].label}
+                  <img src={AGENT_ICON[sourceAgent].src} alt="" width={16} height={16} className={AGENT_ICON[sourceAgent].ink ? 'ink' : ''} />
+                  {AGENT_ICON[sourceAgent].label}
                 </div>
               )}
               {canProject && (
@@ -327,6 +329,7 @@ export function InstallReview({ item, projects, installedAgents, onClose, onUndo
                 </div>
               )}
               {item.source === 'codex' && <span className="meta small">{t('review.codexUserOnly')}</span>}
+              {item.source === 'antigravity' && <span className="meta small">{t('review.agyUserOnly')}</span>}
             </div>
 
             <div className="side-sec">
@@ -504,7 +507,7 @@ function RemoteNote({ item }: { item: CatalogItem }) {
   const { t } = useTranslation();
   return (
     <div className="pad-lg">
-      <div className="note info">{t('explore.note.remote_source')}</div>
+      <div className="note info">{t(item.source === 'antigravity' ? 'explore.note.remote_archive' : 'explore.note.remote_source')}</div>
       <p className="meta" style={{ marginTop: 12 }}>{t('review.remoteBody')}</p>
       {item.homepage && <div className="cmd mono" style={{ marginTop: 8 }}>{item.homepage}</div>}
       {item.description && <p style={{ marginTop: 16, lineHeight: 1.55 }}>{item.description}</p>}

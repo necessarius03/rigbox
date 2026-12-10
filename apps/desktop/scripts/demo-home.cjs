@@ -98,4 +98,20 @@ put(`${cdp}/plugin.json`, JSON.stringify({ name: 'chrome-devtools-plugin', displ
 skill(`${cdp}/skills/debug-page`, 'debug-page', 'Open a page in Chrome, read its console and network log, and find why it breaks. Use when a page misbehaves.');
 put('.gemini/config/config.json', JSON.stringify({ plugins: { 'chrome-devtools-plugin': { enabled: true, installedFrom: { marketplace: 'antigravity-plugins-official', id: 'chrome-devtools-plugin', version: '1.10.1' } } } }, null, 2));
 put('.gemini/config/mcp_config.json', JSON.stringify({ mcpServers: { firebase: { command: 'npx', args: ['-y', 'firebase-tools@latest', 'mcp'] } } }, null, 2));
+// Antigravity's Marketplace catalogs, as the app caches them, with the unpacked copy of one plugin
+const agyMk = '.gemini/antigravity/cache/marketplaces';
+const zip = (n) => ({ type: 'archive', url: `https://www.gstatic.com/antigravity/plugins/${n}/${n}.zip`, sha256: '0'.repeat(64) });
+put(`${agyMk}/antigravity-plugins-official/marketplace.json`, JSON.stringify({ name: 'antigravity-plugins-official', plugins: [
+  { name: 'chemistry', displayName: 'Chemistry', version: '1.0.1', description: 'RDKit cheminformatics, plus ChEMBL and PubChem, to work with molecules and their properties.', source: zip('chemistry') },
+  { name: 'chrome-devtools-plugin', displayName: 'Chrome DevTools', version: '1.10.1', description: 'Inspect, debug and profile pages in Chrome from Antigravity.', source: zip('chrome-devtools-plugin') },
+  { name: 'gcalendar', displayName: 'Google Calendar', version: '0.0.7', description: 'Read and plan your calendar: free slots, invites and reminders.', source: zip('gcalendar') },
+] }, null, 2));
+put(`${agyMk}/antigravity-plugins-partners/marketplace.json`, JSON.stringify({ name: 'antigravity-plugins-partners', plugins: [
+  { name: 'stripe', displayName: 'Stripe', version: '2.0.0', description: 'Build and test Stripe payments, subscriptions and webhooks.', author: { name: 'Stripe' }, homepage: 'https://github.com/stripe/ai', source: zip('stripe') },
+  { name: 'n8n-skills', displayName: 'n8n', version: '1.3.0', description: 'Build, test and manage n8n workflows through your instance MCP server.', author: { name: 'n8n' }, homepage: 'https://github.com/n8n-io/skills', source: zip('n8n-skills') },
+] }, null, 2));
+const chem = `${agyMk}/antigravity-plugins-official/plugins/chemistry/1.0.1`;
+put(`${chem}/plugin.json`, JSON.stringify({ name: 'chemistry', displayName: 'Chemistry', version: '1.0.1' }));
+skill(`${chem}/skills/cheminformatics_core`, 'cheminformatics_core', 'Parse SMILES, compute properties and draw molecules with RDKit. Use when the user works with molecules.');
+put(`${chem}/skills/cheminformatics_core/scripts/props.py`, 'from rdkit import Chem\nfrom rdkit.Chem import Descriptors\n\n\ndef props(smiles):\n    m = Chem.MolFromSmiles(smiles)\n    return {"mw": Descriptors.MolWt(m)}\n');
 console.log('ok', H);
