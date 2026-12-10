@@ -29,16 +29,31 @@ export interface AgentProfile {
 }
 
 /**
- * A JSON file of MCP servers: `{ "mcpServers": { "<name>": { command, args, env | <url>, headers } } }`.
- * Claude Code, Codex and Antigravity have code of their own and no spec here.
+ * A file of MCP servers, by default JSON: `{ "mcpServers": { "<name>": { command, args, env | url, headers } } }`.
+ * The fields below describe where an agent differs. Claude Code, Codex and Antigravity have code
+ * of their own and no spec here.
  */
 export interface McpFileSpec {
+  /** YAML instead of JSON (Goose). */
+  format?: 'yaml';
+  /** Keys to the map of servers. Default `['mcpServers']`. */
+  at?: string[];
+  /** Field names for a local server, where they are not `command`, `args`, `env`. */
+  fields?: { command?: string; env?: string };
+  /** The command and its arguments are one array in `command` (OpenCode). */
+  commandArray?: boolean;
+  /** Each server also carries its own name in a `name` field (Goose). */
+  nameField?: boolean;
+  /** Only entries of these types are servers (Goose's map also holds built-in extensions). */
+  onlyTypes?: string[];
   /** Files under home; `@app/` starts in the OS app-data folder. All are read; the first that exists is written to (or the first). */
   user: string[];
   /** The file in a project, when it has one. */
   project?: string;
   /** The field that holds a remote server's address. */
-  urlField: 'url' | 'serverUrl';
+  urlField: string;
+  /** The field for an SSE server's address, when it differs from `urlField` (Gemini CLI: url for SSE, httpUrl for HTTP). */
+  sseUrlField?: string;
   /** The `type` it wants for each transport; none is written for a transport not listed. */
   types?: Partial<Record<'stdio' | 'http' | 'sse', string>>;
   /** How it takes a remote server written without a `type`. */
@@ -47,9 +62,14 @@ export interface McpFileSpec {
   sse?: boolean;
   /** Fields added to every server written. */
   extra?: Record<string, unknown>;
-  /** A server is turned off with `disabled: true`. Without it, servers can only be removed. */
-  disabledFlag?: boolean;
+  /**
+   * How a server is turned off: a field set to a value, or its name in a list. Without it,
+   * servers can only be removed.
+   */
+  disable?: { field: string; off: boolean } | { list: string[] };
 }
+
+export const MCP_DISABLED_FIELD = { field: 'disabled', off: true } as const;
 
 export const APP_DATA_PREFIX = '@app/';
 
@@ -105,6 +125,16 @@ export const AGENT_PROFILES: Record<Agent, AgentProfile> = {
     // Its settings file: the rest of ~/.gemini is shared with Antigravity.
     detect: ['.gemini/settings.json'],
     skills: { user: ['.gemini/skills', SHARED_SKILLS_DIR], project: ['.gemini/skills', SHARED_SKILLS_DIR] },
+    // In settings.json, with every other setting. `gemini mcp disable` keeps its own list in
+    // ~/.gemini/mcp-server-enablement.json, whose shape is not documented: only mcp.excluded is read.
+    mcp: {
+      user: ['.gemini/settings.json'],
+      project: '.gemini/settings.json',
+      urlField: 'httpUrl',
+      sseUrlField: 'url',
+      sse: true,
+      disable: { list: ['mcp', 'excluded'] },
+    },
   },
   junie: {
     label: 'Junie',
@@ -122,13 +152,24 @@ export const AGENT_PROFILES: Record<Agent, AgentProfile> = {
     // Kiro CLI reads .agents/skills only from 3.7.1, so a skill there gets a link to be sure.
     skills: { user: ['.kiro/skills'], project: ['.kiro/skills'] },
     linkDir: { user: '.kiro/skills', project: '.kiro/skills' },
-    mcp: { user: ['.kiro/settings/mcp.json'], project: '.kiro/settings/mcp.json', urlField: 'url', disabledFlag: true },
+    mcp: { user: ['.kiro/settings/mcp.json'], project: '.kiro/settings/mcp.json', urlField: 'url', disable: MCP_DISABLED_FIELD },
   },
   opencode: {
     label: 'OpenCode',
     root: '.config/opencode',
     detect: ['.config/opencode'],
     skills: { user: ['.config/opencode/skills', '.claude/skills', SHARED_SKILLS_DIR], project: ['.opencode/skills', '.claude/skills', SHARED_SKILLS_DIR] },
+    // Config V2: servers under mcp.servers, the command and its arguments in one array.
+    mcp: {
+      user: ['.config/opencode/opencode.json', '.config/opencode/opencode.jsonc'],
+      project: 'opencode.json',
+      at: ['mcp', 'servers'],
+      fields: { env: 'environment' },
+      commandArray: true,
+      urlField: 'url',
+      types: { stdio: 'local', http: 'remote' },
+      disable: MCP_DISABLED_FIELD,
+    },
   },
   cline: {
     label: 'Cline',
@@ -145,7 +186,7 @@ export const AGENT_PROFILES: Record<Agent, AgentProfile> = {
       types: { http: 'streamableHttp', sse: 'sse' },
       untypedRemote: 'sse',
       sse: true,
-      disabledFlag: true,
+      disable: MCP_DISABLED_FIELD,
     },
   },
   amp: {
@@ -153,6 +194,8 @@ export const AGENT_PROFILES: Record<Agent, AgentProfile> = {
     root: '.config/amp',
     detect: ['.config/amp'],
     skills: { user: ['.config/agents/skills', SHARED_SKILLS_DIR, '.config/amp/skills', '.claude/skills'], project: [SHARED_SKILLS_DIR, '.claude/skills'] },
+    // One dotted key in its settings file. A workspace's .amp/settings.json needs `amp mcp approve`: left out.
+    mcp: { user: ['.config/amp/settings.json', '.config/amp/settings.jsonc'], at: ['amp.mcpServers'], urlField: 'url' },
   },
   goose: {
     label: 'Goose',
@@ -162,6 +205,19 @@ export const AGENT_PROFILES: Record<Agent, AgentProfile> = {
     skills: {
       user: [SHARED_SKILLS_DIR, '.config/goose/skills', 'AppData/Roaming/Block/goose/config/skills', '.claude/skills', '.config/agents/skills'],
       project: [SHARED_SKILLS_DIR, '.goose/skills', '.claude/skills'],
+    },
+    // Extensions in config.yaml, next to provider and model settings. No SSE.
+    mcp: {
+      user: ['.config/goose/config.yaml', '@app/Block/goose/config/config.yaml'],
+      format: 'yaml',
+      at: ['extensions'],
+      fields: { command: 'cmd', env: 'envs' },
+      nameField: true,
+      onlyTypes: ['stdio', 'streamable_http'],
+      urlField: 'uri',
+      types: { stdio: 'stdio', http: 'streamable_http' },
+      extra: { enabled: true, timeout: 300 },
+      disable: { field: 'enabled', off: false },
     },
   },
   windsurf: {

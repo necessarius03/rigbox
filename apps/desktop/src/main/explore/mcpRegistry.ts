@@ -330,16 +330,22 @@ export function antigravityJson(e: McpEntry, win = process.platform === 'win32')
  * The entry as another agent keeps it in its JSON file, from its profile: the address field, the
  * `type` it wants and any fields it adds. npx and uvx go through cmd on Windows, as for Claude Code.
  */
-export function agentJson(e: McpEntry, spec: McpFileSpec, label: string, win = process.platform === 'win32'): Record<string, unknown> {
+export function agentJson(e: McpEntry, spec: McpFileSpec, label: string, win = process.platform === 'win32', name?: string): Record<string, unknown> {
   if (e.transport === 'sse' && !spec.sse) throw new Error(`${label} does not connect to SSE servers`);
   const type = spec.types?.[e.transport];
-  if (e.url) return { ...(type ? { type } : {}), [spec.urlField]: e.url, ...(e.headers ? { headers: e.headers } : {}), ...spec.extra };
+  const head = { ...(spec.nameField && name ? { name } : {}), ...(type ? { type } : {}) };
+  if (e.url) {
+    const field = e.transport === 'sse' && spec.sseUrlField ? spec.sseUrlField : spec.urlField;
+    return { ...head, [field]: e.url, ...(e.headers ? { headers: e.headers } : {}), ...spec.extra };
+  }
   const wrap = win && (e.command === 'npx' || e.command === 'uvx');
+  const command = wrap ? 'cmd' : e.command!;
+  const args = wrap ? ['/c', e.command!, ...(e.args ?? [])] : (e.args ?? []);
   return {
-    ...(type ? { type } : {}),
-    command: wrap ? 'cmd' : e.command,
-    args: wrap ? ['/c', e.command!, ...(e.args ?? [])] : (e.args ?? []),
-    ...(e.env ? { env: e.env } : {}),
+    ...head,
+    // OpenCode wants the command and its arguments as one array.
+    ...(spec.commandArray ? { command: [command, ...args] } : { [spec.fields?.command ?? 'command']: command, args }),
+    ...(e.env ? { [spec.fields?.env ?? 'env']: e.env } : {}),
     ...spec.extra,
   };
 }
@@ -395,8 +401,8 @@ export function mcpInstallPlan(req: McpInstallRequest, item: McpCatalogItem, ent
     );
     if (clash) throw new Error(`${label} already has a server called ${req.name} there`);
     const file = req.scope === 'project' ? path.join(ctx.project!.path, ...spec.project!.split('/')) : mcpUserTarget(ctx.home, req.agent)!;
-    const at = ['mcpServers'];
-    return plan([{ type: 'json_add', file, at, name: req.name, entry: agentJson(entry, spec, label) }], [{ type: 'json_delete', file, at, name: req.name }]);
+    const at = spec.at ?? ['mcpServers'];
+    return plan([{ type: 'json_add', file, at, name: req.name, entry: agentJson(entry, spec, label, undefined, req.name) }], [{ type: 'json_delete', file, at, name: req.name }]);
   }
 
   if (req.agent === 'antigravity') {

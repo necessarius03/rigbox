@@ -114,8 +114,8 @@ const vi = {
     thisDevice: 'Máy này',
     maintenance: 'Bảo trì',
     soon: {
-      agents: 'MCP server cho Gemini CLI, OpenCode, Amp, Goose',
-      agentsHint: 'Các agent này giữ MCP server trong file cài đặt chung hoặc định dạng riêng; Rigbox đang thấy skill của chúng, MCP server sẽ có sau.',
+      agents: 'MCP server của Copilot trong VS Code',
+      agentsHint: 'Rigbox đang quản lý MCP server của Copilot CLI; file mcp.json của VS Code sẽ có sau.',
       sync: 'Đồng bộ giữa các máy',
       syncHint: 'Đăng nhập tài khoản Rigbox; cài hay gỡ skill ở máy này thì máy kia nhận được kế hoạch y hệt, vẫn chạy khi mất mạng.',
       team: 'Nhóm',
@@ -779,8 +779,8 @@ const en: typeof vi = {
     thisDevice: 'This device',
     maintenance: 'Maintenance',
     soon: {
-      agents: 'MCP servers for Gemini CLI, OpenCode, Amp, Goose',
-      agentsHint: 'These agents keep MCP servers in a shared settings file or a format of their own; Rigbox shows their skills for now, and their MCP servers come next.',
+      agents: 'MCP servers of Copilot in VS Code',
+      agentsHint: 'Rigbox manages Copilot CLI’s MCP servers; VS Code’s own mcp.json comes later.',
       sync: 'Sync across machines',
       syncHint: 'Sign in to a Rigbox account; install or remove a skill on one machine and the others get the same plan, and it still works offline.',
       team: 'Team',

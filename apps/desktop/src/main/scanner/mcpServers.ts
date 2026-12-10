@@ -1,6 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
-import { AGENT_PROFILES, MCP_FILE_AGENTS, inProject, packageKey, type Agent, type InstallScope, type InstalledPackage, type McpServerInfo, type ProjectRef, type SourceKind } from '@rigbox/shared';
+import { parse as parseYaml } from 'yaml';
+import { AGENT_PROFILES, MCP_FILE_AGENTS, inProject, packageKey, type McpFileSpec, type Agent, type InstallScope, type InstalledPackage, type McpServerInfo, type ProjectRef, type SourceKind } from '@rigbox/shared';
 import { Problems, readJson } from './fsutil';
 import { readCodexConfig } from './codexPlugins';
 import { antigravityConfigDir, antigravityInstalled, readJsonOrEmpty } from './antigravity';
@@ -44,15 +45,45 @@ interface AntigravityServer {
   disabled?: boolean;
 }
 
-interface AgentServer {
-  type?: string;
-  command?: string;
-  args?: unknown;
-  env?: Record<string, unknown>;
-  url?: string;
-  serverUrl?: string;
-  headers?: Record<string, unknown>;
-  disabled?: boolean;
+const walkKeys = (v: unknown, at: string[]): unknown => at.reduce<unknown>((o, k) => (o && typeof o === 'object' ? (o as Record<string, unknown>)[k] : undefined), v);
+
+/** One entry of an agent's file in the common shape, or null when it is not a server (a Goose built-in). */
+export function decodeServer(spec: McpFileSpec, s: Record<string, unknown>): { server: ClaudeServer; type: string | undefined } | null {
+  const type = typeof s.type === 'string' ? s.type : undefined;
+  if (spec.onlyTypes && !(type && spec.onlyTypes.includes(type))) return null;
+  let command = s[spec.fields?.command ?? 'command'];
+  let args = s.args;
+  // OpenCode: the command and its arguments in one array.
+  if (spec.commandArray && Array.isArray(command)) {
+    args = command.slice(1);
+    command = command[0];
+  }
+  const httpUrl = typeof s[spec.urlField] === 'string' ? (s[spec.urlField] as string) : undefined;
+  const sseUrl = spec.sseUrlField && typeof s[spec.sseUrlField] === 'string' ? (s[spec.sseUrlField] as string) : undefined;
+  const url = httpUrl ?? sseUrl ?? (typeof s.url === 'string' ? s.url : undefined);
+  // Gemini CLI tells the transport by the field; Cline takes an untyped address as SSE.
+  const t = type ?? (spec.sseUrlField ? (httpUrl ? 'http' : sseUrl ? 'sse' : undefined) : url ? spec.untypedRemote : undefined);
+  const env = s[spec.fields?.env ?? 'env'];
+  return {
+    server: { command: typeof command === 'string' ? command : undefined, args, env: env as Record<string, unknown> | undefined, url, headers: s.headers as Record<string, unknown> | undefined },
+    type: t,
+  };
+}
+
+/** A YAML file, or null when missing; one that does not parse is reported. */
+function readYaml(file: string, problems: Problems): unknown {
+  let text: string;
+  try {
+    text = fs.readFileSync(file, 'utf8');
+  } catch {
+    return null;
+  }
+  try {
+    return parseYaml(text) ?? null;
+  } catch (e) {
+    problems.add(file, `invalid YAML: ${(e as Error).message.split('\n')[0]}`);
+    return null;
+  }
 }
 
 interface ClaudeProjectState {
@@ -107,8 +138,8 @@ const keysOf = (v: unknown): string[] => (v && typeof v === 'object' ? Object.ke
 
 function info(s: ClaudeServer | CodexServer, type?: string): McpServerInfo {
   const url = typeof s.url === 'string' && s.url ? maskUrl(s.url) : null;
-  // Agents name the remote transports differently: http, streamableHttp, streamable-http.
-  const http = !!type && /^(http|streamable[-_]?http)$/i.test(type);
+  // Agents name the remote transports differently: http, streamableHttp, streamable_http, remote.
+  const http = !!type && /^(http|remote|streamable[-_]?http)$/i.test(type);
   const transport = type === 'sse' ? 'sse' : http || (url && !s.command) ? 'http' : 'stdio';
   return {
     transport,
@@ -219,16 +250,19 @@ export function scanMcpServers(home: string, problems: Problems, projects: Proje
     for (const p of projects) antigravity(path.join(p.path, '.agents', 'mcp_config.json'), '.agents/mcp_config.json', 'project', p);
   }
 
-  // Agents with a JSON file of their own.
+  // Agents with a file of their own, read as their profile's McpFileSpec says.
   for (const agent of MCP_FILE_AGENTS) {
     if (!agentInstalled(home, agent)) continue;
     const spec = AGENT_PROFILES[agent].mcp!;
     const read = (file: string, locator: string, scope: InstallScope, project: ProjectRef | null) => {
-      const json = readJsonOrEmpty<{ mcpServers?: unknown }>(file, problems);
-      for (const [name, s] of entries<AgentServer>(json?.mcpServers)) {
-        const url = s[spec.urlField] ?? s.url;
-        const type = s.type ?? (url ? spec.untypedRemote : undefined);
-        out.push({ name, server: info({ ...s, url }, type), sourceKind: 'agent_config', locator, file, agent, scope, project, enabled: s.disabled !== true });
+      const data = spec.format === 'yaml' ? readYaml(file, problems) : readJsonOrEmpty<unknown>(file, problems);
+      const off = new Set(spec.disable && 'list' in spec.disable ? strings(walkKeys(data, spec.disable.list)) : []);
+      for (const [name, s] of entries<Record<string, unknown>>(walkKeys(data, spec.at ?? ['mcpServers']))) {
+        const d = decodeServer(spec, s);
+        if (!d) continue;
+        const dis = spec.disable;
+        const enabled = !dis ? true : 'list' in dis ? !off.has(name) : s[dis.field] !== dis.off;
+        out.push({ name, server: info(d.server, d.type), sourceKind: 'agent_config', locator, file, agent, scope, project, enabled });
       }
     };
     for (const file of mcpUserFiles(home, agent)) read(file, `~/${path.relative(home, file).split(path.sep).join('/')}`, 'user', null);

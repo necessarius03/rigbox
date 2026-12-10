@@ -14,6 +14,7 @@ import { commandLine, runCli, type CliCommand } from '../cli';
 import { REPO_RE } from '../explore/skillsSh';
 import { removeCodexServer, restoreCodexServer, setCodexEnabled, setCodexPluginEnabled } from './codexToml';
 import { applyEdits, modify, parse as parseJsonc, printParseErrorCode, type ParseError } from 'jsonc-parser';
+import { parseDocument } from 'yaml';
 
 // Every change the app makes is a plan of small steps, with the steps that reverse it.
 // Plans are built only from what the scan found; the renderer names a package key, never a path.
@@ -35,6 +36,10 @@ export type Step =
   | { type: 'json_delete'; file: string; at: string[]; name: string }
   // Antigravity turns a server off with `disabled: true` in its entry; on is the key left out.
   | { type: 'json_disabled'; file: string; at: string[]; name: string; disabled: boolean }
+  // Other agents: one field of an entry set (or with no value removed), or a name added to or taken out of a list.
+  // These and the json_* steps above also edit YAML files (Goose), told by the extension.
+  | { type: 'json_set'; file: string; at: string[]; value?: boolean }
+  | { type: 'json_list'; file: string; at: string[]; name: string; present: boolean }
   | { type: 'toml_add'; file: string; id: string; text: string };
 
 export interface Plan {
@@ -80,6 +85,10 @@ export function describeStep(s: Step): string {
       return `${s.file}: remove ${[...s.at, s.name].join('.')}`;
     case 'json_disabled':
       return `${s.file}: ${[...s.at, s.name].join('.')}.disabled = ${s.disabled}`;
+    case 'json_set':
+      return s.value === undefined ? `${s.file}: remove ${s.at.join('.')}` : `${s.file}: ${s.at.join('.')} = ${s.value}`;
+    case 'json_list':
+      return `${s.file}: ${s.present ? 'add' : 'remove'} ${s.name} ${s.present ? 'to' : 'from'} ${s.at.join('.')}`;
     case 'toml_add':
       return `${s.file}: add [mcp_servers."${s.id}"]`;
   }
@@ -115,8 +124,34 @@ function claudeEntryPath(p: InstalledPackage): string[] {
 
 function planMcp(p: InstalledPackage, kind: ActionKind, ctx: PlanContext, plan: (steps: Step[], undo: Step[] | null) => Plan): Plan {
   const keep = path.join(ctx.trashDir, uuidv7(), `mcp-${p.name}${p.sourceKind === 'codex_config' ? '.toml' : '.json'}`);
-  // Antigravity's and the other agents' JSON files: `mcpServers.<name>`, turned off with `disabled`.
-  if (p.sourceKind === 'antigravity_config' || p.sourceKind === 'agent_config') {
+  // Other agents: where the servers are and how one is turned off come from the agent's profile.
+  if (p.sourceKind === 'agent_config') {
+    const spec = AGENT_PROFILES[p.agents[0]!].mcp;
+    if (!spec) throw new Error(`no MCP file for ${p.agents[0]}`);
+    const file = p.installPath;
+    const at = spec.at ?? ['mcpServers'];
+    if (kind === 'enable' || kind === 'disable') {
+      const off = kind === 'disable';
+      const dis = spec.disable;
+      if (!dis) throw new Error(`${AGENT_PROFILES[p.agents[0]!].label} turns servers on and off itself`);
+      if ('list' in dis) {
+        return plan([{ type: 'json_list', file, at: dis.list, name: p.name, present: off }], [{ type: 'json_list', file, at: dis.list, name: p.name, present: !off }]);
+      }
+      // `disabled: true` is taken out to turn on; `enabled: false` becomes `enabled: true`.
+      const value = (o: boolean) => (o ? dis.off : dis.off === true ? undefined : true);
+      const step = (o: boolean): Step => ({ type: 'json_set', file, at: [...at, p.name, dis.field], ...(value(o) === undefined ? {} : { value: value(o) }) });
+      return plan([step(off)], [step(!off)]);
+    }
+    return plan(
+      [
+        { type: 'json_keep', file, at, name: p.name, to: keep },
+        { type: 'json_delete', file, at, name: p.name },
+      ],
+      [{ type: 'json_restore', file, at, name: p.name, from: keep }],
+    );
+  }
+  // Antigravity's JSON files: `mcpServers.<name>`, turned off with `disabled`.
+  if (p.sourceKind === 'antigravity_config') {
     const file = p.installPath;
     const at = ['mcpServers'];
     if (kind === 'enable' || kind === 'disable') {
@@ -307,14 +342,30 @@ export async function runStep(s: Step, env: StepEnv): Promise<string> {
       editFile(s.file, env, (text) => {
         const obj = walk(parseJson(text, s.file), s.at);
         if (!obj || !(s.name in obj)) throw new Error(`${s.name} is not in ${s.file}`);
-        return setJson(text, [...s.at, s.name], undefined);
+        return setJson(text, [...s.at, s.name], undefined, s.file);
       });
       return describeStep(s);
     case 'json_disabled':
       editFile(s.file, env, (text) => {
         const entry = walk(parseJson(text, s.file), s.at)?.[s.name];
         if (!entry || typeof entry !== 'object') throw new Error(`${s.name} is not in ${s.file}; rescan`);
-        return setJson(text, [...s.at, s.name, 'disabled'], s.disabled ? true : undefined);
+        return setJson(text, [...s.at, s.name, 'disabled'], s.disabled ? true : undefined, s.file);
+      });
+      return describeStep(s);
+    case 'json_set':
+      editFile(s.file, env, (text) => {
+        const entry = walk(parseJson(text, s.file), s.at.slice(0, -1));
+        if (!entry) throw new Error(`${s.at.slice(0, -1).join('.')} is not in ${s.file}; rescan`);
+        return setJson(text, s.at, s.value, s.file);
+      });
+      return describeStep(s);
+    case 'json_list':
+      // A list that is not there yet (no server turned off before) is made; an emptied one is left empty.
+      editFile(s.file, env, (text) => {
+        let cur: unknown = parseJson(text, s.file);
+        for (const k of s.at) cur = cur && typeof cur === 'object' ? (cur as Record<string, unknown>)[k] : undefined;
+        const list = Array.isArray(cur) ? cur.filter((x) => x !== s.name) : [];
+        return setJson(text, s.at, s.present ? [...list, s.name] : list, s.file);
       });
       return describeStep(s);
     case 'toml_add': {
@@ -361,9 +412,9 @@ function isLink(p: string): boolean {
 function putJson(file: string, at: string[], name: string, entry: unknown, env: StepEnv): void {
   const write = (text: string) => {
     // An empty file is a fresh one: Antigravity creates mcp_config.json with nothing in it.
-    const base = text.trim() ? text : '{}\n';
+    const base = text.trim() ? text : isYaml(file) ? '' : '{}\n';
     if (walk(parseJson(base, file), at)?.[name]) throw new Error(`${name} is already in ${file}`);
-    return setJson(base, [...at, name], entry);
+    return setJson(base, [...at, name], entry, file);
   };
   // A project's .mcp.json that held only this server is gone after a removal, or never existed;
   // an agent's file may not exist before its first server.
@@ -374,8 +425,15 @@ function putJson(file: string, at: string[], name: string, entry: unknown, env: 
   }
 }
 
-/** Parses JSON that may have comments, refusing a file that does not parse rather than overwriting it. */
+const isYaml = (file: string) => /\.ya?ml$/i.test(file);
+
+/** Parses JSON that may have comments (or YAML), refusing a file that does not parse rather than overwriting it. */
 function parseJson(text: string, file: string): unknown {
+  if (isYaml(file)) {
+    const doc = parseDocument(text);
+    if (doc.errors.length) throw new Error(`${file} is not valid YAML (${doc.errors[0]!.message.split('\n')[0]}); not changed`);
+    return doc.toJS();
+  }
   const errors: ParseError[] = [];
   const value = parseJsonc(text, errors, { allowTrailingComma: true });
   if (errors.length) throw new Error(`${file} is not valid JSON (${printParseErrorCode(errors[0]!.error)}); not changed`);
@@ -383,7 +441,14 @@ function parseJson(text: string, file: string): unknown {
 }
 
 /** Sets (or with undefined removes) one value, keeping the rest of the text as it was: comments, order, indentation. */
-function setJson(text: string, at: (string | number)[], value: unknown): string {
+function setJson(text: string, at: (string | number)[], value: unknown, file: string): string {
+  if (isYaml(file)) {
+    // The YAML document keeps comments and the layout of everything not edited.
+    const doc = parseDocument(text);
+    if (value === undefined) doc.deleteIn(at);
+    else doc.setIn(at, doc.createNode(value));
+    return doc.toString();
+  }
   const eol = text.includes('\r\n') ? '\r\n' : '\n';
   const indent = /\n(\t| +)\S/.exec(text)?.[1] ?? '  ';
   const out = applyEdits(text, modify(text, at, value, { formattingOptions: { insertSpaces: indent !== '\t', tabSize: indent === '\t' ? 1 : indent.length, eol } }));
