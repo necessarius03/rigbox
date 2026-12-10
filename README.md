@@ -4,7 +4,7 @@
 
 <h1 align="center">Rigbox</h1>
 
-<p align="center">One place to see, install and manage the skills and plugins of Claude Code, Codex and Antigravity.</p>
+<p align="center">One place to see, install and manage the skills, plugins and MCP servers of Claude Code, Codex, Antigravity and ten other coding agents.</p>
 
 <p align="center">
   <a href="https://github.com/necessarius03/rigbox/releases/latest"><img src="https://img.shields.io/github/v/release/necessarius03/rigbox?label=release" alt="Latest release"></a>
@@ -28,7 +28,7 @@
   <img src="docs/demo.gif" alt="Rigbox in use: the Library, the review before installing a plugin, a skill written in Skill Studio, and the checks before publishing" width="960">
 </p>
 
-Rigbox is a desktop app for the skills, plugins and MCP servers that Claude Code, Codex and Antigravity load. It finds everything already on your machine, shows where each one came from, warns about duplicates and broken links, and lets you review a package's files before you install or update it. It can also install MCP servers from the official MCP Registry, write a new skill with the agent you already have, and publish your skills to GitHub.
+Rigbox is a desktop app for the skills, plugins and MCP servers that your coding agents load: Claude Code, Codex and Antigravity, plus Cursor, GitHub Copilot, Gemini CLI, Junie, Kiro, OpenCode, Cline, Amp, Goose and Windsurf. It finds everything already on your machine, shows where each one came from, warns about duplicates and broken links, and lets you review a package's files before you install or update it. It can also install MCP servers from the official MCP Registry, write a new skill with the agent you already have, and publish your skills to GitHub.
 
 The interface is in English and Vietnamese, with light and dark themes.
 
@@ -36,7 +36,8 @@ The interface is in English and Vietnamese, with light and dark themes.
 
 ## What it does
 
-- **Library:** every skill, plugin and MCP server for Claude Code, Codex and Antigravity in one list, project folders included. It points out duplicates, skills an agent cannot see and broken links, and lets you turn plugins on and off, update and uninstall. Every change can be undone.
+- **Library:** every skill, plugin and MCP server of the agents on your machine in one list, project folders included, with which agents see each one. It points out duplicates, skills an agent cannot see and broken links, links a skill for an agent that needs it, and lets you turn plugins and MCP servers on and off, update and uninstall. Every change can be undone.
+- **Agents:** Claude Code, Codex and Antigravity in full (their plugins and marketplaces too). For Cursor, GitHub Copilot, Gemini CLI, Junie, Kiro, OpenCode, Cline, Amp, Goose and Windsurf: their skills and their MCP servers (VS Code's own `mcp.json` is not read yet).
 - **Explore:** the plugins in your marketplaces, a search of [skills.sh](https://skills.sh), and MCP servers from the official [MCP Registry](https://registry.modelcontextprotocol.io). Paste `owner/repo` to list the skills in any GitHub repository.
 - **Review before installing or updating:** every file, a static scan for risky patterns linked to the line, the skills.sh audits, and the exact command that will run. An update shows the diff of what changed.
 - **Skill Studio:** write a new skill with the Claude Code or Codex you already have (or your own API key), with test prompts. Improve it with AI and see the prompts scored before and after.
@@ -100,7 +101,7 @@ Rigbox checks for a new release once a day. Turn that off in Settings > General 
 
 ## Run from source
 
-You need Node.js 22.13 or later (for the built-in `node:sqlite`), and Claude Code, Codex and/or Antigravity installed if you want to manage them.
+You need Node.js 22.13 or later (for the built-in `node:sqlite`), and the agents you want to manage installed.
 
 ```sh
 npm install
@@ -121,8 +122,8 @@ Screenshots, the demo GIF and CI builds: [development notes](docs/development.md
 
 ## What it touches on your machine
 
-- **Reads** `~/.claude`, `~/.claude.json` (MCP servers only), `~/.codex`, `~/.gemini` (Antigravity's config, its built-in skills and its cached Marketplace catalogs), `~/.agents/skills` and the project folders you add.
-- **Writes** through the official CLIs (`claude plugin`, `claude mcp`, `codex plugin`, `agy plugin`, `npx skills`), plus Codex's `config.toml` (backed up first) Antigravity's `mcp_config.json` files (backed up first), and links in `~/.claude/skills` and `~/.gemini/config/skills`. An MCP server whose values cannot be passed on a command line safely (a header, an address with `&`) is written into `~/.claude.json` or `.mcp.json` directly, after a backup. A deleted skill, or a copy of a removed MCP server, goes to Rigbox's own trash.
+- **Reads** `~/.claude`, `~/.claude.json` (MCP servers only), `~/.codex`, `~/.gemini` (Antigravity's config, its built-in skills and its cached Marketplace catalogs, and Gemini CLI's `settings.json`), `~/.agents/skills`, the skill folders and MCP config files of the other agents on your machine (for example `~/.cursor`, `~/.copilot`, `~/.junie`, `~/.kiro`, `~/.config/opencode`, `~/.config/goose`) and the project folders you add.
+- **Writes** through the official CLIs (`claude plugin`, `claude mcp`, `codex plugin`, `agy plugin`, `npx skills`), plus Codex's `config.toml` and the other agents' MCP config files (Antigravity's `mcp_config.json`, Cursor's and Kiro's `mcp.json`, Gemini CLI's `settings.json`, Goose's `config.yaml`…), each backed up first and edited in place so comments and other settings stay, and links in the agents' skill folders (`~/.claude/skills`, `~/.gemini/config/skills`, `~/.kiro/skills`). An MCP server whose values cannot be passed on a command line safely (a header, an address with `&`) is written into `~/.claude.json` or `.mcp.json` directly, after a backup. A deleted skill, or a copy of a removed MCP server, goes to Rigbox's own trash.
 - **Network:** skills.sh, the MCP Registry (only the search text), GitHub (update checks, and publishing to the repositories you pick), and the model through your own Claude Code, Codex or API key. No telemetry.
 
 The details, including where its data lives and how the GitHub sign-in and API key are stored: [privacy](docs/privacy.md).
@@ -143,7 +144,7 @@ Issues and pull requests are welcome. Please run `npm test` and `npm run typeche
 
 ## Trademarks
 
-Rigbox is an independent project. It is not affiliated with, endorsed by or sponsored by Anthropic, OpenAI, Google, GitHub or Vercel. Claude and Claude Code are trademarks of Anthropic. Codex is a trademark of OpenAI. Antigravity and Gemini are trademarks of Google. GitHub is a trademark of GitHub, Inc. Their logos are used only to show which agent or service an item belongs to.
+Rigbox is an independent project. It is not affiliated with, endorsed by or sponsored by Anthropic, OpenAI, Google, GitHub or Vercel. Claude and Claude Code are trademarks of Anthropic. Codex is a trademark of OpenAI. Antigravity and Gemini are trademarks of Google. Other agent names are trademarks of their owners and are used only to name the agent. GitHub is a trademark of GitHub, Inc. Their logos are used only to show which agent or service an item belongs to.
 
 ## License
 
