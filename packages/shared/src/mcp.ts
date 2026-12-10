@@ -52,7 +52,7 @@ export interface McpInstallRequest {
   version: string;
   option: number;
   agent: Agent;
-  /** Codex: user only. Claude Code: user, or local / project with a project key. */
+  /** Codex: user only. Claude Code: user, or local / project with a project key. Antigravity: user or project. */
   scope: InstallScope;
   project?: string;
   name: string;

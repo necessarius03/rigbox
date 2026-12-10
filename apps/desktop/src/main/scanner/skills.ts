@@ -160,6 +160,7 @@ function scanPair(
       problems,
     );
     if (!pkg) continue;
+    if (antigravity && !seenByAntigravity) pkg.linkable = ['antigravity'];
     out.packages.push(pkg);
     if (!seenByClaude) out.missingLinks.push(pkg.key);
   }

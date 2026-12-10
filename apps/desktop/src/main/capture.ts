@@ -663,6 +663,19 @@ async function antigravityScenario(shot: (n: string) => Promise<void>, js: Js, c
     await wait(300);
     await shot(`agy-${name}`);
   }
+  // Turning a server off edits the demo home's mcp_config.json; nothing here runs `agy`.
+  await click('.detail [role="switch"]');
+  await wait(1500);
+  await shot('agy-firebase-off');
+  await pick('chrome-devtools-plugin');
+  await click('.detail .icon-btn');
+  await shot('agy-plugin-menu');
+  await js(`document.body.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))`);
+  await js(`document.querySelector('.segmented button')?.click()`);
+  await pick('find-skills');
+  await click('.detail .icon-btn');
+  await shot('agy-link-menu');
+  await js(`document.body.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))`);
   await click('.rail-settings');
   await wait(500);
   await js(`[...document.querySelectorAll('button')].find((b) => b.textContent?.trim().startsWith('Agent'))?.click()`);

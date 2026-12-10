@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import type { InstallRequest, ProjectRef } from '@rigbox/shared';
+import { AGENTS, type InstallRequest, type ProjectRef } from '@rigbox/shared';
 import type { CliCommand } from '../cli';
 import type { Plan } from '../manage/actions';
 import { REPO_RE, SKILL_RE } from './skillsSh';
@@ -16,7 +16,7 @@ export const installRequestSchema = z.discriminatedUnion('source', [
     source: z.literal('skills_sh'),
     repo: z.string().regex(REPO_RE),
     skill: z.string().regex(SKILL_RE),
-    agents: z.array(z.enum(['claude-code', 'codex'])).min(1),
+    agents: z.array(z.enum(AGENTS)).min(1),
     project: PROJECT_KEY.optional(),
   }),
 ]);

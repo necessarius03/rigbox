@@ -50,18 +50,22 @@ const MAX_LINES = 4000;
 interface Props {
   item: CatalogItem;
   projects: ProjectRef[];
+  /** Agents found on this machine: Antigravity is offered only when it is there. */
+  installedAgents?: Agent[];
   onClose(): void;
   onUndo(id: string): void;
 }
 
 /** The full review before an install: every file, what the static scan found, and the exact commands. */
-export function InstallReview({ item, projects, onClose, onUndo }: Props) {
+export function InstallReview({ item, projects, installedAgents, onClose, onUndo }: Props) {
   const { t } = useTranslation();
   const { preview, error } = usePreview(item.id);
   useModalChrome();
   const [file, setFile] = useState<string | null>(null);
   const [focusLine, setFocusLine] = useState<number | null>(null);
-  const [agents, setAgents] = useState<Agent[]>(['claude-code', 'codex']);
+  // skills.sh puts a skill where each agent reads it: for Antigravity, a link in ~/.gemini/config/skills.
+  const choices: Agent[] = installedAgents?.includes('antigravity') ? ['claude-code', 'codex', 'antigravity'] : ['claude-code', 'codex'];
+  const [agents, setAgents] = useState<Agent[]>(choices);
   const [project, setProject] = useState('');
   const [ack, setAck] = useState(false);
   const [steps, setSteps] = useState<string[] | null>(null);
@@ -294,7 +298,7 @@ export function InstallReview({ item, projects, onClose, onUndo }: Props) {
             <div className="side-sec" role="group" aria-labelledby="review-for">
               <h3 id="review-for">{t('install.for')}</h3>
               {item.source === 'skills_sh' ? (
-                (['claude-code', 'codex'] as const).map((a) => (
+                choices.map((a) => (
                   <label key={a} className="opt">
                     <input type="checkbox" disabled={phase !== 'review'} checked={agents.includes(a)} onChange={(e) => setAgents((cur) => (e.target.checked ? [...cur, a] : cur.filter((x) => x !== a)))} />
                     <img src={AGENT_ICON[a].src} alt="" width={16} height={16} className={AGENT_ICON[a].ink ? 'ink' : ''} />

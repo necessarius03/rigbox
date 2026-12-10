@@ -29,6 +29,8 @@ export type Step =
   // Installs from the MCP Registry. `entry` and `text` may hold secrets: they are never described or saved.
   | { type: 'json_add'; file: string; at: string[]; name: string; entry: Record<string, unknown> }
   | { type: 'json_delete'; file: string; at: string[]; name: string }
+  // Antigravity turns a server off with `disabled: true` in its entry; on is the key left out.
+  | { type: 'json_disabled'; file: string; at: string[]; name: string; disabled: boolean }
   | { type: 'toml_add'; file: string; id: string; text: string };
 
 export interface Plan {
@@ -72,6 +74,8 @@ export function describeStep(s: Step): string {
       return `${s.file}: add ${[...s.at, s.name].join('.')}`;
     case 'json_delete':
       return `${s.file}: remove ${[...s.at, s.name].join('.')}`;
+    case 'json_disabled':
+      return `${s.file}: ${[...s.at, s.name].join('.')}.disabled = ${s.disabled}`;
     case 'toml_add':
       return `${s.file}: add [mcp_servers."${s.id}"]`;
   }
@@ -107,6 +111,21 @@ function claudeEntryPath(p: InstalledPackage): string[] {
 
 function planMcp(p: InstalledPackage, kind: ActionKind, ctx: PlanContext, plan: (steps: Step[], undo: Step[] | null) => Plan): Plan {
   const keep = path.join(ctx.trashDir, uuidv7(), `mcp-${p.name}${p.sourceKind === 'codex_config' ? '.toml' : '.json'}`);
+  if (p.sourceKind === 'antigravity_config') {
+    const file = p.installPath;
+    const at = ['mcpServers'];
+    if (kind === 'enable' || kind === 'disable') {
+      const off = kind === 'disable';
+      return plan([{ type: 'json_disabled', file, at, name: p.name, disabled: off }], [{ type: 'json_disabled', file, at, name: p.name, disabled: !off }]);
+    }
+    return plan(
+      [
+        { type: 'json_keep', file, at, name: p.name, to: keep },
+        { type: 'json_delete', file, at, name: p.name },
+      ],
+      [{ type: 'json_restore', file, at, name: p.name, from: keep }],
+    );
+  }
   if (p.sourceKind === 'codex_config') {
     const file = p.installPath;
     if (kind === 'enable' || kind === 'disable') {
@@ -156,9 +175,25 @@ export function planAction(p: InstalledPackage, kind: ActionKind, ctx: PlanConte
     );
   }
 
+  if (p.sourceKind === 'antigravity_plugin') {
+    // `agy plugin` names a plugin by its folder, which is its key in ~/.gemini/config/config.json.
+    const name = path.basename(p.installPath);
+    const agy = (...args: string[]): Step => ({ type: 'cli', cmd: { bin: 'agy', args: ['plugin', ...args], home: ctx.home } });
+    if (kind === 'enable') return plan([agy('enable', name)], [agy('disable', name)]);
+    if (kind === 'disable') return plan([agy('disable', name)], [agy('enable', name)]);
+    // Uninstalling deletes the folder; only a Marketplace plugin can be put back, by installing it again.
+    const fromMarket = /^antigravity-plugins-(official|partners)$/.test(p.sourceLocator);
+    return plan([agy('uninstall', name)], fromMarket ? [agy('install', `${name}@${p.sourceLocator}`)] : null);
+  }
+
   const claudeLink = path.join(base, '.claude', 'skills', p.name);
   if (kind === 'link_claude') {
     return plan([{ type: 'link', at: claudeLink, target: p.installPath }], [{ type: 'unlink', at: claudeLink }]);
+  }
+  if (kind === 'link_antigravity') {
+    // Only skills in ~/.agents/skills need one: Antigravity reads a project's .agents/skills itself.
+    const at = path.join(ctx.home, '.gemini', 'config', 'skills', p.name);
+    return plan([{ type: 'link', at, target: p.installPath }], [{ type: 'unlink', at }]);
   }
 
   if (p.sourceKind === 'skills_sh') {
@@ -196,10 +231,12 @@ export function planAction(p: InstalledPackage, kind: ActionKind, ctx: PlanConte
   return plan([{ type: 'move', from: p.installPath, to }], [{ type: 'move', from: to, to: p.installPath }]);
 }
 
-/** Removing a link whose target is gone. Only links directly inside a `.claude/skills` folder. */
+/** Removing a link whose target is gone. Only links directly inside a `.claude/skills` or `.gemini/config/skills` folder. */
 export function planRemoveBrokenLink(linkPath: string): Plan {
   const parent = path.dirname(linkPath);
-  if (path.basename(parent) !== 'skills' || path.basename(path.dirname(parent)) !== '.claude') throw new Error('not a skills link');
+  const up = path.dirname(parent);
+  const inSkills = path.basename(parent) === 'skills' && (path.basename(up) === '.claude' || (path.basename(up) === 'config' && path.basename(path.dirname(up)) === '.gemini'));
+  if (!inSkills) throw new Error('not a skills link');
   const st = fs.lstatSync(linkPath);
   if (!st.isSymbolicLink()) throw new Error('not a link');
   return { kind: 'remove_broken_link', name: path.basename(linkPath), steps: [{ type: 'unlink', at: linkPath }], undo: null };
@@ -264,6 +301,17 @@ export async function runStep(s: Step, env: StepEnv): Promise<string> {
         const obj = walk(json, s.at);
         if (!obj || !(s.name in obj)) throw new Error(`${s.name} is not in ${s.file}`);
         delete obj[s.name];
+        return `${JSON.stringify(json, null, 2)}
+`;
+      });
+      return describeStep(s);
+    case 'json_disabled':
+      editFile(s.file, env, (text) => {
+        const json = JSON.parse(text);
+        const entry = walk(json, s.at)?.[s.name] as Record<string, unknown> | undefined;
+        if (!entry || typeof entry !== 'object') throw new Error(`${s.name} is not in ${s.file}; rescan`);
+        if (s.disabled) entry.disabled = true;
+        else delete entry.disabled;
         return `${JSON.stringify(json, null, 2)}
 `;
       });

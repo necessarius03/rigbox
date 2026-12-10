@@ -176,8 +176,8 @@ export function Explore({ library, onUndo, onOpenInLibrary }: Props) {
         )}
       </div>
 
-      {mcpInstalling && <McpInstall item={mcpInstalling} projects={library?.projects ?? []} onClose={() => setMcpInstalling(null)} onUndo={onUndo} />}
-      {installing && <InstallReview item={installing} projects={library?.projects ?? []} onClose={() => setInstalling(null)} onUndo={onUndo} />}
+      {mcpInstalling && <McpInstall item={mcpInstalling} projects={library?.projects ?? []} installedAgents={library?.installedAgents} onClose={() => setMcpInstalling(null)} onUndo={onUndo} />}
+      {installing && <InstallReview item={installing} projects={library?.projects ?? []} installedAgents={library?.installedAgents} onClose={() => setInstalling(null)} onUndo={onUndo} />}
     </div>
   );
 }

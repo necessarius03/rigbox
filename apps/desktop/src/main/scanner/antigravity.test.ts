@@ -66,8 +66,7 @@ describe('Antigravity', () => {
       ['off', false, 'local'],
     ]);
     expect(plugins[0]!.skills.map((s) => s.name)).toEqual(['debug']);
-    // Shown, not managed yet: no buttons except deleting a skill folder of its own.
-    expect(plugins.flatMap(actionsFor)).toEqual([]);
+    expect(plugins.map(actionsFor)).toEqual([['disable', 'uninstall'], ['disable', 'uninstall'], ['enable', 'uninstall']]);
     expect(actionsFor(own)).toEqual(['delete']);
   });
 
@@ -87,7 +86,7 @@ describe('Antigravity', () => {
       ['sqlite', 'antigravity_config', ['antigravity'], 'user', true],
     ]);
     expect(mcp[0]!.mcp).toMatchObject({ transport: 'http', url: 'https://api.example.com/mcp?key=***' });
-    expect(mcp.flatMap(actionsFor)).toEqual([]);
+    expect(mcp.map(actionsFor)).toEqual([['enable', 'remove_mcp'], ['disable', 'remove_mcp']]);
     expect(mcp[1]!.mcp).toMatchObject({ transport: 'stdio', command: 'node', args: ['server.js', '--token', '***'], envKeys: ['DB'] });
   });
 

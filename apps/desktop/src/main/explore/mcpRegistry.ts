@@ -200,7 +200,7 @@ export const mcpInstallSchema = z
     id: z.string().min(3).max(200),
     version: z.string().min(1).max(100),
     option: z.number().int().min(0).max(50),
-    agent: z.enum(['claude-code', 'codex']),
+    agent: z.enum(['claude-code', 'codex', 'antigravity']),
     scope: z.enum(['user', 'local', 'project']),
     project: z.string().min(1).max(300).optional(),
     name: z.string().regex(MCP_NAME).max(80),
@@ -307,6 +307,21 @@ export function claudeJson(e: McpEntry, win = process.platform === 'win32'): Rec
   };
 }
 
+/**
+ * The entry as Antigravity keeps it in mcp_config.json: a remote server is `serverUrl` (Streamable
+ * HTTP only). On Windows npx and uvx go through cmd, as for Claude Code: they are .cmd shims.
+ */
+export function antigravityJson(e: McpEntry, win = process.platform === 'win32'): Record<string, unknown> {
+  if (e.transport === 'sse') throw new Error('Antigravity does not connect to SSE servers');
+  if (e.url) return { serverUrl: e.url, ...(e.headers ? { headers: e.headers } : {}) };
+  const wrap = win && (e.command === 'npx' || e.command === 'uvx');
+  return {
+    command: wrap ? 'cmd' : e.command,
+    args: wrap ? ['/c', e.command!, ...(e.args ?? [])] : (e.args ?? []),
+    ...(e.env ? { env: e.env } : {}),
+  };
+}
+
 /** The command line the agent will run, or the address, with every value of env and headers hidden. */
 export function entryLine(e: McpEntry): string {
   if (e.url) return [e.url, ...Object.keys(e.headers ?? {}).map((h) => `(${h}: ***)`)].join(' ');
@@ -344,10 +359,19 @@ export function mcpInstallPlan(req: McpInstallRequest, item: McpCatalogItem, ent
 
   if (req.scope !== 'user' && !ctx.project) throw new Error('pick a project');
   if (req.scope === 'user' && ctx.project) throw new Error('a user server has no project');
-  if (taken('claude_config', req.scope)) throw new Error(`Claude Code already has a server called ${req.name} there`);
-  // .mcp.json is committed with the project: a secret typed in would be shared with everyone.
+  // .mcp.json and .agents/mcp_config.json are committed with the project: a secret typed in would be shared with everyone.
   const secrets = option.inputs.filter((i) => i.secret && (req.values[i.id] ?? '').trim());
   if (req.scope === 'project' && secrets.length) throw new Error(`secret_in_project:${secrets.map((i) => i.name).join(', ')}`);
+
+  if (req.agent === 'antigravity') {
+    if (req.scope === 'local') throw new Error('Antigravity servers are for the user or a project');
+    if (taken('antigravity_config', req.scope)) throw new Error(`Antigravity already has a server called ${req.name} there`);
+    const file = req.scope === 'project' ? path.join(ctx.project!.path, '.agents', 'mcp_config.json') : path.join(ctx.home, '.gemini', 'config', 'mcp_config.json');
+    const at = ['mcpServers'];
+    return plan([{ type: 'json_add', file, at, name: req.name, entry: antigravityJson(entry) }], [{ type: 'json_delete', file, at, name: req.name }]);
+  }
+
+  if (taken('claude_config', req.scope)) throw new Error(`Claude Code already has a server called ${req.name} there`);
 
   const cwd = ctx.project?.path;
   const json = claudeJson(entry);
