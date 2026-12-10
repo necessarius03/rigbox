@@ -114,6 +114,7 @@ export async function runCapture(win: BrowserWindow, outDir: string, scenario?: 
   if (scenario === 'focus') return focusScenario(win, outDir, shot, js, wait);
   if (scenario === 'library') return libraryScenario(shot, js, click, wait);
   if (scenario === 'antigravity') return antigravityScenario(shot, js, click, wait);
+  if (scenario === 'agents') return agentsScenario(shot, js, click, wait);
   if (scenario === 'explore') return exploreScenario(shot, js, click, wait);
   if (scenario === 'settings') return settingsScenario(win, shot, js, click, wait);
   if (scenario === 'demo') return demoScenario(win, outDir, js, wait);
@@ -697,6 +698,26 @@ async function antigravityScenario(shot: (n: string) => Promise<void>, js: Js, c
   await js(`[...document.querySelectorAll('button')].find((b) => b.textContent?.trim().startsWith('Agent'))?.click()`);
   await wait(300);
   await shot('agy-settings');
+  app.quit();
+}
+
+/** Other agents' MCP servers, from a demo home with .kiro/settings/mcp.json and .cursor/mcp.json added. Toggles edit the demo file only. */
+async function agentsScenario(shot: (n: string) => Promise<void>, js: Js, click: (sel: string, i?: number) => Promise<unknown>, wait: (ms: number) => Promise<unknown>): Promise<void> {
+  const pick = (name: string) => js(`[...document.querySelectorAll('.row')].find((r) => r.querySelector('b')?.textContent?.trim() === ${JSON.stringify(name)})?.click()`);
+  await wait(1500);
+  await click('[data-tab="mcp"]');
+  await wait(300);
+  await shot('ag-mcp');
+  await pick('sqlite');
+  await wait(300);
+  await shot('ag-kiro-sqlite');
+  await click('.detail [role="switch"]');
+  await wait(1500);
+  await shot('ag-kiro-sqlite-on');
+  await pick('playwright');
+  await click('.detail .icon-btn');
+  await shot('ag-cursor-menu');
+  await js(`document.body.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))`);
   app.quit();
 }
 

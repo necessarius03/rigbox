@@ -42,7 +42,7 @@ export function actionText(t: TFunction, kind: string, name?: string, done = fal
 }
 
 export function sourceLabel(t: TFunction, p: InstalledPackage): string {
-  return t(`source.${p.sourceKind}`, { loc: p.sourceLocator });
+  return t(`source.${p.sourceKind}`, { loc: p.sourceLocator, agent: p.agents[0] ? AGENT_LABEL[p.agents[0]] : '' });
 }
 
 export type StatusKind = 'on' | 'off' | 'always' | 'readOnly' | 'pending';

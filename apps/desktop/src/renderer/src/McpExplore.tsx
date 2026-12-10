@@ -2,7 +2,10 @@ import { useEffect, useId, useMemo, useState } from 'react';
 import type { TFunction } from 'i18next';
 import { useTranslation } from 'react-i18next';
 import {
+  AGENT_PROFILES,
+  AGENTS,
   MCP_NAME,
+  mcpSse,
   type ActionResult,
   type Agent,
   type InstallScope,
@@ -219,12 +222,18 @@ export function McpInstall({ item, projects, installedAgents, onClose, onUndo }:
   const ids = { way: useId(), scope: useId() };
 
   const o = item.options[option]!;
-  // Codex and Antigravity read stdio and streamable HTTP servers, not SSE.
-  const codexOk = o.transport !== 'sse';
-  const agents: Agent[] = installedAgents?.includes('antigravity') ? ['claude-code', 'codex', 'antigravity'] : ['claude-code', 'codex'];
+  // Most agents read stdio and streamable HTTP servers, not SSE.
+  const sseOk = (a: Agent) => o.transport !== 'sse' || mcpSse(a);
+  // Claude Code and Codex always; another agent once it is on this machine and Rigbox can write its servers.
+  const agents: Agent[] = AGENTS.filter((a) => AGENT_PROFILES[a].alwaysScanned || (installedAgents?.includes(a) && (a === 'antigravity' || !!AGENT_PROFILES[a].mcp)));
+  const noSse = agents.filter((a) => !sseOk(a));
   useEffect(() => {
-    if (!codexOk && target.agent !== 'claude-code') setTarget({ agent: 'claude-code', scope: 'user', project: '' });
-  }, [codexOk, target.agent]);
+    if (!sseOk(target.agent)) setTarget({ agent: 'claude-code', scope: 'user', project: '' });
+  }, [o.transport, target.agent]);
+  const spec = AGENT_PROFILES[target.agent].mcp;
+  const agentLabel = AGENT_PROFILES[target.agent].label;
+  // Codex, and agents with no file in a project, take servers for the user only.
+  const userOnly = target.agent === 'codex' || (!!spec && !spec.project);
 
   const req: McpInstallRequest = useMemo(
     () => ({
@@ -232,12 +241,12 @@ export function McpInstall({ item, projects, installedAgents, onClose, onUndo }:
       version: item.version,
       option,
       agent: target.agent,
-      scope: target.agent === 'codex' ? 'user' : target.scope,
-      ...(target.agent !== 'codex' && target.scope !== 'user' && target.project ? { project: target.project } : {}),
+      scope: userOnly ? 'user' : target.scope,
+      ...(!userOnly && target.scope !== 'user' && target.project ? { project: target.project } : {}),
       name,
       values: Object.fromEntries(o.inputs.map((i) => [i.id, values[i.id] ?? ''])),
     }),
-    [item, option, target, name, values, o],
+    [item, option, target, name, values, o, userOnly],
   );
   const nameOk = MCP_NAME.test(name) && name.length <= 80;
 
@@ -283,14 +292,16 @@ export function McpInstall({ item, projects, installedAgents, onClose, onUndo }:
   };
 
   const scopeValue = target.scope === 'user' ? 'user' : `${target.scope}:${target.project}`;
-  // Antigravity has no "this machine only" place for a project: its .agents/mcp_config.json is shared.
+  // Only Claude Code has a "this machine only" place for a project: the other agents' project files are shared.
   const agy = target.agent === 'antigravity';
   const scopeOptions = [
     { value: 'user', label: t('mcpx.scopeUser') },
     ...projects.flatMap((p) =>
       agy
         ? [{ value: `project:${p.key}`, label: t('mcpx.scopeProjectAgy', { name: p.name }) }]
-        : [
+        : spec
+          ? [{ value: `project:${p.key}`, label: t('mcpx.scopeProjectFile', { name: p.name, file: spec.project }) }]
+          : [
             { value: `local:${p.key}`, label: t('mcpx.scopeLocal', { name: p.name }) },
             { value: `project:${p.key}`, label: t('mcpx.scopeProject', { name: p.name }) },
           ],
@@ -342,7 +353,7 @@ export function McpInstall({ item, projects, installedAgents, onClose, onUndo }:
                         type="radio"
                         name="mcp-agent"
                         checked={target.agent === a}
-                        disabled={a !== 'claude-code' && !codexOk}
+                        disabled={!sseOk(a)}
                         onChange={() => setTarget({ agent: a, scope: 'user', project: '' })}
                       />
                       <img src={AGENT_ICON[a].src} alt="" width={16} height={16} className={AGENT_ICON[a].ink ? 'ink' : ''} />
@@ -350,10 +361,10 @@ export function McpInstall({ item, projects, installedAgents, onClose, onUndo }:
                     </label>
                   ))}
                 </div>
-                {!codexOk && <span className="meta small">{t('mcpx.noSseCodex')}</span>}
+                {noSse.length > 0 && <span className="meta small">{t('mcpx.noSse', { agents: noSse.map((a) => AGENT_PROFILES[a].label).join(', ') })}</span>}
               </div>
 
-              {target.agent !== 'codex' ? (
+              {!userOnly ? (
                 <div className="field">
                   <span id={ids.scope}>{t('detail.scope')}</span>
                   <Select
@@ -365,10 +376,16 @@ export function McpInstall({ item, projects, installedAgents, onClose, onUndo }:
                     }}
                     options={scopeOptions}
                   />
-                  <span className="hint">{t(agy ? `mcpx.scopeHintAgy.${target.scope}` : `mcpx.scopeHint.${target.scope}`)}</span>
+                  <span className="hint">
+                    {agy
+                      ? t(`mcpx.scopeHintAgy.${target.scope}`)
+                      : spec
+                        ? t(`mcpx.scopeHintFile.${target.scope === 'user' ? 'user' : 'project'}`, { agent: agentLabel, file: spec.project })
+                        : t(`mcpx.scopeHint.${target.scope}`)}
+                  </span>
                 </div>
               ) : (
-                <span className="meta small">{t('mcpx.codexUser')}</span>
+                <span className="meta small">{target.agent === 'codex' ? t('mcpx.codexUser') : t('mcpx.userOnlyFile', { agent: agentLabel })}</span>
               )}
 
               <label className="field">

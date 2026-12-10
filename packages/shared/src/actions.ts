@@ -1,3 +1,4 @@
+import { AGENT_PROFILES } from './agents';
 import { AGENTS, type Agent, type InstalledPackage } from './model';
 
 /** Adds a link in an agent's skills folder so it sees a skill from `.agents/skills`. Claude Code's is `link_claude`. */
@@ -31,7 +32,9 @@ export function actionsFor(p: InstalledPackage): ActionKind[] {
   if (p.kind === 'mcp') {
     if (!MCP_NAME.test(p.name)) return [];
     // Claude Code has no command to turn a server off (that is /mcp inside a session): only removal.
-    return p.sourceKind === 'claude_config' ? ['remove_mcp'] : [p.enabled === false ? 'enable' : 'disable', 'remove_mcp'];
+    // Neither has an agent whose file has no `disabled` flag.
+    const toggles = p.sourceKind === 'agent_config' ? AGENT_PROFILES[p.agents[0]!].mcp?.disabledFlag === true : p.sourceKind !== 'claude_config';
+    return toggles ? [p.enabled === false ? 'enable' : 'disable', 'remove_mcp'] : ['remove_mcp'];
   }
   const out: ActionKind[] = [];
   switch (p.sourceKind) {

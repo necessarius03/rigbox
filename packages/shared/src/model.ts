@@ -35,7 +35,8 @@ export type SourceKind =
   | 'codex_config' // MCP server declared in Codex's config.toml
   | 'antigravity_plugin' // Antigravity plugin in ~/.gemini/config/plugins
   | 'antigravity_builtin' // skill bundled with Antigravity (read-only)
-  | 'antigravity_config'; // MCP server declared in Antigravity's mcp_config.json
+  | 'antigravity_config' // MCP server declared in Antigravity's mcp_config.json
+  | 'agent_config'; // MCP server in another agent's JSON file (agents.ts McpFileSpec); the agent is agents[0]
 
 export const READ_ONLY_SOURCES: ReadonlySet<SourceKind> = new Set(['claude_ai_synced', 'codex_system', 'antigravity_builtin']);
 
