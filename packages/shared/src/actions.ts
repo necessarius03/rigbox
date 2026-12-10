@@ -33,7 +33,7 @@ export function actionsFor(p: InstalledPackage): ActionKind[] {
     if (!MCP_NAME.test(p.name)) return [];
     // Claude Code has no command to turn a server off (that is /mcp inside a session): only removal.
     // Neither has an agent whose file has no `disabled` flag.
-    const toggles = p.sourceKind === 'agent_config' ? AGENT_PROFILES[p.agents[0]!].mcp?.disabledFlag === true : p.sourceKind !== 'claude_config';
+    const toggles = p.sourceKind === 'agent_config' ? !!AGENT_PROFILES[p.agents[0]!].mcp?.disable : p.sourceKind !== 'claude_config';
     return toggles ? [p.enabled === false ? 'enable' : 'disable', 'remove_mcp'] : ['remove_mcp'];
   }
   const out: ActionKind[] = [];
