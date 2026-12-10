@@ -2,6 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import {
   actionsFor,
+  linkActionAgent,
   agentSkillDirs,
   AGENT_PROFILES,
   uuidv7,
@@ -192,9 +193,12 @@ export function planAction(p: InstalledPackage, kind: ActionKind, ctx: PlanConte
   if (kind === 'link_claude') {
     return plan([{ type: 'link', at: claudeLink, target: p.installPath }], [{ type: 'unlink', at: claudeLink }]);
   }
-  if (kind === 'link_antigravity') {
-    // Only skills in ~/.agents/skills need one: Antigravity reads a project's .agents/skills itself.
-    const at = path.join(ctx.home, ...AGENT_PROFILES.antigravity.linkDir!.user!.split('/'), p.name);
+  const linkFor = linkActionAgent(kind);
+  if (linkFor) {
+    // Into the agent's own folder, in the same scope as the skill (Antigravity has one at home only).
+    const rel = AGENT_PROFILES[linkFor].linkDir?.[p.project ? 'project' : 'user'];
+    if (!rel) throw new Error(`${AGENT_PROFILES[linkFor].label} has no skills folder to link into here`);
+    const at = path.join(base, ...rel.split('/'), p.name);
     return plan([{ type: 'link', at, target: p.installPath }], [{ type: 'unlink', at }]);
   }
 

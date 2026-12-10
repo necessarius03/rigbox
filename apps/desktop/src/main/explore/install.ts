@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { AGENTS, type InstallRequest, type ProjectRef } from '@rigbox/shared';
+import { AGENT_PROFILES, AGENTS, type InstallRequest, type ProjectRef } from '@rigbox/shared';
 import type { CliCommand } from '../cli';
 import type { Plan } from '../manage/actions';
 import { REPO_RE, SKILL_RE } from './skillsSh';
@@ -59,7 +59,7 @@ export function installPlan(req: InstallRequest, project: ProjectRef | null, hom
       return {
         kind: 'install',
         name: req.skill,
-        steps: [cli('npx', ['-y', 'skills', 'add', req.repo, '--skill', req.skill, ...g, '-y', ...req.agents.flatMap((a) => ['-a', a])])],
+        steps: [cli('npx', ['-y', 'skills', 'add', req.repo, '--skill', req.skill, ...g, '-y', ...req.agents.flatMap((a) => ['-a', AGENT_PROFILES[a].skillsCli ?? a])])],
         undo: [cli('npx', ['-y', 'skills', 'remove', req.skill, ...g, '-y'])],
       };
     }

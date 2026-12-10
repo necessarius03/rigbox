@@ -134,7 +134,7 @@ describe('install commands', () => {
       { source: 'claude', name: 'aw', market: 'x"y' },
       { source: 'skills_sh', repo: 'a/b|c', skill: 'pdf', agents: ['codex'] },
       { source: 'skills_sh', repo: 'a/b', skill: 'pdf', agents: [] },
-      { source: 'skills_sh', repo: 'a/b', skill: 'pdf', agents: ['cursor'] },
+      { source: 'skills_sh', repo: 'a/b', skill: 'pdf', agents: ['roo'] },
     ]) expect(installRequestSchema.safeParse(bad).success).toBe(false);
   });
 });

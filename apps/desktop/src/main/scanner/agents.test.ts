@@ -2,10 +2,10 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { agentSkillDirs } from '@rigbox/shared';
+import { actionsFor, agentSkillDirs } from '@rigbox/shared';
 import { installedAgents, scannedAgents } from './agents';
 import { scan } from '.';
-import { planRemoveBrokenLink } from '../manage/actions';
+import { planAction, planRemoveBrokenLink } from '../manage/actions';
 
 let home: string;
 const mk = (rel: string) => fs.mkdirSync(path.join(home, rel), { recursive: true });
@@ -32,8 +32,10 @@ describe('agent profiles', () => {
   });
 
   it('lists the folders agents read skills from, without the shared one', () => {
-    expect(agentSkillDirs('user')).toEqual(['.claude/skills', '.codex/skills', '.gemini/config/skills']);
-    expect(agentSkillDirs('project')).toEqual(['.claude/skills']);
+    expect(agentSkillDirs('user').slice(0, 3)).toEqual(['.claude/skills', '.codex/skills', '.gemini/config/skills']);
+    expect(agentSkillDirs('user')).toContain('.junie/skills');
+    expect(agentSkillDirs('project')).toContain('.github/skills');
+    for (const scope of ['user', 'project'] as const) expect(agentSkillDirs(scope)).not.toContain('.agents/skills');
   });
 
   it('counts a skill in every agent folder that links to it, once', () => {
@@ -57,5 +59,37 @@ describe('agent profiles', () => {
     expect(run().findings.some((f) => f.kind === 'broken_link')).toBe(true);
     expect(planRemoveBrokenLink(path.join(home, '.codex/skills/old')).steps).toEqual([{ type: 'unlink', at: path.join(home, '.codex/skills/old') }]);
     expect(() => planRemoveBrokenLink(path.join(home, 'elsewhere/old'))).toThrow(/not a skills link/);
+  });
+
+  it('sees a shared skill in every installed agent that reads the shared folder', () => {
+    skill('.agents/skills/pdf', 'pdf');
+    mk('.junie/skills');
+    mk('.copilot');
+    mk('.kiro');
+    mk('AppData/Roaming/Cursor');
+    mk('.gemini'); // Antigravity's folder too, but not Gemini CLI's settings file
+    fs.symlinkSync(path.join(home, '.agents/skills/pdf'), path.join(home, '.junie/skills/pdf'), 'junction');
+    const pdf = run().packages.find((p) => p.name === 'pdf')!;
+    const cursor = process.platform === 'win32' ? ['cursor'] : [];
+    expect(pdf.agents).toEqual(['codex', ...cursor, 'github-copilot', 'junie']);
+    // Kiro reads only its own folder (to be sure about older Kiro CLI): it gets a link.
+    expect(pdf.linkable).toEqual(['kiro']);
+    expect(actionsFor(pdf)).toContain('link_kiro');
+  });
+
+  it('counts a skill of Claude Code\'s folder for the agents that read it too', () => {
+    skill('.claude/skills/notes', 'notes');
+    mk('.config/opencode');
+    const notes = run().packages.find((p) => p.name === 'notes')!;
+    expect(notes.agents).toEqual(['claude-code', 'opencode']);
+  });
+
+  it('links a skill into an agent folder in the same scope as the skill', () => {
+    skill('.agents/skills/pdf', 'pdf');
+    mk('.kiro');
+    const pdf = run().packages.find((p) => p.name === 'pdf')!;
+    const plan = planAction(pdf, 'link_kiro', { home, trashDir: path.join(home, 'trash') } as never);
+    expect(plan.steps).toEqual([{ type: 'link', at: path.join(home, '.kiro/skills/pdf'), target: pdf.installPath }]);
+    expect(() => planAction(pdf, 'link_antigravity', { home, trashDir: path.join(home, 'trash') } as never)).toThrow(/no skills folder|not/);
   });
 });

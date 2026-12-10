@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next';
 import { DESTRUCTIVE, type ActionRequest, type HistoryEntry } from '@rigbox/shared';
 import { CheckIcon } from './Icons';
 import { Spinner } from './Loading';
+import { actionText } from './format';
 
 export type RunAction = (req: ActionRequest, name: string) => void;
 
@@ -99,7 +100,7 @@ export function useActionRunner(): { run: RunAction; busy: boolean; undo(id: str
       {confirm && (
         <div className="scrim" onMouseDown={(e) => e.target === e.currentTarget && !busy && setConfirm(null)}>
           <div className="dialog" role="alertdialog" aria-modal="true" aria-labelledby="confirm-title">
-            <h2 id="confirm-title">{t('action.confirmTitle', { action: t(`action.${confirm.req.kind}`), name: confirm.name })}</h2>
+            <h2 id="confirm-title">{t('action.confirmTitle', { action: actionText(t, confirm.req.kind), name: confirm.name })}</h2>
             <p>{t(`action.confirmBody.${confirm.req.kind}`, { name: confirm.name })}</p>
             <div>
               <div className="meta" style={{ marginBottom: 6 }}>{t('action.steps')}</div>
@@ -108,7 +109,7 @@ export function useActionRunner(): { run: RunAction; busy: boolean; undo(id: str
             <div className="actions">
               <button type="button" className="btn small" onClick={() => setConfirm(null)} disabled={busy}>{t('action.cancel')}</button>
               <button type="button" className="btn small danger" onClick={() => void execute(confirm.req)} disabled={busy || !confirm.steps} autoFocus>
-                {busy ? t('action.running') : t(`action.${confirm.req.kind}`)}
+                {busy ? t('action.running') : actionText(t, confirm.req.kind)}
               </button>
             </div>
           </div>
@@ -118,7 +119,7 @@ export function useActionRunner(): { run: RunAction; busy: boolean; undo(id: str
       {failed && (
         <div className="scrim" onMouseDown={(e) => e.target === e.currentTarget && setFailed(null)}>
           <div className="dialog" role="alertdialog" aria-modal="true" aria-labelledby="failed-title">
-            <h2 id="failed-title">{t('action.failed', { name: failed.name || t(`action.${failed.kind}`) })}</h2>
+            <h2 id="failed-title">{t('action.failed', { name: failed.name || actionText(t, failed.kind) })}</h2>
             {failed.command && <div className="cmd mono">{failed.command}</div>}
             {failed.output && <pre className="output mono">{failed.output}</pre>}
             <div className="actions">
@@ -140,7 +141,7 @@ export function useActionRunner(): { run: RunAction; busy: boolean; undo(id: str
             toast && (
               <>
                 <span className="toast-ic ok"><CheckIcon /></span>
-                <span className="toast-msg">{t(`action.done.${toast.entry.kind}`, { name: toast.entry.name })}</span>
+                <span className="toast-msg">{actionText(t, toast.entry.kind, toast.entry.name, true)}</span>
                 {toast.entry.undoable && (
                   <button type="button" className="toast-btn" onClick={() => void undo(toast.entry.id)}>{t('action.undo')}</button>
                 )}

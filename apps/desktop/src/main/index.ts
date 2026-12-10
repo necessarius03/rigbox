@@ -4,7 +4,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { app, BrowserWindow, dialog, ipcMain, nativeTheme, shell } from 'electron';
 import { z } from 'zod';
-import { actionsFor, findUpdates, updateFindings, type ScanResult, type StudioEngineState } from '@rigbox/shared';
+import { ACTION_KINDS, actionsFor, findUpdates, updateFindings, type ActionKind, type ScanResult, type StudioEngineState } from '@rigbox/shared';
 import { loadOrCreateDevice, type DeviceInfo } from './device';
 import { LanDiscovery } from './lan/discovery';
 import { sendTo } from './send';
@@ -237,7 +237,7 @@ function registerIpc(): void {
 
   // Managing installed packages. The renderer names a package key or finding; main builds the plan.
   const actionReq = z.union([
-    z.object({ kind: z.enum(['enable', 'disable', 'update', 'uninstall', 'link_claude', 'link_antigravity', 'delete', 'remove_mcp']), key: str }).strict(),
+    z.object({ kind: z.enum(ACTION_KINDS as [ActionKind, ...ActionKind[]]), key: str }).strict(),
     z.object({ kind: z.literal('remove_broken_link'), fingerprint: str }).strict(),
   ]);
   ipcMain.handle('manage:preview', (_e, raw: unknown) => manager.preview(actionReq.parse(raw)));

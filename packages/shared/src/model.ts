@@ -4,7 +4,21 @@
 // (the compiler asks for it), and give it an icon (renderer format.ts AGENT_ICON). Plugins and
 // MCP servers of its own need a scanner (apps/desktop/src/main/scanner) and source labels
 // (renderer i18n.ts `source.*`).
-export const AGENTS = ['claude-code', 'codex', 'antigravity'] as const;
+export const AGENTS = [
+  'claude-code',
+  'codex',
+  'antigravity',
+  'cursor',
+  'github-copilot',
+  'gemini-cli',
+  'junie',
+  'kiro',
+  'opencode',
+  'cline',
+  'amp',
+  'goose',
+  'windsurf',
+] as const;
 export type Agent = (typeof AGENTS)[number];
 
 export type PackageKind = 'plugin' | 'skill' | 'mcp';

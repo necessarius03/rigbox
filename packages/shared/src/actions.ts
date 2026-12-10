@@ -1,7 +1,20 @@
-import type { InstalledPackage } from './model';
+import { AGENTS, type Agent, type InstalledPackage } from './model';
+
+/** Adds a link in an agent's skills folder so it sees a skill from `.agents/skills`. Claude Code's is `link_claude`. */
+export type LinkAction = `link_${Exclude<Agent, 'claude-code'>}`;
 
 /** What the user can do to an installed package from the Library. */
-export type ActionKind = 'enable' | 'disable' | 'update' | 'uninstall' | 'link_claude' | 'link_antigravity' | 'delete' | 'remove_mcp';
+export type ActionKind = 'enable' | 'disable' | 'update' | 'uninstall' | 'link_claude' | LinkAction | 'delete' | 'remove_mcp';
+
+export const LINK_ACTIONS = AGENTS.filter((a) => a !== 'claude-code').map((a) => `link_${a}` as LinkAction);
+export const ACTION_KINDS: readonly ActionKind[] = ['enable', 'disable', 'update', 'uninstall', 'link_claude', ...LINK_ACTIONS, 'delete', 'remove_mcp'];
+
+/** The agent a link action is for, or null for any other action (Claude Code's included). */
+export function linkActionAgent(kind: string): Exclude<Agent, 'claude-code'> | null {
+  return (LINK_ACTIONS as readonly string[]).includes(kind) ? (kind.slice('link_'.length) as Exclude<Agent, 'claude-code'>) : null;
+}
+
+const linkActions = (p: InstalledPackage): LinkAction[] => (p.linkable ?? []).filter((a) => a !== 'claude-code').map((a) => `link_${a}` as LinkAction);
 
 /** Actions that remove something: always confirmed first. */
 export const DESTRUCTIVE: ReadonlySet<ActionKind> = new Set(['uninstall', 'delete', 'remove_mcp']);
@@ -31,14 +44,12 @@ export function actionsFor(p: InstalledPackage): ActionKind[] {
       break;
     case 'skills_sh':
       if (!p.agents.includes('claude-code')) out.push('link_claude');
-      if (p.linkable?.includes('antigravity')) out.push('link_antigravity');
-      out.push('update', 'uninstall');
+      out.push(...linkActions(p), 'update', 'uninstall');
       break;
     case 'local':
-      // A skill in .agents/skills that Claude Code (or Antigravity, at home) cannot see yet.
+      // A skill in .agents/skills that Claude Code (or another agent with a folder of its own) cannot see yet.
       if (!p.agents.includes('claude-code') && /\.agents\/skills$/.test(p.sourceLocator)) out.push('link_claude');
-      if (p.linkable?.includes('antigravity')) out.push('link_antigravity');
-      out.push('delete');
+      out.push(...linkActions(p), 'delete');
       break;
   }
   return out;
