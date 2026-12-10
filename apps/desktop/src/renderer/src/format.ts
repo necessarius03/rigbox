@@ -1,11 +1,13 @@
 import type { TFunction } from 'i18next';
-import type { Agent, Finding, InstalledPackage } from '@rigbox/shared';
+import { AGENT_LABEL, type Agent, type Finding, type InstalledPackage } from '@rigbox/shared';
 import claudeIcon from './assets/claude.svg';
 import codexIcon from './assets/codex.svg';
+import antigravityIcon from './assets/antigravity.svg';
 
 export const AGENT_ICON: Record<Agent, { src: string; ink: boolean; label: string }> = {
-  'claude-code': { src: claudeIcon, ink: false, label: 'Claude Code' },
-  codex: { src: codexIcon, ink: true, label: 'Codex' },
+  'claude-code': { src: claudeIcon, ink: false, label: AGENT_LABEL['claude-code'] },
+  codex: { src: codexIcon, ink: true, label: AGENT_LABEL.codex },
+  antigravity: { src: antigravityIcon, ink: false, label: AGENT_LABEL.antigravity },
 };
 
 export function sourceLabel(t: TFunction, p: InstalledPackage): string {

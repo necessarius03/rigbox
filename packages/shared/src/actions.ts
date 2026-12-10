@@ -16,7 +16,8 @@ export const MCP_NAME = /^[A-Za-z0-9_.@:-]+$/;
 export function actionsFor(p: InstalledPackage): ActionKind[] {
   if (p.readOnly) return [];
   if (p.kind === 'mcp') {
-    if (!MCP_NAME.test(p.name)) return [];
+    // Antigravity's servers are shown, not managed, for now.
+    if (!MCP_NAME.test(p.name) || p.sourceKind === 'antigravity_config') return [];
     // Claude Code has no command to turn a server off (that is /mcp inside a session): only removal.
     return p.sourceKind === 'codex_config' ? [p.enabled === false ? 'enable' : 'disable', 'remove_mcp'] : ['remove_mcp'];
   }

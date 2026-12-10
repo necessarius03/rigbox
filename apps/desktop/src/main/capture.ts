@@ -113,6 +113,7 @@ export async function runCapture(win: BrowserWindow, outDir: string, scenario?: 
   if (scenario === 'studio-edit') return studioEditScenario(shot, js, click, wait);
   if (scenario === 'focus') return focusScenario(win, outDir, shot, js, wait);
   if (scenario === 'library') return libraryScenario(shot, js, click, wait);
+  if (scenario === 'antigravity') return antigravityScenario(shot, js, click, wait);
   if (scenario === 'explore') return exploreScenario(shot, js, click, wait);
   if (scenario === 'settings') return settingsScenario(win, shot, js, click, wait);
   if (scenario === 'demo') return demoScenario(win, outDir, js, wait);
@@ -651,6 +652,25 @@ async function focusScenario(win: BrowserWindow, outDir: string, shot: (n: strin
 }
 
 /** The Library on its own, for a UI review: each kind of row selected, the row menu, the bell, a search. */
+/** Antigravity in the Library: its tab, a linked skills.sh skill, its plugin, its MCP server, and its row in Settings. */
+async function antigravityScenario(shot: (n: string) => Promise<void>, js: Js, click: (sel: string, i?: number) => Promise<unknown>, wait: (ms: number) => Promise<unknown>): Promise<void> {
+  const pick = (name: string) => js(`[...document.querySelectorAll('.row')].find((r) => r.querySelector('b')?.textContent?.trim() === ${JSON.stringify(name)} || r.textContent?.startsWith(${JSON.stringify(name)}))?.click()`);
+  await wait(1500);
+  await shot('agy-all');
+  await js(`[...document.querySelectorAll('.segmented button')].find((b) => b.textContent?.includes('Antigravity'))?.click()`);
+  for (const name of ['pdf', 'chrome-devtools-plugin', 'agy-customizations', 'firebase']) {
+    await pick(name);
+    await wait(300);
+    await shot(`agy-${name}`);
+  }
+  await click('.rail-settings');
+  await wait(500);
+  await js(`[...document.querySelectorAll('button')].find((b) => b.textContent?.trim().startsWith('Agent'))?.click()`);
+  await wait(300);
+  await shot('agy-settings');
+  app.quit();
+}
+
 async function libraryScenario(shot: (n: string) => Promise<void>, js: Js, click: (sel: string, i?: number) => Promise<unknown>, wait: (ms: number) => Promise<unknown>): Promise<void> {
   const pick = (name: string) => js(`[...document.querySelectorAll('.row')].find((r) => r.querySelector('b')?.textContent?.trim() === ${JSON.stringify(name)} || r.textContent?.startsWith(${JSON.stringify(name)}))?.click()`);
   await wait(1500);

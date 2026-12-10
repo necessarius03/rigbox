@@ -1,7 +1,15 @@
 // Data model shared by the desktop app (and, later, the server). See docs/SPEC.md §3.
 
-export const AGENTS = ['claude-code', 'codex'] as const;
+// Adding an agent: add it here, then give it a scanner (apps/desktop/src/main/scanner), an icon
+// (renderer format.ts AGENT_ICON) and its source labels (renderer i18n.ts `source.*`).
+export const AGENTS = ['claude-code', 'codex', 'antigravity'] as const;
 export type Agent = (typeof AGENTS)[number];
+
+export const AGENT_LABEL: Record<Agent, string> = {
+  'claude-code': 'Claude Code',
+  codex: 'Codex',
+  antigravity: 'Antigravity',
+};
 
 export type PackageKind = 'plugin' | 'skill' | 'mcp';
 
@@ -14,9 +22,12 @@ export type SourceKind =
   | 'claude_ai_synced' // skill synced down from claude.ai (read-only)
   | 'codex_system' // skill bundled with Codex (read-only)
   | 'claude_config' // MCP server declared in ~/.claude.json or a project's .mcp.json
-  | 'codex_config'; // MCP server declared in Codex's config.toml
+  | 'codex_config' // MCP server declared in Codex's config.toml
+  | 'antigravity_plugin' // Antigravity plugin in ~/.gemini/config/plugins
+  | 'antigravity_builtin' // skill bundled with Antigravity (read-only)
+  | 'antigravity_config'; // MCP server declared in Antigravity's mcp_config.json
 
-export const READ_ONLY_SOURCES: ReadonlySet<SourceKind> = new Set(['claude_ai_synced', 'codex_system']);
+export const READ_ONLY_SOURCES: ReadonlySet<SourceKind> = new Set(['claude_ai_synced', 'codex_system', 'antigravity_builtin']);
 
 /** A skill inside a plugin, or the skill a skill-package is. */
 export interface SkillComponent {

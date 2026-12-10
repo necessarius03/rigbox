@@ -3,6 +3,7 @@ import path from 'node:path';
 import { inProject, packageKey, type Agent, type InstallScope, type InstalledPackage, type McpServerInfo, type ProjectRef, type SourceKind } from '@rigbox/shared';
 import { Problems, readJson } from './fsutil';
 import { readCodexConfig } from './codexPlugins';
+import { antigravityConfigDir, antigravityInstalled, readJsonOrEmpty } from './antigravity';
 
 // MCP servers, as the agents' own config files declare them. The scan only reads; removing one
 // and turning a Codex server on or off are plans in manage/actions.ts.
@@ -10,6 +11,8 @@ import { readCodexConfig } from './codexPlugins';
 // Claude Code: ~/.claude.json `mcpServers` (user), ~/.claude.json `projects[<path>].mcpServers`
 // (local: this checkout only) and <project>/.mcp.json (project: shared with the repo).
 // Codex: ~/.codex/config.toml `[mcp_servers.<name>]`, and a project's .codex/config.toml.
+// Antigravity: ~/.gemini/config/mcp_config.json and a project's .agents/mcp_config.json, both
+// `{ mcpServers: { <name>: { command | serverUrl, disabled } } }`.
 
 interface ClaudeServer {
   type?: string;
@@ -26,6 +29,16 @@ interface CodexServer {
   env?: Record<string, unknown>;
   url?: string;
   enabled?: boolean;
+}
+
+interface AntigravityServer {
+  command?: string;
+  args?: unknown;
+  env?: Record<string, unknown>;
+  serverUrl?: string;
+  url?: string;
+  headers?: Record<string, unknown>;
+  disabled?: boolean;
 }
 
 interface ClaudeProjectState {
@@ -177,6 +190,18 @@ export function scanMcpServers(home: string, problems: Problems, projects: Proje
   };
   codex(path.join(home, '.codex'), '~/.codex/config.toml', 'user', null);
   for (const p of projects) codex(path.join(p.path, '.codex'), '.codex/config.toml', 'project', p);
+
+  const antigravity = (file: string, locator: string, scope: InstallScope, project: ProjectRef | null) => {
+    const json = readJsonOrEmpty<{ mcpServers?: unknown }>(file, problems);
+    for (const [name, s] of entries<AntigravityServer>(json?.mcpServers)) {
+      const server = info({ ...s, url: s.serverUrl ?? s.url });
+      out.push({ name, server, sourceKind: 'antigravity_config', locator, file, agent: 'antigravity', scope, project, enabled: s.disabled !== true });
+    }
+  };
+  if (antigravityInstalled(home)) {
+    antigravity(path.join(antigravityConfigDir(home), 'mcp_config.json'), '~/.gemini/config/mcp_config.json', 'user', null);
+    for (const p of projects) antigravity(path.join(p.path, '.agents', 'mcp_config.json'), '.agents/mcp_config.json', 'project', p);
+  }
 
   return out.map(toPackage);
 }
