@@ -276,7 +276,12 @@ const vi = {
       project: 'Lưu trong .mcp.json của project, sẽ được commit cùng repo. Đừng điền khoá bí mật ở đây.',
     },
     codexUser: 'Codex: lưu trong ~/.codex/config.toml, dùng ở mọi project.',
-    noSseCodex: 'Codex không kết nối được server kiểu SSE.',
+    noSseCodex: 'Codex và Antigravity không kết nối được server kiểu SSE.',
+    scopeProjectAgy: 'Project {{name}} · chia sẻ qua .agents/mcp_config.json',
+    scopeHintAgy: {
+      user: 'Lưu trong ~/.gemini/config/mcp_config.json, dùng ở mọi project.',
+      project: 'Lưu trong .agents/mcp_config.json của project, sẽ được commit cùng repo. Đừng điền khoá bí mật ở đây.',
+    },
     name: 'Tên trong cấu hình',
     nameHint: 'Chữ, số và . _ - @ :. Agent hiện tên này cho các công cụ của server.',
     badName: 'Tên chỉ gồm chữ, số và . _ - @ :',
@@ -359,11 +364,11 @@ const vi = {
     failedHint: 'Đây là toàn bộ kết quả của lệnh. Mục này cũng được lưu trong Cài đặt → Lịch sử thay đổi.',
   },
   action: {
-    enable: 'Bật', disable: 'Tắt', update: 'Cập nhật', uninstall: 'Gỡ cài đặt', link_claude: 'Liên kết cho Claude Code',
+    enable: 'Bật', disable: 'Tắt', update: 'Cập nhật', uninstall: 'Gỡ cài đặt', link_claude: 'Liên kết cho Claude Code', link_antigravity: 'Liên kết cho Antigravity',
     delete: 'Xoá', remove_broken_link: 'Xoá liên kết hỏng', undo: 'Hoàn tác', remove_mcp: 'Xoá khỏi cấu hình',
     done: {
       enable: 'Đã bật {{name}}', disable: 'Đã tắt {{name}}', update: 'Đã cập nhật {{name}}', uninstall: 'Đã gỡ {{name}}',
-      link_claude: 'Claude Code đã thấy {{name}}', delete: 'Đã chuyển {{name}} vào thùng rác', remove_broken_link: 'Đã xoá liên kết {{name}}',
+      link_claude: 'Claude Code đã thấy {{name}}', link_antigravity: 'Antigravity đã thấy {{name}}', delete: 'Đã chuyển {{name}} vào thùng rác', remove_broken_link: 'Đã xoá liên kết {{name}}',
       remove_mcp: 'Đã xoá {{name}} khỏi cấu hình',
       undo: 'Đã hoàn tác: {{name}}', install: 'Đã cài {{name}}', publish: 'Đã đăng {{name}} lên GitHub', create: 'Đã tạo {{name}}', edit: 'Đã sửa {{name}}',
     },
@@ -371,7 +376,7 @@ const vi = {
     running: 'Đang chạy…',
     confirmTitle: '{{action}} {{name}}?',
     confirmBody: {
-      uninstall: 'Gỡ {{name}} khỏi máy này. Có thể hoàn tác: ứng dụng sẽ cài lại đúng nguồn cũ.',
+      uninstall: 'Gỡ {{name}} khỏi máy này. Hoàn tác là cài lại từ đúng nguồn cũ, nếu nguồn đó còn cài lại được.',
       delete: 'Chuyển thư mục {{name}} vào thùng rác của ứng dụng. Có thể hoàn tác để đưa lại đúng chỗ.',
       remove_broken_link: 'Xoá liên kết {{name}}. Thư mục nó trỏ tới đã không còn.',
       remove_mcp: 'Xoá MCP server {{name}} khỏi file cấu hình. Có thể hoàn tác: ứng dụng giữ một bản sao đầy đủ trong thùng rác riêng của nó. Phiên agent đang mở vẫn dùng server này cho tới khi khởi động lại.',
@@ -926,7 +931,12 @@ const en: typeof vi = {
       project: 'Saved in the project’s .mcp.json, which is committed with the repository. Do not put secrets here.',
     },
     codexUser: 'Codex: saved in ~/.codex/config.toml, used in every project.',
-    noSseCodex: 'Codex does not connect to SSE servers.',
+    noSseCodex: 'Codex and Antigravity do not connect to SSE servers.',
+    scopeProjectAgy: 'Project {{name}} · shared in .agents/mcp_config.json',
+    scopeHintAgy: {
+      user: 'Saved in ~/.gemini/config/mcp_config.json, used in every project.',
+      project: 'Saved in the project’s .agents/mcp_config.json, which is committed with the repository. Do not put secrets here.',
+    },
     name: 'Name in the config',
     nameHint: 'Letters, digits and . _ - @ :. The agent shows this name with the server’s tools.',
     badName: 'Use only letters, digits and . _ - @ :',
@@ -1008,11 +1018,11 @@ const en: typeof vi = {
     failedHint: 'This is the full command output. It is also kept in Settings → Change history.',
   },
   action: {
-    enable: 'Turn on', disable: 'Turn off', update: 'Update', uninstall: 'Uninstall', link_claude: 'Link for Claude Code',
+    enable: 'Turn on', disable: 'Turn off', update: 'Update', uninstall: 'Uninstall', link_claude: 'Link for Claude Code', link_antigravity: 'Link for Antigravity',
     delete: 'Delete', remove_broken_link: 'Remove broken link', undo: 'Undo', remove_mcp: 'Remove from config',
     done: {
       enable: 'Turned on {{name}}', disable: 'Turned off {{name}}', update: 'Updated {{name}}', uninstall: 'Uninstalled {{name}}',
-      link_claude: 'Claude Code now sees {{name}}', delete: 'Moved {{name}} to the trash', remove_broken_link: 'Removed the link {{name}}',
+      link_claude: 'Claude Code now sees {{name}}', link_antigravity: 'Antigravity now sees {{name}}', delete: 'Moved {{name}} to the trash', remove_broken_link: 'Removed the link {{name}}',
       remove_mcp: 'Removed {{name}} from its config',
       undo: 'Undone: {{name}}', install: 'Installed {{name}}', publish: 'Published {{name}} to GitHub', create: 'Created {{name}}', edit: 'Edited {{name}}',
     },
@@ -1020,7 +1030,7 @@ const en: typeof vi = {
     running: 'Working…',
     confirmTitle: '{{action}} {{name}}?',
     confirmBody: {
-      uninstall: 'Removes {{name}} from this machine. You can undo: the app reinstalls it from the same source.',
+      uninstall: 'Removes {{name}} from this machine. Undo reinstalls it from the same source, when that source can still install it.',
       delete: 'Moves the {{name}} folder to the app’s trash. You can undo to put it back.',
       remove_broken_link: 'Removes the link {{name}}. The folder it points to is already gone.',
       remove_mcp: 'Removes the MCP server {{name}} from its config file. You can undo: the app keeps a full copy in its own trash. An agent session already open keeps using the server until it restarts.',

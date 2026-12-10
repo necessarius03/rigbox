@@ -197,12 +197,14 @@ type Target = { agent: Agent; scope: InstallScope; project: string };
 interface InstallProps {
   item: McpCatalogItem;
   projects: ProjectRef[];
+  /** Agents found on this machine: Antigravity is offered only when it is there. */
+  installedAgents?: Agent[];
   onClose(): void;
   onUndo(id: string): void;
 }
 
 /** The install dialog: how to run it, for which agent and where, the values it needs, and the exact steps. */
-export function McpInstall({ item, projects, onClose, onUndo }: InstallProps) {
+export function McpInstall({ item, projects, installedAgents, onClose, onUndo }: InstallProps) {
   const { t } = useTranslation();
   useModalChrome();
   const firstUsable = Math.max(0, item.options.findIndex((o) => !o.unsupported));
@@ -217,10 +219,11 @@ export function McpInstall({ item, projects, onClose, onUndo }: InstallProps) {
   const ids = { way: useId(), scope: useId() };
 
   const o = item.options[option]!;
-  // Codex reads stdio and streamable HTTP servers, not SSE.
+  // Codex and Antigravity read stdio and streamable HTTP servers, not SSE.
   const codexOk = o.transport !== 'sse';
+  const agents: Agent[] = installedAgents?.includes('antigravity') ? ['claude-code', 'codex', 'antigravity'] : ['claude-code', 'codex'];
   useEffect(() => {
-    if (!codexOk && target.agent === 'codex') setTarget({ agent: 'claude-code', scope: 'user', project: '' });
+    if (!codexOk && target.agent !== 'claude-code') setTarget({ agent: 'claude-code', scope: 'user', project: '' });
   }, [codexOk, target.agent]);
 
   const req: McpInstallRequest = useMemo(
@@ -230,7 +233,7 @@ export function McpInstall({ item, projects, onClose, onUndo }: InstallProps) {
       option,
       agent: target.agent,
       scope: target.agent === 'codex' ? 'user' : target.scope,
-      ...(target.agent === 'claude-code' && target.scope !== 'user' && target.project ? { project: target.project } : {}),
+      ...(target.agent !== 'codex' && target.scope !== 'user' && target.project ? { project: target.project } : {}),
       name,
       values: Object.fromEntries(o.inputs.map((i) => [i.id, values[i.id] ?? ''])),
     }),
@@ -280,12 +283,18 @@ export function McpInstall({ item, projects, onClose, onUndo }: InstallProps) {
   };
 
   const scopeValue = target.scope === 'user' ? 'user' : `${target.scope}:${target.project}`;
+  // Antigravity has no "this machine only" place for a project: its .agents/mcp_config.json is shared.
+  const agy = target.agent === 'antigravity';
   const scopeOptions = [
     { value: 'user', label: t('mcpx.scopeUser') },
-    ...projects.flatMap((p) => [
-      { value: `local:${p.key}`, label: t('mcpx.scopeLocal', { name: p.name }) },
-      { value: `project:${p.key}`, label: t('mcpx.scopeProject', { name: p.name }) },
-    ]),
+    ...projects.flatMap((p) =>
+      agy
+        ? [{ value: `project:${p.key}`, label: t('mcpx.scopeProjectAgy', { name: p.name }) }]
+        : [
+            { value: `local:${p.key}`, label: t('mcpx.scopeLocal', { name: p.name }) },
+            { value: `project:${p.key}`, label: t('mcpx.scopeProject', { name: p.name }) },
+          ],
+    ),
   ];
 
   return (
@@ -327,13 +336,13 @@ export function McpInstall({ item, projects, onClose, onUndo }: InstallProps) {
               <div className="field" role="group" aria-label={t('install.for')}>
                 <span>{t('install.for')}</span>
                 <div className="mcp-agents">
-                  {(['claude-code', 'codex'] as const).map((a) => (
+                  {agents.map((a) => (
                     <label key={a} className="opt">
                       <input
                         type="radio"
                         name="mcp-agent"
                         checked={target.agent === a}
-                        disabled={a === 'codex' && !codexOk}
+                        disabled={a !== 'claude-code' && !codexOk}
                         onChange={() => setTarget({ agent: a, scope: 'user', project: '' })}
                       />
                       <img src={AGENT_ICON[a].src} alt="" width={16} height={16} className={AGENT_ICON[a].ink ? 'ink' : ''} />
@@ -344,7 +353,7 @@ export function McpInstall({ item, projects, onClose, onUndo }: InstallProps) {
                 {!codexOk && <span className="meta small">{t('mcpx.noSseCodex')}</span>}
               </div>
 
-              {target.agent === 'claude-code' ? (
+              {target.agent !== 'codex' ? (
                 <div className="field">
                   <span id={ids.scope}>{t('detail.scope')}</span>
                   <Select
@@ -352,11 +361,11 @@ export function McpInstall({ item, projects, onClose, onUndo }: InstallProps) {
                     value={scopeValue}
                     onChange={(v) => {
                       const [scope, ...rest] = v.split(':');
-                      setTarget({ agent: 'claude-code', scope: scope as InstallScope, project: rest.join(':') });
+                      setTarget({ agent: target.agent, scope: scope as InstallScope, project: rest.join(':') });
                     }}
                     options={scopeOptions}
                   />
-                  <span className="hint">{t(`mcpx.scopeHint.${target.scope}`)}</span>
+                  <span className="hint">{t(agy ? `mcpx.scopeHintAgy.${target.scope}` : `mcpx.scopeHint.${target.scope}`)}</span>
                 </div>
               ) : (
                 <span className="meta small">{t('mcpx.codexUser')}</span>

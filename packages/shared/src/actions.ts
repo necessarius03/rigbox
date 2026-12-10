@@ -1,7 +1,7 @@
 import type { InstalledPackage } from './model';
 
 /** What the user can do to an installed package from the Library. */
-export type ActionKind = 'enable' | 'disable' | 'update' | 'uninstall' | 'link_claude' | 'delete' | 'remove_mcp';
+export type ActionKind = 'enable' | 'disable' | 'update' | 'uninstall' | 'link_claude' | 'link_antigravity' | 'delete' | 'remove_mcp';
 
 /** Actions that remove something: always confirmed first. */
 export const DESTRUCTIVE: ReadonlySet<ActionKind> = new Set(['uninstall', 'delete', 'remove_mcp']);
@@ -16,10 +16,9 @@ export const MCP_NAME = /^[A-Za-z0-9_.@:-]+$/;
 export function actionsFor(p: InstalledPackage): ActionKind[] {
   if (p.readOnly) return [];
   if (p.kind === 'mcp') {
-    // Antigravity's servers are shown, not managed, for now.
-    if (!MCP_NAME.test(p.name) || p.sourceKind === 'antigravity_config') return [];
+    if (!MCP_NAME.test(p.name)) return [];
     // Claude Code has no command to turn a server off (that is /mcp inside a session): only removal.
-    return p.sourceKind === 'codex_config' ? [p.enabled === false ? 'enable' : 'disable', 'remove_mcp'] : ['remove_mcp'];
+    return p.sourceKind === 'claude_config' ? ['remove_mcp'] : [p.enabled === false ? 'enable' : 'disable', 'remove_mcp'];
   }
   const out: ActionKind[] = [];
   switch (p.sourceKind) {
@@ -27,15 +26,18 @@ export function actionsFor(p: InstalledPackage): ActionKind[] {
       out.push(p.enabled ? 'disable' : 'enable', 'update', 'uninstall');
       break;
     case 'codex_marketplace':
+    case 'antigravity_plugin':
       out.push(p.enabled ? 'disable' : 'enable', 'uninstall');
       break;
     case 'skills_sh':
       if (!p.agents.includes('claude-code')) out.push('link_claude');
+      if (p.linkable?.includes('antigravity')) out.push('link_antigravity');
       out.push('update', 'uninstall');
       break;
     case 'local':
-      // A skill in .agents/skills that Claude Code cannot see yet.
+      // A skill in .agents/skills that Claude Code (or Antigravity, at home) cannot see yet.
       if (!p.agents.includes('claude-code') && /\.agents\/skills$/.test(p.sourceLocator)) out.push('link_claude');
+      if (p.linkable?.includes('antigravity')) out.push('link_antigravity');
       out.push('delete');
       break;
   }

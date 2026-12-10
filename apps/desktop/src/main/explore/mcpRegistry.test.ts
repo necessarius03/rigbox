@@ -13,6 +13,7 @@ import {
   entryLine,
   getMcpServer,
   mcpInstallPlan,
+  antigravityJson,
   rawArgsOf,
   searchMcpRegistry,
   suggestName,
@@ -197,5 +198,32 @@ describe('install plans', () => {
     expect((await runPlan({ ...plan, steps: plan.undo! }, env())).ok).toBe(true);
     expect(parseToml(fs.readFileSync(file, 'utf8'))).toEqual({});
     expect(() => mcpInstallPlan(req({ agent: 'codex', scope: 'project', project: 'a/b' }), item, e, ctx({ project: { key: 'a/b', name: 'b', path: home } }))).toThrow(/user only/);
+  });
+  it('adds an Antigravity server to an empty mcp_config.json, or a project\'s, and undo takes it out', async () => {
+    fs.mkdirSync(path.join(home, '.gemini', 'config'), { recursive: true });
+    const file = path.join(home, '.gemini', 'config', 'mcp_config.json');
+    fs.writeFileSync(file, ''); // Antigravity creates it empty
+    const { item, raw } = await getMcpServer('io.github.modelcontextprotocol/server-filesystem', 'latest', fakeFetch({ '/versions/': FILESYSTEM }));
+    const e = buildEntry(item.options[0]!, { 'arg:p0': 'C:/work' }, rawArgsOf(raw, 0));
+    const plan = mcpInstallPlan(req({ agent: 'antigravity' }), item, e, ctx());
+    expect((await runPlan(plan, env())).ok).toBe(true);
+    const entry = JSON.parse(fs.readFileSync(file, 'utf8')).mcpServers.files;
+    expect(entry.args.slice(-2)).toEqual(['@modelcontextprotocol/server-filesystem@2.4.2', 'C:/work']);
+    const r = scan({ home, deviceId: '01900000-0000-7000-8000-000000000000' });
+    expect(r.packages.find((p) => p.name === 'files')).toMatchObject({ sourceKind: 'antigravity_config', agents: ['antigravity'], enabled: true });
+    expect((await runPlan({ ...plan, steps: plan.undo! }, env())).ok).toBe(true);
+    expect(JSON.parse(fs.readFileSync(file, 'utf8'))).toEqual({ mcpServers: {} });
+
+    const proj = { key: 'a/b', name: 'b', path: path.join(home, 'b') };
+    const shared = mcpInstallPlan(req({ agent: 'antigravity', scope: 'project', project: 'a/b' }), item, e, ctx({ project: proj }));
+    expect(shared.steps.map(describeStep)).toEqual([`${path.join(proj.path, '.agents', 'mcp_config.json')}: add mcpServers.files`]);
+    expect(() => mcpInstallPlan(req({ agent: 'antigravity', scope: 'local', project: 'a/b' }), item, e, ctx({ project: proj }))).toThrow(/user or a project/);
+  });
+
+  it('writes the form Antigravity reads: serverUrl for a remote, cmd /c for npx on Windows, no SSE', () => {
+    expect(antigravityJson({ transport: 'http', url: 'https://x/mcp', headers: { Authorization: 'Bearer t' } })).toEqual({ serverUrl: 'https://x/mcp', headers: { Authorization: 'Bearer t' } });
+    expect(antigravityJson({ transport: 'stdio', command: 'npx', args: ['-y', 'a@1'] }, true)).toEqual({ command: 'cmd', args: ['/c', 'npx', '-y', 'a@1'] });
+    expect(antigravityJson({ transport: 'stdio', command: 'node', args: ['s.js'], env: { K: 'v' } }, true)).toEqual({ command: 'node', args: ['s.js'], env: { K: 'v' } });
+    expect(() => antigravityJson({ transport: 'sse', url: 'https://x' })).toThrow(/SSE/);
   });
 });

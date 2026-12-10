@@ -237,7 +237,7 @@ function registerIpc(): void {
 
   // Managing installed packages. The renderer names a package key or finding; main builds the plan.
   const actionReq = z.union([
-    z.object({ kind: z.enum(['enable', 'disable', 'update', 'uninstall', 'link_claude', 'delete', 'remove_mcp']), key: str }).strict(),
+    z.object({ kind: z.enum(['enable', 'disable', 'update', 'uninstall', 'link_claude', 'link_antigravity', 'delete', 'remove_mcp']), key: str }).strict(),
     z.object({ kind: z.literal('remove_broken_link'), fingerprint: str }).strict(),
   ]);
   ipcMain.handle('manage:preview', (_e, raw: unknown) => manager.preview(actionReq.parse(raw)));

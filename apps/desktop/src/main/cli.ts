@@ -3,10 +3,12 @@ import fs from 'node:fs';
 import path from 'node:path';
 
 export interface CliCommand {
-  bin: 'claude' | 'codex' | 'npx';
+  bin: 'claude' | 'codex' | 'npx' | 'agy';
   args: string[];
   /** Working folder: a project for project-scope commands. */
   cwd?: string;
+  /** The home folder the command acts on (HOME and USERPROFILE), when it is not the user's own: screenshots, tests. */
+  home?: string;
 }
 
 export interface CliResult {
@@ -37,6 +39,13 @@ export function resolveBin(bin: string, env: NodeJS.ProcessEnv = process.env): s
   return null;
 }
 
+/** Where an installer puts a CLI that may not be on the PATH Rigbox was started with. */
+export function knownBin(bin: string, env: NodeJS.ProcessEnv = process.env): string | null {
+  // The Antigravity installer adds %LOCALAPPDATA%\agy\bin to the user's PATH, which an app started before it misses.
+  const p = bin === 'agy' && process.platform === 'win32' && env.LOCALAPPDATA ? path.join(env.LOCALAPPDATA, 'agy', 'bin', 'agy.exe') : null;
+  return p && fs.existsSync(p) ? p : null;
+}
+
 /**
  * Terminal output as plain text: spinners redraw a line with "cursor to column 1", so only the
  * last frame of such a line is kept; other escape codes are dropped.
@@ -61,7 +70,7 @@ export function runCli(cmd: CliCommand, timeoutMs = 5 * 60_000): Promise<CliResu
   const line = commandLine(cmd);
   const bad = cmd.args.find((a) => !SAFE_ARG.test(a));
   if (bad) return Promise.resolve({ ok: false, command: line, output: `refused unsafe argument: ${bad}` });
-  const exe = resolveBin(cmd.bin);
+  const exe = resolveBin(cmd.bin) ?? knownBin(cmd.bin);
   if (!exe) return Promise.resolve({ ok: false, command: line, output: `${cmd.bin}: not found on PATH` });
   const isShim = /\.(cmd|bat)$/i.test(exe);
   const file = isShim ? process.env.ComSpec ?? 'cmd.exe' : exe;
@@ -77,7 +86,7 @@ export function runCli(cmd: CliCommand, timeoutMs = 5 * 60_000): Promise<CliResu
         windowsHide: true,
         windowsVerbatimArguments: isShim,
         maxBuffer: 4 * 1024 * 1024,
-        env: { ...process.env, NO_COLOR: '1' },
+        env: { ...process.env, NO_COLOR: '1', ...(cmd.home ? { HOME: cmd.home, USERPROFILE: cmd.home } : {}) },
       },
       (err, stdout, stderr) => {
         const output = cleanOutput(`${stdout}${stderr ? `\n${stderr}` : ''}`);

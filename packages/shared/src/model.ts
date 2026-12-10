@@ -76,6 +76,8 @@ export interface InstalledPackage {
   update?: UpdateSource;
   /** For kind 'mcp': how the agent starts or reaches the server. */
   mcp?: McpServerInfo;
+  /** Agents that would see this skill once a link to it is made in their own folder (skills in ~/.agents/skills). */
+  linkable?: Agent[];
 }
 
 /**
@@ -130,6 +132,8 @@ export interface ScanResult {
   roots: Record<string, string>;
   /** Projects that were scanned: the ones in Settings plus any an agent installed into. */
   projects: ProjectRef[];
+  /** Agents whose folders exist on this machine. */
+  installedAgents?: Agent[];
   /** Findings hidden by the user (only in what main sends to the window). */
   dismissedCount?: number;
 }

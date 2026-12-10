@@ -1,6 +1,8 @@
 import path from 'node:path';
 import type { ScanResult } from '@rigbox/shared';
-import { antigravityProjects, scanAntigravityPlugins } from './antigravity';
+import fs from 'node:fs';
+import type { Agent } from '@rigbox/shared';
+import { antigravityInstalled, antigravityProjects, scanAntigravityPlugins } from './antigravity';
 import { scanClaudePlugins } from './claudePlugins';
 import { scanCodexPlugins } from './codexPlugins';
 import { Problems } from './fsutil';
@@ -49,5 +51,10 @@ export function scan({ home, deviceId, projects: projectDirs = [], now = new Dat
     problems: problems.list,
   });
 
-  return { scannedAt: now.toISOString(), deviceId, packages, findings, roots, projects };
+  const installedAgents: Agent[] = [
+    ...(fs.existsSync(roots.claude!) ? (['claude-code'] as const) : []),
+    ...(fs.existsSync(roots.codex!) ? (['codex'] as const) : []),
+    ...(antigravityInstalled(home) ? (['antigravity'] as const) : []),
+  ];
+  return { scannedAt: now.toISOString(), deviceId, packages, findings, roots, projects, installedAgents };
 }
