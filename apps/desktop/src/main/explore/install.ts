@@ -12,6 +12,7 @@ const PROJECT_KEY = z.string().min(1).max(300);
 export const installRequestSchema = z.discriminatedUnion('source', [
   z.object({ source: z.literal('claude'), name: z.string().regex(NAME), market: z.string().regex(NAME), project: PROJECT_KEY.optional() }),
   z.object({ source: z.literal('codex'), name: z.string().regex(NAME), market: z.string().regex(NAME) }),
+  z.object({ source: z.literal('antigravity'), name: z.string().regex(NAME), market: z.string().regex(NAME) }),
   z.object({
     source: z.literal('skills_sh'),
     repo: z.string().regex(REPO_RE),
@@ -25,7 +26,7 @@ export const installRequestSchema = z.discriminatedUnion('source', [
  * The exact commands an install runs, and the ones that take it back out. `project` is the
  * project the user picked, resolved by main from the scan (the renderer only names its key).
  */
-export function installPlan(req: InstallRequest, project: ProjectRef | null): Plan {
+export function installPlan(req: InstallRequest, project: ProjectRef | null, home?: string): Plan {
   const cwd = project?.path;
   const cli = (bin: CliCommand['bin'], args: string[]): Plan['steps'][number] => ({ type: 'cli', cmd: { bin, args, ...(cwd ? { cwd } : {}) } });
   switch (req.source) {
@@ -47,6 +48,11 @@ export function installPlan(req: InstallRequest, project: ProjectRef | null): Pl
         steps: [{ type: 'cli', cmd: { bin: 'codex', args: ['plugin', 'add', id] } }],
         undo: [{ type: 'cli', cmd: { bin: 'codex', args: ['plugin', 'remove', id] } }],
       };
+    }
+    case 'antigravity': {
+      // Downloads the plugin's archive into ~/.gemini/config/plugins: needs a signed-in agy. Uninstall takes the folder name.
+      const agy = (...args: string[]): Plan['steps'][number] => ({ type: 'cli', cmd: { bin: 'agy', args: ['plugin', ...args], ...(home ? { home } : {}) } });
+      return { kind: 'install', name: req.name, steps: [agy('install', `${req.name}@${req.market}`)], undo: [agy('uninstall', req.name)] };
     }
     case 'skills_sh': {
       const g = project ? [] : ['-g'];

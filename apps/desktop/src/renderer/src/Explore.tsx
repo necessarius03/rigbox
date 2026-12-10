@@ -7,7 +7,7 @@ import { installedMatch, McpDetail, McpInstall, McpList } from './McpExplore';
 
 /** The marketplaces and skills.sh, then MCP servers from the official registry. */
 type Tab = CatalogSource | 'mcp';
-const TABS: Tab[] = ['claude', 'codex', 'skills_sh', 'mcp'];
+const TABS: Tab[] = ['claude', 'codex', 'antigravity', 'skills_sh', 'mcp'];
 const SUGGESTIONS = ['pdf', 'react', 'testing', 'design', 'security', 'git'];
 
 const fold = (s: string) => s.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
@@ -30,7 +30,9 @@ export function Explore({ library, onUndo, onOpenInLibrary }: Props) {
   const [mcpSelected, setMcpSelected] = useState<McpCatalogItem | null>(null);
   const [mcpInstalling, setMcpInstalling] = useState<McpCatalogItem | null>(null);
   const [query, setQuery] = useState('');
-  const [catalogs, setCatalogs] = useState<Partial<Record<'claude' | 'codex', CatalogItem[]>>>({});
+  const [catalogs, setCatalogs] = useState<Partial<Record<'claude' | 'codex' | 'antigravity', CatalogItem[]>>>({});
+  // Antigravity's Marketplace only on a machine where it is installed.
+  const tabs = TABS.filter((s) => s !== 'antigravity' || library?.installedAgents?.includes('antigravity'));
   const [shItems, setShItems] = useState<CatalogItem[]>([]);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -96,6 +98,7 @@ export function Explore({ library, onUndo, onOpenInLibrary }: Props) {
   const counts: Record<Tab, number | null> = {
     claude: catalogs.claude?.length ?? null,
     codex: catalogs.codex?.length ?? null,
+    antigravity: catalogs.antigravity?.length ?? null,
     skills_sh: null,
     mcp: null,
   };
@@ -127,8 +130,8 @@ export function Explore({ library, onUndo, onOpenInLibrary }: Props) {
       </header>
 
       <div className="segmented" role="tablist" aria-label={t('explore.title')}>
-        {TABS.map((s) => (
-          <button key={s} type="button" role="tab" aria-selected={tab === s} onClick={() => { setTab(s); setSelectedId(null); }}>
+        {tabs.map((s) => (
+          <button key={s} type="button" role="tab" data-tab={s} aria-selected={tab === s} onClick={() => { setTab(s); setSelectedId(null); }}>
             {t(`explore.tabs.${s}`)}
             {counts[s] !== null && <span className="count">{counts[s]}</span>}
           </button>
@@ -254,7 +257,7 @@ function Preview({
         </div>
         {description ? <p>{description}</p> : !preview && !error && <div className="skeleton" style={{ width: '80%' }} />}
 
-        {preview && preview.note !== 'remote_source' && (
+        {preview && preview.note !== 'remote_source' && preview.note !== 'remote_archive' && (
           <div className="risk-line">
             <span className={`risk small ${preview.risk}`}>{t(`review.risk.${preview.risk}`)}</span>
             <span>{riskNote}</span>

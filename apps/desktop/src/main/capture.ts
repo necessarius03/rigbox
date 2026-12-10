@@ -146,7 +146,7 @@ export async function runCapture(win: BrowserWindow, outDir: string, scenario?: 
   await click('.segmented button', 1); // codex
   await wait(600);
   await shot('explore-codex');
-  await click('.segmented button', 2); // skills.sh
+  await click('[data-tab="skills_sh"]'); // skills.sh
   await shot('explore-sh-empty');
   await click('.chip', 0);
   await wait(2500);
@@ -156,10 +156,10 @@ export async function runCapture(win: BrowserWindow, outDir: string, scenario?: 
   await shot('explore-install-review');
   await click('.review-foot .btn:not(.primary)');
   await click('.segmented button', 0);
-  await click('.segmented button', 3); // "needs a look"
+  await click('[data-tab="attention"]'); // "needs a look"
   await shot('library-attention');
   await click('.rail-item', 0); // library
-  await click('.segmented button', 3); // "needs a look"
+  await click('[data-tab="attention"]'); // "needs a look"
   await js(`[...document.querySelectorAll('.row')].find((r) => r.textContent?.includes('aa-tiny'))?.click()`);
   await shot('library-attention-detail');
   await click('.segmented button', 0);
@@ -261,7 +261,7 @@ async function reviewScenario(
   await shot('r5b-remote');
   await click('.review-foot .btn:not(.primary)');
   // A live skills.sh skill.
-  await click('.segmented button', 2);
+  await click('[data-tab="skills_sh"]');
   await js(`(() => { const i = document.querySelector('.search input'); const set = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set; set.call(i, 'pdf'); i.dispatchEvent(new Event('input', { bubbles: true })); })()`);
   await wait(3000);
   await click('.detail .btn.primary');
@@ -344,7 +344,7 @@ async function readmeScenario(
   await js(`window.api.setSettings({ theme: 'dark' })`);
   win.webContents.reload();
   await wait(2500);
-  await click('.segmented button', 3); // Needs a look
+  await click('[data-tab="attention"]'); // Needs a look
   await pick('.row', 'xlsx');
   await shot('library-dark');
   app.quit();
@@ -657,7 +657,7 @@ async function antigravityScenario(shot: (n: string) => Promise<void>, js: Js, c
   const pick = (name: string) => js(`[...document.querySelectorAll('.row')].find((r) => r.querySelector('b')?.textContent?.trim() === ${JSON.stringify(name)} || r.textContent?.startsWith(${JSON.stringify(name)}))?.click()`);
   await wait(1500);
   await shot('agy-all');
-  await js(`[...document.querySelectorAll('.segmented button')].find((b) => b.textContent?.includes('Antigravity'))?.click()`);
+  await click('[data-tab="antigravity"]');
   for (const name of ['pdf', 'chrome-devtools-plugin', 'agy-customizations', 'firebase']) {
     await pick(name);
     await wait(300);
@@ -676,6 +676,22 @@ async function antigravityScenario(shot: (n: string) => Promise<void>, js: Js, c
   await click('.detail .icon-btn');
   await shot('agy-link-menu');
   await js(`document.body.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))`);
+  // Explore: Antigravity's Marketplace, a plugin with a downloaded copy, and its install review (never installed).
+  await click('.rail-item', 1);
+  await wait(800);
+  await click('[data-tab="antigravity"]');
+  await wait(800);
+  await shot('agy-explore');
+  await js(`[...document.querySelectorAll('.ex-row')].find((r) => r.textContent?.includes('Chemistry'))?.click()`);
+  await wait(600);
+  await shot('agy-explore-chemistry');
+  await click('.detail .btn.primary');
+  await wait(1200);
+  await shot('agy-explore-review');
+  await click('.review-foot .btn:not(.primary)');
+  await js(`[...document.querySelectorAll('.ex-row')].find((r) => r.textContent?.includes('Stripe'))?.click()`);
+  await wait(600);
+  await shot('agy-explore-stripe');
   await click('.rail-settings');
   await wait(500);
   await js(`[...document.querySelectorAll('button')].find((b) => b.textContent?.trim().startsWith('Agent'))?.click()`);
@@ -740,7 +756,7 @@ async function exploreScenario(shot: (n: string) => Promise<void>, js: Js, click
   await click('.segmented button', 1);
   await wait(800);
   await shot('ex-codex');
-  await click('.segmented button', 2);
+  await click('[data-tab="skills_sh"]');
   await wait(500);
   await shot('ex-sh-empty');
   await search('pdf');
@@ -762,7 +778,7 @@ async function exploreScenario(shot: (n: string) => Promise<void>, js: Js, click
   // MCP servers from the registry: the hint, a search, a detail, the install dialog (never installs).
   await js(`document.querySelector('.review-head .icon-btn')?.click()`);
   await wait(300);
-  await click('.segmented button', 3);
+  await click('[data-tab="mcp"]');
   await wait(300);
   await shot('ex-mcp-empty');
   await search('filesystem');
@@ -954,7 +970,7 @@ async function demoScenario(win: BrowserWindow, outDir: string, js: Js, wait: (m
   await go(nth('.review-foot .btn:not(.primary)'));
   // MCP servers from the official registry: a search, the install form (closed, never installed).
   say('Install MCP servers from the official registry');
-  await go(nth('.segmented button', 3), { after: 500 });
+  await go(nth('[data-tab="mcp"]', 0), { after: 500 });
   await go(byText('.chips .chip', 'filesystem'), { after: 4500 });
   await hold(1600);
   await go(byText('.ex-row', 'filesystem'), { after: 400 });

@@ -168,7 +168,7 @@ export function Library({ library, error, scope, focus, busy, onScope, onAction,
       <div className="filters">
         <div className="segmented" role="tablist" aria-label={t('library.title')}>
           {FILTERS.filter(shown).map((f) => (
-            <button key={f} type="button" role="tab" aria-selected={filter === f} onClick={() => setFilter(f)}>
+            <button key={f} type="button" role="tab" data-tab={f} aria-selected={filter === f} onClick={() => setFilter(f)}>
               {f === 'attention' && counts.attention > 0 && <i className="dot" aria-hidden />}
               {t(`library.filters.${f}`)}
               <span className="count">{counts[f]}</span>

@@ -1,7 +1,7 @@
 import type { Agent } from './model';
 
 /** Where Explore finds things to install. */
-export type CatalogSource = 'claude' | 'codex' | 'skills_sh';
+export type CatalogSource = 'claude' | 'codex' | 'antigravity' | 'skills_sh';
 
 export interface CatalogComponents {
   skills: string[];
@@ -13,7 +13,7 @@ export interface CatalogComponents {
 
 /** One installable thing in a marketplace or on skills.sh. */
 export interface CatalogItem {
-  /** `claude:<name>@<market>`, `codex:<name>@<market>` or `skills_sh:<owner/repo>/<skill>`. */
+  /** `claude:<name>@<market>`, `codex:<name>@<market>`, `antigravity:<name>@<market>` or `skills_sh:<owner/repo>/<skill>`. */
   id: string;
   source: CatalogSource;
   name: string;
@@ -80,10 +80,11 @@ export interface CatalogPreview {
   note: string | null;
 }
 
-/** `project` is a project key from the scan; omitted means the user scope. Codex has no project scope. */
+/** `project` is a project key from the scan; omitted means the user scope. Codex and Antigravity have no project scope. */
 export type InstallRequest =
   | { source: 'claude'; name: string; market: string; project?: string }
   | { source: 'codex'; name: string; market: string }
+  | { source: 'antigravity'; name: string; market: string }
   | { source: 'skills_sh'; repo: string; skill: string; agents: Agent[]; project?: string };
 
 /** How a file differs between the installed version and the one an update would bring. */
