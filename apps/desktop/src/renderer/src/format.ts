@@ -1,14 +1,45 @@
 import type { TFunction } from 'i18next';
-import { AGENT_LABEL, type Agent, type Finding, type InstalledPackage } from '@rigbox/shared';
+import { AGENT_LABEL, AGENTS, linkActionAgent, type Agent, type Finding, type InstalledPackage } from '@rigbox/shared';
 import claudeIcon from './assets/claude.svg';
 import codexIcon from './assets/codex.svg';
 import antigravityIcon from './assets/antigravity.svg';
 
-export const AGENT_ICON: Record<Agent, { src: string; ink: boolean; label: string }> = {
-  'claude-code': { src: claudeIcon, ink: false, label: AGENT_LABEL['claude-code'] },
-  codex: { src: codexIcon, ink: true, label: AGENT_LABEL.codex },
-  antigravity: { src: antigravityIcon, ink: false, label: AGENT_LABEL.antigravity },
+/** A lettered tile, for agents without an icon of their own in the app yet. */
+function monogram(letters: string, hue: number): string {
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32"><rect width="32" height="32" rx="8" fill="hsl(${hue} 55% 42%)"/><text x="16" y="21.5" text-anchor="middle" font-family="system-ui,sans-serif" font-size="15" font-weight="700" fill="#fff">${letters}</text></svg>`;
+  return `data:image/svg+xml,${encodeURIComponent(svg)}`;
+}
+
+const OWN_ICON: Partial<Record<Agent, { src: string; ink: boolean }>> = {
+  'claude-code': { src: claudeIcon, ink: false },
+  codex: { src: codexIcon, ink: true },
+  antigravity: { src: antigravityIcon, ink: false },
 };
+
+/** Two letters each, so no two agents look alike. */
+const LETTERS: Partial<Record<Agent, string>> = {
+  cursor: 'Cu',
+  'github-copilot': 'Co',
+  'gemini-cli': 'Ge',
+  junie: 'Ju',
+  kiro: 'Ki',
+  opencode: 'Oc',
+  cline: 'Cl',
+  amp: 'Am',
+  goose: 'Go',
+  windsurf: 'Ws',
+};
+
+export const AGENT_ICON = Object.fromEntries(
+  AGENTS.map((a, i) => [a, { ...(OWN_ICON[a] ?? { src: monogram(LETTERS[a] ?? AGENT_LABEL[a].slice(0, 2), (i * 47) % 360), ink: false }), label: AGENT_LABEL[a] }]),
+) as Record<Agent, { src: string; ink: boolean; label: string }>;
+
+/** An action's button label, or with `done` its toast. Link actions share one text, named for the agent. */
+export function actionText(t: TFunction, kind: string, name?: string, done = false): string {
+  const agent = linkActionAgent(kind);
+  if (agent) return t(done ? 'action.done.link_agent' : 'action.link_agent', { agent: AGENT_LABEL[agent], name });
+  return t(done ? `action.done.${kind}` : `action.${kind}`, { name });
+}
 
 export function sourceLabel(t: TFunction, p: InstalledPackage): string {
   return t(`source.${p.sourceKind}`, { loc: p.sourceLocator });

@@ -1,6 +1,6 @@
 import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import type { ActionResult, Agent, CatalogItem, CatalogPreview, FileContent, InstallRequest, ProjectRef, ScanHit } from '@rigbox/shared';
+import { AGENT_PROFILES, AGENTS, type ActionResult, type Agent, type CatalogItem, type CatalogPreview, type FileContent, type InstallRequest, type ProjectRef, type ScanHit } from '@rigbox/shared';
 import { AGENT_ICON } from './format';
 import githubIcon from './assets/github.svg';
 import { CloseIcon, FolderIcon } from './Icons';
@@ -64,7 +64,8 @@ export function InstallReview({ item, projects, installedAgents, onClose, onUndo
   const [file, setFile] = useState<string | null>(null);
   const [focusLine, setFocusLine] = useState<number | null>(null);
   // skills.sh puts a skill where each agent reads it: for Antigravity, a link in ~/.gemini/config/skills.
-  const choices: Agent[] = installedAgents?.includes('antigravity') ? ['claude-code', 'codex', 'antigravity'] : ['claude-code', 'codex'];
+  // Claude Code and Codex always; any other agent once it is on this machine.
+  const choices: Agent[] = AGENTS.filter((a) => AGENT_PROFILES[a].alwaysScanned || installedAgents?.includes(a));
   const [agents, setAgents] = useState<Agent[]>(choices);
   const [project, setProject] = useState('');
   const [ack, setAck] = useState(false);

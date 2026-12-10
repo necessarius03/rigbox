@@ -1,8 +1,8 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
-import { AGENTS, type Agent, type HistoryEntry, type ScanResult, type StudioEngine } from '@rigbox/shared';
+import { AGENT_LABEL, AGENT_PROFILES, AGENTS, type Agent, type HistoryEntry, type ScanResult, type StudioEngine } from '@rigbox/shared';
 import type { AppSettings, AppUpdateState, DeviceView, ProjectsChange, UpdateStatus } from '../../preload/api';
-import { AGENT_ICON } from './format';
+import { actionText, AGENT_ICON } from './format';
 import { CloseIcon, FolderIcon } from './Icons';
 import { inScope } from './Library';
 import githubIcon from './assets/github.svg';
@@ -86,7 +86,7 @@ export function Settings({ settings, appUpdate, library, busy, onChange, onLibra
         <img src={icon.src} alt="" className={icon.ink ? 'ink' : ''} />
         <div className="label">
           <span>{icon.label}</span>
-          {count > 0 && root ? (
+          {root && (count > 0 || library?.installedAgents?.includes(agent)) ? (
             <>
               <span className="hint">{t('settings.agentCount', { count })}</span>
               <span className="hint mono"><PathText path={root} /></span>
@@ -99,6 +99,8 @@ export function Settings({ settings, appUpdate, library, busy, onChange, onLibra
     );
   };
 
+  // Agents that are not on this machine and have nothing: one line, not a row each.
+  const absent = AGENTS.filter((a) => !AGENT_PROFILES[a].alwaysScanned && !library?.installedAgents?.includes(a) && !library?.packages.some((p) => p.agents.includes(a)));
   const projects = library?.projects ?? [];
   const available = library?.findings.filter((f) => f.kind === 'outdated').length ?? 0;
   const fmt = new Intl.DateTimeFormat(i18n.language, { dateStyle: 'short', timeStyle: 'short' });
@@ -227,7 +229,15 @@ export function Settings({ settings, appUpdate, library, busy, onChange, onLibra
     agents: (
           <>
             <div className="card">
-              {AGENTS.map((a) => agentRow(a, library?.roots[a]))}
+              {AGENTS.filter((a) => !absent.includes(a)).map((a) => agentRow(a, library?.roots[a]))}
+              {absent.length > 0 && (
+                <div className="set-row">
+                  <div className="label">
+                    <span>{t('settings.agentsAbsent')}</span>
+                    <span className="hint">{absent.map((a) => AGENT_LABEL[a]).join(', ')}</span>
+                  </div>
+                </div>
+              )}
               {soon('agents')}
             </div>
             {sub('settings.accounts')}
@@ -365,7 +375,7 @@ export function Settings({ settings, appUpdate, library, busy, onChange, onLibra
                 <div className="hist-row" key={h.id} title={h.command ?? ''}>
                   <time dateTime={h.at}>{fmt.format(new Date(h.at))}</time>
                   <span className="what">
-                    {t(`action.done.${h.kind}`, { name: h.name })}
+                    {actionText(t, h.kind, h.name, true)}
                   </span>
                   {!h.ok && <span className="pill fail-tag">{t('settings.failedTag')}</span>}
                   {h.undoable && (

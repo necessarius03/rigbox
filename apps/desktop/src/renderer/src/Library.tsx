@@ -1,8 +1,8 @@
 import { useEffect, useId, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
-import { actionsFor, AGENTS, DESTRUCTIVE, type ActionKind, type Agent, type Finding, type InstalledPackage, type ScanResult } from '@rigbox/shared';
+import { actionsFor, AGENT_LABEL, AGENT_PROFILES, AGENTS, DESTRUCTIVE, type ActionKind, type Agent, type Finding, type InstalledPackage, type ScanResult } from '@rigbox/shared';
 import type { RunAction } from './Actions';
-import { AGENT_ICON, bySeverity, findingShort, findingText, mcpLine, sourceLabel, statusOf, worstByPackage } from './format';
+import { actionText, AGENT_ICON, bySeverity, findingShort, findingText, mcpLine, sourceLabel, statusOf, worstByPackage } from './format';
 import { MoreIcon, PenIcon, SearchIcon } from './Icons';
 import type { Focus } from './Notifications';
 import { Select } from './Select';
@@ -15,6 +15,8 @@ export type Scope = string;
 
 const sevRank = (s?: Finding['severity']) => (s === 'high' ? 0 : s === 'warn' ? 1 : s === 'info' ? 2 : 3);
 const FILTERS: Filter[] = ['all', ...AGENTS, 'mcp', 'attention', 'updates'];
+const AGENT_ICONS_SHOWN = 3;
+const isAgent = (f: Filter): f is Agent => (AGENTS as readonly string[]).includes(f);
 
 interface Props {
   library: ScanResult | null;
@@ -120,8 +122,8 @@ export function Library({ library, error, scope, focus, busy, onScope, onAction,
   );
 
   // The updates tab goes away once everything is up to date; the MCP tab is there only when there are
-  // servers. Antigravity's tab only when it has something: most people do not use it.
-  const shown = (f: Filter) => (f !== 'updates' && f !== 'mcp' && f !== 'antigravity') || counts[f] > 0;
+  // servers. An agent's tab only when it has something, except Claude Code's and Codex's.
+  const shown = (f: Filter) => (f !== 'updates' && f !== 'mcp' && !(isAgent(f) && !AGENT_PROFILES[f].alwaysScanned)) || counts[f] > 0;
   useEffect(() => {
     if (!shown(filter)) setFilter('all');
   });
@@ -170,7 +172,7 @@ export function Library({ library, error, scope, focus, busy, onScope, onAction,
           {FILTERS.filter(shown).map((f) => (
             <button key={f} type="button" role="tab" data-tab={f} aria-selected={filter === f} onClick={() => setFilter(f)}>
               {f === 'attention' && counts.attention > 0 && <i className="dot" aria-hidden />}
-              {t(`library.filters.${f}`)}
+              {isAgent(f) ? AGENT_LABEL[f] : t(`library.filters.${f}`)}
               <span className="count">{counts[f]}</span>
             </button>
           ))}
@@ -277,10 +279,12 @@ function Row({ p, severity, outdated, selected, showProject, onPick }: RowProps)
       </span>
       <span className="src">{sourceLabel(t, p)}</span>
       <span className="ver mono">{p.version ?? (p.commit ? p.commit.slice(0, 7) : '—')}</span>
-      <span className="agents">
-        {p.agents.map((a) => (
+      <span className="agents" title={p.agents.length > AGENT_ICONS_SHOWN ? p.agents.map((a) => AGENT_ICON[a].label).join(', ') : undefined}>
+        {/* The column fits three icons; the rest are counted, and named in the detail panel. */}
+        {p.agents.slice(0, p.agents.length > AGENT_ICONS_SHOWN ? AGENT_ICONS_SHOWN - 1 : AGENT_ICONS_SHOWN).map((a) => (
           <img key={a} src={AGENT_ICON[a].src} alt={AGENT_ICON[a].label} title={AGENT_ICON[a].label} className={AGENT_ICON[a].ink ? 'ink' : ''} />
         ))}
+        {p.agents.length > AGENT_ICONS_SHOWN && <span className="more">+{p.agents.length - AGENT_ICONS_SHOWN + 1}</span>}
       </span>
       <span className={`pill ${status === 'readOnly' ? 'ro' : status}`} title={p.kind === 'mcp' && status === 'pending' ? t('mcp.pendingHint') : undefined}>{t(`status.${status}`)}</span>
     </button>
@@ -362,7 +366,7 @@ function Detail({ p, all, findings, busy, onAction, onDismiss, onSelect, onUpdat
             className="switch"
             aria-checked={toggle === 'disable'}
             aria-label={t('detail.toggle')}
-            title={t(`action.${toggle}`)}
+            title={actionText(t, toggle)}
             disabled={busy}
             onClick={() => act(toggle)}
           >
@@ -393,14 +397,14 @@ function Detail({ p, all, findings, busy, onAction, onDismiss, onSelect, onUpdat
             >
               {others.map((a) => (
                 <button key={a} type="button" role="menuitem" className={a === 'update' && canUpdate ? 'has-news' : undefined} disabled={busy} onClick={() => act(a)}>
-                  {t(`action.${a}`)}
+                  {actionText(t, a)}
                   {a === 'update' && canUpdate && <i className="dot" aria-label={t('detail.updateReady')} />}
                 </button>
               ))}
               <button type="button" role="menuitem" onClick={() => { setMenu(false); open(); }}>{t(isMcp ? 'detail.showFile' : 'detail.openFolder')}</button>
               {removals.length > 0 && <hr />}
               {removals.map((a) => (
-                <button key={a} type="button" role="menuitem" className="danger" disabled={busy} onClick={() => act(a)}>{t(`action.${a}`)}</button>
+                <button key={a} type="button" role="menuitem" className="danger" disabled={busy} onClick={() => act(a)}>{actionText(t, a)}</button>
               ))}
             </div>
           )}
