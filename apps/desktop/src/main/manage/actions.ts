@@ -13,6 +13,7 @@ import {
 import { commandLine, runCli, type CliCommand } from '../cli';
 import { REPO_RE } from '../explore/skillsSh';
 import { removeCodexServer, restoreCodexServer, setCodexEnabled, setCodexPluginEnabled } from './codexToml';
+import { applyEdits, modify, parse as parseJsonc, printParseErrorCode, type ParseError } from 'jsonc-parser';
 
 // Every change the app makes is a plan of small steps, with the steps that reverse it.
 // Plans are built only from what the scan found; the renderer names a package key, never a path.
@@ -114,7 +115,8 @@ function claudeEntryPath(p: InstalledPackage): string[] {
 
 function planMcp(p: InstalledPackage, kind: ActionKind, ctx: PlanContext, plan: (steps: Step[], undo: Step[] | null) => Plan): Plan {
   const keep = path.join(ctx.trashDir, uuidv7(), `mcp-${p.name}${p.sourceKind === 'codex_config' ? '.toml' : '.json'}`);
-  if (p.sourceKind === 'antigravity_config') {
+  // Antigravity's and the other agents' JSON files: `mcpServers.<name>`, turned off with `disabled`.
+  if (p.sourceKind === 'antigravity_config' || p.sourceKind === 'agent_config') {
     const file = p.installPath;
     const at = ['mcpServers'];
     if (kind === 'enable' || kind === 'disable') {
@@ -290,7 +292,7 @@ export async function runStep(s: Step, env: StepEnv): Promise<string> {
       editFile(s.file, env, (t) => restoreCodexServer(t, s.id, fs.readFileSync(s.from, 'utf8')));
       return describeStep(s);
     case 'json_keep': {
-      const entry = walk(JSON.parse(fs.readFileSync(s.file, 'utf8')), s.at)?.[s.name];
+      const entry = walk(parseJson(fs.readFileSync(s.file, 'utf8'), s.file), s.at)?.[s.name];
       if (!entry || typeof entry !== 'object') throw new Error(`${s.name} is not in ${s.file}; rescan`);
       writeKeep(s.to, JSON.stringify(entry, null, 2));
       return describeStep(s);
@@ -303,23 +305,16 @@ export async function runStep(s: Step, env: StepEnv): Promise<string> {
       return describeStep(s);
     case 'json_delete':
       editFile(s.file, env, (text) => {
-        const json = JSON.parse(text);
-        const obj = walk(json, s.at);
+        const obj = walk(parseJson(text, s.file), s.at);
         if (!obj || !(s.name in obj)) throw new Error(`${s.name} is not in ${s.file}`);
-        delete obj[s.name];
-        return `${JSON.stringify(json, null, 2)}
-`;
+        return setJson(text, [...s.at, s.name], undefined);
       });
       return describeStep(s);
     case 'json_disabled':
       editFile(s.file, env, (text) => {
-        const json = JSON.parse(text);
-        const entry = walk(json, s.at)?.[s.name] as Record<string, unknown> | undefined;
+        const entry = walk(parseJson(text, s.file), s.at)?.[s.name];
         if (!entry || typeof entry !== 'object') throw new Error(`${s.name} is not in ${s.file}; rescan`);
-        if (s.disabled) entry.disabled = true;
-        else delete entry.disabled;
-        return `${JSON.stringify(json, null, 2)}
-`;
+        return setJson(text, [...s.at, s.name, 'disabled'], s.disabled ? true : undefined);
       });
       return describeStep(s);
     case 'toml_add': {
@@ -365,17 +360,34 @@ function isLink(p: string): boolean {
 /** Adds `name` under `at` in a JSON config file, never over an entry already there. A missing file is written new. */
 function putJson(file: string, at: string[], name: string, entry: unknown, env: StepEnv): void {
   const write = (text: string) => {
-    const json = text.trim() ? JSON.parse(text) : {};
-    let obj = json;
-    for (const k of at) obj = obj[k] && typeof obj[k] === 'object' ? obj[k] : (obj[k] = {});
-    if (obj[name]) throw new Error(`${name} is already in ${file}`);
-    obj[name] = entry;
-    return `${JSON.stringify(json, null, 2)}
-`;
+    // An empty file is a fresh one: Antigravity creates mcp_config.json with nothing in it.
+    const base = text.trim() ? text : '{}\n';
+    if (walk(parseJson(base, file), at)?.[name]) throw new Error(`${name} is already in ${file}`);
+    return setJson(base, [...at, name], entry);
   };
-  // A project's .mcp.json that held only this server is gone after a removal, or never existed.
+  // A project's .mcp.json that held only this server is gone after a removal, or never existed;
+  // an agent's file may not exist before its first server.
   if (fs.existsSync(file)) editFile(file, env, write);
-  else fs.writeFileSync(file, write(''));
+  else {
+    fs.mkdirSync(path.dirname(file), { recursive: true });
+    fs.writeFileSync(file, write(''));
+  }
+}
+
+/** Parses JSON that may have comments, refusing a file that does not parse rather than overwriting it. */
+function parseJson(text: string, file: string): unknown {
+  const errors: ParseError[] = [];
+  const value = parseJsonc(text, errors, { allowTrailingComma: true });
+  if (errors.length) throw new Error(`${file} is not valid JSON (${printParseErrorCode(errors[0]!.error)}); not changed`);
+  return value;
+}
+
+/** Sets (or with undefined removes) one value, keeping the rest of the text as it was: comments, order, indentation. */
+function setJson(text: string, at: (string | number)[], value: unknown): string {
+  const eol = text.includes('\r\n') ? '\r\n' : '\n';
+  const indent = /\n(\t| +)\S/.exec(text)?.[1] ?? '  ';
+  const out = applyEdits(text, modify(text, at, value, { formattingOptions: { insertSpaces: indent !== '\t', tabSize: indent === '\t' ? 1 : indent.length, eol } }));
+  return out.endsWith(eol) ? out : out + eol;
 }
 
 function hasCodexServer(text: string, id: string): boolean {

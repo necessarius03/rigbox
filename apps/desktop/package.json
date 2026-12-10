@@ -41,5 +41,8 @@
   },
   "description": "Manage the skills and plugins of Claude Code and Codex.",
   "author": "Hieu Nguyen Trung",
-  "homepage": "https://github.com/necessarius03/rigbox"
+  "homepage": "https://github.com/necessarius03/rigbox",
+  "dependencies": {
+    "jsonc-parser": "^3.3.1"
+  }
 }

@@ -1,9 +1,10 @@
 import fs from 'node:fs';
 import path from 'node:path';
-import { inProject, packageKey, type Agent, type InstallScope, type InstalledPackage, type McpServerInfo, type ProjectRef, type SourceKind } from '@rigbox/shared';
+import { AGENT_PROFILES, MCP_FILE_AGENTS, inProject, packageKey, type Agent, type InstallScope, type InstalledPackage, type McpServerInfo, type ProjectRef, type SourceKind } from '@rigbox/shared';
 import { Problems, readJson } from './fsutil';
 import { readCodexConfig } from './codexPlugins';
 import { antigravityConfigDir, antigravityInstalled, readJsonOrEmpty } from './antigravity';
+import { agentInstalled, mcpUserFiles } from './agents';
 
 // MCP servers, as the agents' own config files declare them. The scan only reads; removing one
 // and turning a Codex server on or off are plans in manage/actions.ts.
@@ -13,6 +14,8 @@ import { antigravityConfigDir, antigravityInstalled, readJsonOrEmpty } from './a
 // Codex: ~/.codex/config.toml `[mcp_servers.<name>]`, and a project's .codex/config.toml.
 // Antigravity: ~/.gemini/config/mcp_config.json and a project's .agents/mcp_config.json, both
 // `{ mcpServers: { <name>: { command | serverUrl, disabled } } }`.
+// Other agents with a JSON file of the same shape (Cursor, Copilot CLI, Junie, Kiro, Cline,
+// Windsurf): the files in their profile's McpFileSpec, read only once the agent is installed.
 
 interface ClaudeServer {
   type?: string;
@@ -37,6 +40,17 @@ interface AntigravityServer {
   env?: Record<string, unknown>;
   serverUrl?: string;
   url?: string;
+  headers?: Record<string, unknown>;
+  disabled?: boolean;
+}
+
+interface AgentServer {
+  type?: string;
+  command?: string;
+  args?: unknown;
+  env?: Record<string, unknown>;
+  url?: string;
+  serverUrl?: string;
   headers?: Record<string, unknown>;
   disabled?: boolean;
 }
@@ -93,7 +107,9 @@ const keysOf = (v: unknown): string[] => (v && typeof v === 'object' ? Object.ke
 
 function info(s: ClaudeServer | CodexServer, type?: string): McpServerInfo {
   const url = typeof s.url === 'string' && s.url ? maskUrl(s.url) : null;
-  const transport = type === 'sse' ? 'sse' : type === 'http' || (url && !s.command) ? 'http' : 'stdio';
+  // Agents name the remote transports differently: http, streamableHttp, streamable-http.
+  const http = !!type && /^(http|streamable[-_]?http)$/i.test(type);
+  const transport = type === 'sse' ? 'sse' : http || (url && !s.command) ? 'http' : 'stdio';
   return {
     transport,
     command: transport === 'stdio' && typeof s.command === 'string' ? s.command : null,
@@ -201,6 +217,22 @@ export function scanMcpServers(home: string, problems: Problems, projects: Proje
   if (antigravityInstalled(home)) {
     antigravity(path.join(antigravityConfigDir(home), 'mcp_config.json'), '~/.gemini/config/mcp_config.json', 'user', null);
     for (const p of projects) antigravity(path.join(p.path, '.agents', 'mcp_config.json'), '.agents/mcp_config.json', 'project', p);
+  }
+
+  // Agents with a JSON file of their own.
+  for (const agent of MCP_FILE_AGENTS) {
+    if (!agentInstalled(home, agent)) continue;
+    const spec = AGENT_PROFILES[agent].mcp!;
+    const read = (file: string, locator: string, scope: InstallScope, project: ProjectRef | null) => {
+      const json = readJsonOrEmpty<{ mcpServers?: unknown }>(file, problems);
+      for (const [name, s] of entries<AgentServer>(json?.mcpServers)) {
+        const url = s[spec.urlField] ?? s.url;
+        const type = s.type ?? (url ? spec.untypedRemote : undefined);
+        out.push({ name, server: info({ ...s, url }, type), sourceKind: 'agent_config', locator, file, agent, scope, project, enabled: s.disabled !== true });
+      }
+    };
+    for (const file of mcpUserFiles(home, agent)) read(file, `~/${path.relative(home, file).split(path.sep).join('/')}`, 'user', null);
+    if (spec.project) for (const p of projects) read(path.join(p.path, ...spec.project.split('/')), spec.project, 'project', p);
   }
 
   return out.map(toPackage);

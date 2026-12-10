@@ -2,6 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { parse as parseYaml } from 'yaml';
 import { versionOf } from '../studio/version';
+import { parse as parseJsonc, printParseErrorCode, type ParseError } from 'jsonc-parser';
 
 export interface Problem {
   path: string;
@@ -32,12 +33,14 @@ export function readJson<T = unknown>(p: string, problems?: Problems): T | null 
   } catch {
     return null; // missing is normal
   }
-  try {
-    return JSON.parse(text.replace(/^﻿/, '')) as T;
-  } catch (e) {
-    problems?.add(p, `invalid JSON: ${(e as Error).message}`);
+  // Comments and trailing commas are allowed: several agents write JSONC (Copilot, OpenCode, VS Code).
+  const errors: ParseError[] = [];
+  const value = parseJsonc(text.replace(/^﻿/, ''), errors, { allowTrailingComma: true }) as T;
+  if (errors.length) {
+    problems?.add(p, `invalid JSON: ${printParseErrorCode(errors[0]!.error)} at offset ${errors[0]!.offset}`);
     return null;
   }
+  return value;
 }
 
 /** Child directory names (following links), sorted. Hidden entries are skipped unless asked. */

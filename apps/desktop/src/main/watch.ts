@@ -1,6 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
-import { agentSkillDirs } from '@rigbox/shared';
+import { agentSkillDirs, AGENT_PROFILES, MCP_FILE_AGENTS } from '@rigbox/shared';
+import { homePath } from './scanner/agents';
 
 export interface WatchTarget {
   dir: string;
@@ -25,8 +26,9 @@ export function watchTargets(home: string, projects: string[]): WatchTarget[] {
     { dir: codex, files: /^config\.toml$/ },
     { dir: gemini, files: /^(config|mcp_config)\.json$/ },
     { dir: path.join(gemini, 'plugins') },
-    // Every folder an agent reads skills from.
+    // Every folder an agent reads skills from, and the other agents' MCP files.
     ...agentSkillDirs('user').map((rel) => ({ dir: path.join(home, ...rel.split('/')) })),
+    ...MCP_FILE_AGENTS.flatMap((a) => AGENT_PROFILES[a].mcp!.user.map((rel) => fileTarget(homePath(home, rel)))),
     ...projects.flatMap((p) => [
       { dir: p, files: /^(skills-lock|\.mcp)\.json$/ },
       { dir: path.join(p, '.codex'), files: /^config\.toml$/ },
@@ -34,9 +36,13 @@ export function watchTargets(home: string, projects: string[]): WatchTarget[] {
       { dir: path.join(p, '.agents'), files: /^mcp_config\.json$/ },
       { dir: path.join(p, '.agents', 'skills') },
       ...agentSkillDirs('project').map((rel) => ({ dir: path.join(p, ...rel.split('/')) })),
+      ...MCP_FILE_AGENTS.flatMap((a) => (AGENT_PROFILES[a].mcp!.project ? [fileTarget(path.join(p, ...AGENT_PROFILES[a].mcp!.project!.split('/')))] : [])),
     ]),
   ];
 }
+
+/** Watches one file through its folder. */
+const fileTarget = (file: string): WatchTarget => ({ dir: path.dirname(file), files: new RegExp(`^${path.basename(file).replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}$`) });
 
 export function watchFolders(targets: WatchTarget[], onChange: () => void, delayMs = 800): () => void {
   let timer: NodeJS.Timeout | null = null;

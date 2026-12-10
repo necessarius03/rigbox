@@ -24,7 +24,34 @@ export interface AgentProfile {
   skillsCli?: string;
   /** Where a link makes a skill from `.agents/skills` visible to it, when it does not read that folder. */
   linkDir?: { user?: string; project?: string };
+  /** Its MCP servers, when they are in a JSON file of their own with a `mcpServers` map. */
+  mcp?: McpFileSpec;
 }
+
+/**
+ * A JSON file of MCP servers: `{ "mcpServers": { "<name>": { command, args, env | <url>, headers } } }`.
+ * Claude Code, Codex and Antigravity have code of their own and no spec here.
+ */
+export interface McpFileSpec {
+  /** Files under home; `@app/` starts in the OS app-data folder. All are read; the first that exists is written to (or the first). */
+  user: string[];
+  /** The file in a project, when it has one. */
+  project?: string;
+  /** The field that holds a remote server's address. */
+  urlField: 'url' | 'serverUrl';
+  /** The `type` it wants for each transport; none is written for a transport not listed. */
+  types?: Partial<Record<'stdio' | 'http' | 'sse', string>>;
+  /** How it takes a remote server written without a `type`. */
+  untypedRemote?: 'sse';
+  /** Connects to SSE servers (the older remote transport). */
+  sse?: boolean;
+  /** Fields added to every server written. */
+  extra?: Record<string, unknown>;
+  /** A server is turned off with `disabled: true`. Without it, servers can only be removed. */
+  disabledFlag?: boolean;
+}
+
+export const APP_DATA_PREFIX = '@app/';
 
 export const SHARED_SKILLS_DIR = '.agents/skills';
 
@@ -61,12 +88,16 @@ export const AGENT_PROFILES: Record<Agent, AgentProfile> = {
     detectApp: ['Cursor'],
     // It also reads Claude Code's and Codex's folders, for compatibility.
     skills: { user: [SHARED_SKILLS_DIR, '.cursor/skills', '.claude/skills', '.codex/skills'], project: [SHARED_SKILLS_DIR, '.cursor/skills', '.claude/skills', '.codex/skills'] },
+    // Turned on and off in its own settings, not in the file.
+    mcp: { user: ['.cursor/mcp.json'], project: '.cursor/mcp.json', urlField: 'url' },
   },
   'github-copilot': {
     label: 'GitHub Copilot',
     root: '.copilot',
     detect: ['.copilot'],
     skills: { user: ['.copilot/skills', SHARED_SKILLS_DIR], project: ['.github/skills', SHARED_SKILLS_DIR, '.claude/skills'] },
+    // Copilot CLI. In a project it reads .mcp.json, Claude Code's file, so that is left to Claude Code.
+    mcp: { user: ['.copilot/mcp-config.json'], urlField: 'url', types: { stdio: 'local', http: 'http', sse: 'sse' }, sse: true, extra: { tools: ['*'] } },
   },
   'gemini-cli': {
     label: 'Gemini CLI',
@@ -80,6 +111,7 @@ export const AGENT_PROFILES: Record<Agent, AgentProfile> = {
     root: '.junie',
     detect: ['.junie'],
     skills: { user: ['.junie/skills', SHARED_SKILLS_DIR], project: ['.junie/skills', SHARED_SKILLS_DIR] },
+    mcp: { user: ['.junie/mcp/mcp.json'], project: '.junie/mcp/mcp.json', urlField: 'url' },
   },
   kiro: {
     label: 'Kiro',
@@ -90,6 +122,7 @@ export const AGENT_PROFILES: Record<Agent, AgentProfile> = {
     // Kiro CLI reads .agents/skills only from 3.7.1, so a skill there gets a link to be sure.
     skills: { user: ['.kiro/skills'], project: ['.kiro/skills'] },
     linkDir: { user: '.kiro/skills', project: '.kiro/skills' },
+    mcp: { user: ['.kiro/settings/mcp.json'], project: '.kiro/settings/mcp.json', urlField: 'url', disabledFlag: true },
   },
   opencode: {
     label: 'OpenCode',
@@ -101,7 +134,19 @@ export const AGENT_PROFILES: Record<Agent, AgentProfile> = {
     label: 'Cline',
     root: '.cline',
     detect: ['.cline'],
+    // The VS Code extension keeps its data in VS Code's global storage.
+    detectApp: ['Code/User/globalStorage/saoudrizwan.claude-dev'],
     skills: { user: ['.cline/skills', SHARED_SKILLS_DIR], project: ['.cline/skills', '.clinerules/skills', '.claude/skills', SHARED_SKILLS_DIR] },
+    mcp: {
+      // Cline CLI's file, then the VS Code extension's.
+      user: ['.cline/data/settings/cline_mcp_settings.json', '@app/Code/User/globalStorage/saoudrizwan.claude-dev/settings/cline_mcp_settings.json'],
+      urlField: 'url',
+      // A remote server without a type is taken as SSE.
+      types: { http: 'streamableHttp', sse: 'sse' },
+      untypedRemote: 'sse',
+      sse: true,
+      disabledFlag: true,
+    },
   },
   amp: {
     label: 'Amp',
@@ -126,6 +171,8 @@ export const AGENT_PROFILES: Record<Agent, AgentProfile> = {
     detect: ['.config/devin', '.codeium/windsurf'],
     detectApp: ['Windsurf', 'Devin'],
     skills: { user: ['.config/devin/skills', SHARED_SKILLS_DIR, '.codeium/windsurf/skills'], project: ['.devin/skills', SHARED_SKILLS_DIR, '.windsurf/skills'] },
+    // Devin Desktop's file (%APPDATA%\devin on Windows), then the one older Windsurf builds read.
+    mcp: { user: ['@app/devin/mcp_config.json', '.config/devin/mcp_config.json', '.codeium/windsurf/mcp_config.json'], project: '.devin/mcp_config.json', urlField: 'serverUrl' },
   },
 };
 
@@ -135,3 +182,12 @@ export function agentSkillDirs(scope: 'user' | 'project'): string[] {
 }
 
 export const AGENT_LABEL = Object.fromEntries(AGENTS.map((a) => [a, AGENT_PROFILES[a].label])) as Record<Agent, string>;
+
+/** The agents whose MCP servers are in a JSON file Rigbox reads with the shared code. */
+export const MCP_FILE_AGENTS = AGENTS.filter((a) => AGENT_PROFILES[a].mcp);
+
+/** Whether the agent can connect to SSE servers, for the install dialog. */
+export function mcpSse(agent: Agent): boolean {
+  if (agent === 'claude-code') return true;
+  return AGENT_PROFILES[agent].mcp?.sse === true;
+}

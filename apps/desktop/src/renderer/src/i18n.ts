@@ -41,6 +41,7 @@ const vi = {
     codex_config: 'Codex · {{loc}}',
     antigravity_plugin: 'Antigravity · {{loc}}',
     antigravity_config: 'Antigravity · {{loc}}',
+    agent_config: '{{agent}} · {{loc}}',
   },
   mcp: {
     command: 'Lệnh chạy',
@@ -113,8 +114,8 @@ const vi = {
     thisDevice: 'Máy này',
     maintenance: 'Bảo trì',
     soon: {
-      agents: 'MCP server cho các agent khác',
-      agentsHint: 'Với Cursor, Copilot, Junie, Kiro… Rigbox đang thấy skill; MCP server của các agent này sẽ có sau.',
+      agents: 'MCP server cho Gemini CLI, OpenCode, Amp, Goose',
+      agentsHint: 'Các agent này giữ MCP server trong file cài đặt chung hoặc định dạng riêng; Rigbox đang thấy skill của chúng, MCP server sẽ có sau.',
       sync: 'Đồng bộ giữa các máy',
       syncHint: 'Đăng nhập tài khoản Rigbox; cài hay gỡ skill ở máy này thì máy kia nhận được kế hoạch y hệt, vẫn chạy khi mất mạng.',
       team: 'Nhóm',
@@ -278,7 +279,13 @@ const vi = {
       project: 'Lưu trong .mcp.json của project, sẽ được commit cùng repo. Đừng điền khoá bí mật ở đây.',
     },
     codexUser: 'Codex: lưu trong ~/.codex/config.toml, dùng ở mọi project.',
-    noSseCodex: 'Codex và Antigravity không kết nối được server kiểu SSE.',
+    noSse: 'Các agent sau không kết nối được server kiểu SSE: {{agents}}.',
+    userOnlyFile: '{{agent}}: lưu trong file cấu hình MCP của {{agent}}, dùng ở mọi project.',
+    scopeProjectFile: 'Project {{name}} · chia sẻ qua {{file}}',
+    scopeHintFile: {
+      user: 'Lưu trong file cấu hình MCP của {{agent}}, dùng ở mọi project.',
+      project: 'Lưu trong {{file}} của project, sẽ được commit cùng repo. Đừng điền khoá bí mật ở đây.',
+    },
     scopeProjectAgy: 'Project {{name}} · chia sẻ qua .agents/mcp_config.json',
     scopeHintAgy: {
       user: 'Lưu trong ~/.gemini/config/mcp_config.json, dùng ở mọi project.',
@@ -699,6 +706,7 @@ const en: typeof vi = {
     codex_config: 'Codex · {{loc}}',
     antigravity_plugin: 'Antigravity · {{loc}}',
     antigravity_config: 'Antigravity · {{loc}}',
+    agent_config: '{{agent}} · {{loc}}',
   },
   mcp: {
     command: 'Command',
@@ -771,8 +779,8 @@ const en: typeof vi = {
     thisDevice: 'This device',
     maintenance: 'Maintenance',
     soon: {
-      agents: 'MCP servers for the other agents',
-      agentsHint: 'For Cursor, Copilot, Junie, Kiro… Rigbox shows skills for now; their MCP servers come next.',
+      agents: 'MCP servers for Gemini CLI, OpenCode, Amp, Goose',
+      agentsHint: 'These agents keep MCP servers in a shared settings file or a format of their own; Rigbox shows their skills for now, and their MCP servers come next.',
       sync: 'Sync across machines',
       syncHint: 'Sign in to a Rigbox account; install or remove a skill on one machine and the others get the same plan, and it still works offline.',
       team: 'Team',
@@ -936,7 +944,13 @@ const en: typeof vi = {
       project: 'Saved in the project’s .mcp.json, which is committed with the repository. Do not put secrets here.',
     },
     codexUser: 'Codex: saved in ~/.codex/config.toml, used in every project.',
-    noSseCodex: 'Codex and Antigravity do not connect to SSE servers.',
+    noSse: 'These agents do not connect to SSE servers: {{agents}}.',
+    userOnlyFile: '{{agent}}: saved in {{agent}}’s MCP config file, used in every project.',
+    scopeProjectFile: 'Project {{name}} · shared in {{file}}',
+    scopeHintFile: {
+      user: 'Saved in {{agent}}’s MCP config file, used in every project.',
+      project: 'Saved in the project’s {{file}}, which is committed with the repository. Do not put secrets here.',
+    },
     scopeProjectAgy: 'Project {{name}} · shared in .agents/mcp_config.json',
     scopeHintAgy: {
       user: 'Saved in ~/.gemini/config/mcp_config.json, used in every project.',

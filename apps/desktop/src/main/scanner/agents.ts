@@ -1,5 +1,5 @@
 import path from 'node:path';
-import { AGENT_PROFILES, AGENTS, type Agent } from '@rigbox/shared';
+import { AGENT_PROFILES, AGENTS, APP_DATA_PREFIX, type Agent } from '@rigbox/shared';
 import { exists } from './fsutil';
 
 /** The agent has been run on this machine: one of its folders is in the home folder. */
@@ -20,3 +20,23 @@ export const installedAgents = (home: string): Agent[] => AGENTS.filter((a) => a
 /** The agents whose skill folders the scan reads: installed ones, and those it always reads. */
 export const scannedAgents = (home: string): Agent[] =>
   AGENTS.filter((a) => AGENT_PROFILES[a].alwaysScanned || agentInstalled(home, a));
+
+/** A profile path under home, where `@app/` starts in the OS app-data folder. */
+export function homePath(home: string, rel: string): string {
+  return rel.startsWith(APP_DATA_PREFIX)
+    ? path.join(appDataDir(home), ...rel.slice(APP_DATA_PREFIX.length).split('/'))
+    : path.join(home, ...rel.split('/'));
+}
+
+/** The agent's user MCP files that exist, without the same file twice (`@app/` is ~/.config on Linux). */
+export function mcpUserFiles(home: string, agent: Agent): string[] {
+  const files = (AGENT_PROFILES[agent].mcp?.user ?? []).map((rel) => homePath(home, rel));
+  return [...new Set(files.map((f) => path.resolve(f)))].filter((f) => exists(f));
+}
+
+/** Where a new user server goes: the first file that exists, or the first the agent reads. */
+export function mcpUserTarget(home: string, agent: Agent): string | null {
+  const spec = AGENT_PROFILES[agent].mcp;
+  if (!spec) return null;
+  return mcpUserFiles(home, agent)[0] ?? homePath(home, spec.user[0]!);
+}
