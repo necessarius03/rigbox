@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
-import type { HistoryEntry, ScanResult, StudioEngine } from '@rigbox/shared';
+import type { Agent, HistoryEntry, ScanResult, StudioEngine } from '@rigbox/shared';
 import type { AppSettings, AppUpdateState, DeviceView, ProjectsChange, UpdateStatus } from '../../preload/api';
 import { AGENT_ICON } from './format';
 import { CloseIcon, FolderIcon } from './Icons';
@@ -78,7 +78,7 @@ export function Settings({ settings, appUpdate, library, busy, onChange, onLibra
     }
   };
 
-  const agentRow = (agent: 'claude-code' | 'codex', root: string | undefined) => {
+  const agentRow = (agent: Agent, root: string | undefined) => {
     const count = library?.packages.filter((p) => p.agents.includes(agent)).length ?? 0;
     const icon = AGENT_ICON[agent];
     return (
@@ -229,6 +229,7 @@ export function Settings({ settings, appUpdate, library, busy, onChange, onLibra
             <div className="card">
               {agentRow('claude-code', library?.roots.claude)}
               {agentRow('codex', library?.roots.codex)}
+              {agentRow('antigravity', library?.roots.gemini)}
               {soon('agents')}
             </div>
             {sub('settings.accounts')}

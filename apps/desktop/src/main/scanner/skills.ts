@@ -10,6 +10,7 @@ import {
   type SourceKind,
   type UpdateSource,
 } from '@rigbox/shared';
+import { antigravityConfigDir, antigravityInstalled, geminiDir } from './antigravity';
 import { entryKind, listDirs, readJson, readSkillMd, realpath, samePath, type Problems } from './fsutil';
 
 export interface LockEntry {
@@ -27,7 +28,7 @@ export interface SkillScan {
   packages: InstalledPackage[];
   /** skills.sh skills Claude Code cannot see (no entry in .claude/skills next to them). */
   missingLinks: string[];
-  /** Links in a .claude/skills folder whose target is gone. */
+  /** Links in a .claude/skills (or ~/.gemini/config/skills) folder whose target is gone. */
   brokenLinks: { name: string; path: string; project: string | null }[];
 }
 
@@ -82,27 +83,24 @@ function listDirsAndLinks(dir: string): string[] {
 }
 
 /**
- * One pair of folders as skills.sh lays them out: canonical copies in `.agents/skills` (Codex reads
- * them directly) and links to them in `.claude/skills` (how Claude Code sees them). Used for the
- * home folder and for each project.
+ * A folder an agent reads skills from, where skills.sh puts links to the canonical copies in
+ * `.agents/skills`. Returns the names of the copies linked to; every other skill in it is that
+ * agent's own.
  */
-function scanPair(
-  base: string,
+function scanLinkDir(
+  dir: string,
+  locator: string,
+  agent: Agent,
+  agentsReal: string | null,
   project: ProjectRef | null,
-  lockFile: string,
   problems: Problems,
   out: SkillScan,
-): void {
-  const agentsDir = path.join(base, '.agents', 'skills');
-  const claudeSkillsDir = path.join(base, '.claude', 'skills');
-  const lockSkills = readJson<{ skills?: Record<string, LockEntry> }>(lockFile, problems)?.skills ?? {};
-  const prefix = project ? '' : '~/';
-  const linkedFromClaude = new Set<string>();
-  const agentsReal = realpath(agentsDir);
-
-  for (const name of listDirsAndLinks(claudeSkillsDir)) {
-    if (name === 'synced' && !project) continue;
-    const p = path.join(claudeSkillsDir, name);
+  skip: (name: string) => boolean = () => false,
+): Set<string> {
+  const linked = new Set<string>();
+  for (const name of listDirsAndLinks(dir)) {
+    if (skip(name)) continue;
+    const p = path.join(dir, name);
     const kind = entryKind(p);
     if (kind === 'broken_link') {
       out.brokenLinks.push({ name, path: p, project: project?.key ?? null });
@@ -111,23 +109,48 @@ function scanPair(
     if (kind === 'link') {
       const target = realpath(p);
       if (target && samePath(path.dirname(target), agentsReal)) {
-        linkedFromClaude.add(path.basename(target));
+        linked.add(path.basename(target));
         continue;
       }
     }
     if (kind === 'dir' || kind === 'link') {
-      const pkg = skillPackage(
-        { dir: p, name, sourceKind: 'local', locator: `${prefix}.claude/skills`, originRepo: null, commit: null, agents: ['claude-code'], readOnly: false, project },
-        problems,
-      );
+      const pkg = skillPackage({ dir: p, name, sourceKind: 'local', locator, originRepo: null, commit: null, agents: [agent], readOnly: false, project }, problems);
       if (pkg) out.packages.push(pkg);
     }
   }
+  return linked;
+}
+
+/**
+ * The folders as skills.sh lays them out: canonical copies in `.agents/skills`, which Codex reads
+ * directly, and links to them in `.claude/skills` (how Claude Code sees them). Antigravity reads a
+ * project's `.agents/skills` directly too, but at home it reads ~/.gemini/config/skills, where
+ * skills.sh puts links the same way. Used for the home folder and for each project.
+ */
+function scanPair(
+  base: string,
+  project: ProjectRef | null,
+  lockFile: string,
+  problems: Problems,
+  out: SkillScan,
+  antigravity: boolean,
+): void {
+  const agentsDir = path.join(base, '.agents', 'skills');
+  const lockSkills = readJson<{ skills?: Record<string, LockEntry> }>(lockFile, problems)?.skills ?? {};
+  const prefix = project ? '' : '~/';
+  const agentsReal = realpath(agentsDir);
+
+  const linkedFromClaude = scanLinkDir(path.join(base, '.claude', 'skills'), `${prefix}.claude/skills`, 'claude-code', agentsReal, project, problems, out, (n) => n === 'synced' && !project);
+  const linkedFromAntigravity =
+    antigravity && !project
+      ? scanLinkDir(path.join(antigravityConfigDir(base), 'skills'), '~/.gemini/config/skills', 'antigravity', agentsReal, null, problems, out)
+      : new Set<string>();
 
   for (const name of listDirs(agentsDir)) {
     const lockEntry = lockSkills[name];
     const seenByClaude = linkedFromClaude.has(name);
-    const agents: Agent[] = seenByClaude ? ['claude-code', 'codex'] : ['codex'];
+    const seenByAntigravity = antigravity && (project !== null || linkedFromAntigravity.has(name));
+    const agents: Agent[] = [...(seenByClaude ? (['claude-code'] as const) : []), 'codex', ...(seenByAntigravity ? (['antigravity'] as const) : [])];
     const repo = normaliseRepo(lockEntry?.sourceUrl ?? lockEntry?.source);
     const dir = path.join(agentsDir, name);
     const pkg = skillPackage(
@@ -151,8 +174,9 @@ function treeUpdate(e: LockEntry, repo: string | null): UpdateSource | undefined
 
 export function scanSkills(home: string, problems: Problems, projects: ProjectRef[] = []): SkillScan {
   const out: SkillScan = { packages: [], missingLinks: [], brokenLinks: [] };
-  scanPair(home, null, path.join(home, '.agents', '.skill-lock.json'), problems, out);
-  for (const p of projects) scanPair(p.path, p, path.join(p.path, 'skills-lock.json'), problems, out);
+  const antigravity = antigravityInstalled(home);
+  scanPair(home, null, path.join(home, '.agents', '.skill-lock.json'), problems, out, antigravity);
+  for (const p of projects) scanPair(p.path, p, path.join(p.path, 'skills-lock.json'), problems, out, antigravity);
 
   const claudeSkillsDir = path.join(home, '.claude', 'skills');
   const codexSkillsDir = path.join(home, '.codex', 'skills');
@@ -180,6 +204,16 @@ export function scanSkills(home: string, problems: Problems, projects: ProjectRe
   for (const name of listDirs(codexSkillsDir)) {
     const pkg = skillPackage(
       { dir: path.join(codexSkillsDir, name), name, sourceKind: 'local', locator: '~/.codex/skills', originRepo: null, commit: null, agents: ['codex'], readOnly: false, project: null },
+      problems,
+    );
+    if (pkg) out.packages.push(pkg);
+  }
+
+  // Antigravity: skills that ship with the app (read-only).
+  const builtinDir = path.join(geminiDir(home), 'antigravity', 'builtin', 'skills');
+  for (const name of listDirs(builtinDir)) {
+    const pkg = skillPackage(
+      { dir: path.join(builtinDir, name), name, sourceKind: 'antigravity_builtin', locator: 'antigravity', originRepo: null, commit: null, agents: ['antigravity'], readOnly: true, project: null },
       problems,
     );
     if (pkg) out.packages.push(pkg);

@@ -1,5 +1,6 @@
 import path from 'node:path';
 import type { ScanResult } from '@rigbox/shared';
+import { antigravityProjects, scanAntigravityPlugins } from './antigravity';
 import { scanClaudePlugins } from './claudePlugins';
 import { scanCodexPlugins } from './codexPlugins';
 import { Problems } from './fsutil';
@@ -21,20 +22,23 @@ export function scanRoots(home: string): Record<string, string> {
     claude: path.join(home, '.claude'),
     agents: path.join(home, '.agents'),
     codex: path.join(home, '.codex'),
+    gemini: path.join(home, '.gemini'),
   };
 }
 
-/** Reads everything installed or declared for Claude Code and Codex. Read-only: never writes to the agents' folders. */
+/** Reads everything installed or declared for Claude Code, Codex and Antigravity. Read-only: never writes to the agents' folders. */
 export function scan({ home, deviceId, projects: projectDirs = [], now = new Date() }: ScanOptions): ScanResult {
   const roots = scanRoots(home);
   const problems = new Problems();
   const claude = scanClaudePlugins(roots.claude!, problems);
-  // Projects: the ones in Settings, plus any Claude Code installed a plugin or an MCP server into.
-  const projects = uniqueProjects([...projectDirs, ...claude.projectPaths, ...claudeMcpProjects(home)]);
+  // Projects: the ones in Settings, plus any Claude Code installed a plugin or an MCP server into,
+  // plus the folders of the Antigravity app's projects.
+  const projects = uniqueProjects([...projectDirs, ...claude.projectPaths, ...claudeMcpProjects(home), ...antigravityProjects(home)]);
   const skills = scanSkills(home, problems, projects);
   const codex = scanCodexPlugins(roots.codex!, problems);
+  const antigravity = scanAntigravityPlugins(home, problems);
   const mcp = scanMcpServers(home, problems, projects);
-  const packages = [...claude.packages, ...codex, ...skills.packages, ...mcp].sort((a, b) => a.key.localeCompare(b.key));
+  const packages = [...claude.packages, ...codex, ...antigravity, ...skills.packages, ...mcp].sort((a, b) => a.key.localeCompare(b.key));
 
   const findings = runRules({
     packages,

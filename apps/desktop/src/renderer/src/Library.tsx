@@ -1,6 +1,6 @@
 import { useEffect, useId, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
-import { actionsFor, DESTRUCTIVE, type ActionKind, type Agent, type Finding, type InstalledPackage, type ScanResult } from '@rigbox/shared';
+import { actionsFor, AGENTS, DESTRUCTIVE, type ActionKind, type Agent, type Finding, type InstalledPackage, type ScanResult } from '@rigbox/shared';
 import type { RunAction } from './Actions';
 import { AGENT_ICON, bySeverity, findingShort, findingText, mcpLine, sourceLabel, statusOf, worstByPackage } from './format';
 import { MoreIcon, PenIcon, SearchIcon } from './Icons';
@@ -14,7 +14,7 @@ type Filter = 'all' | Agent | 'mcp' | 'attention' | 'updates';
 export type Scope = string;
 
 const sevRank = (s?: Finding['severity']) => (s === 'high' ? 0 : s === 'warn' ? 1 : s === 'info' ? 2 : 3);
-const FILTERS: Filter[] = ['all', 'claude-code', 'codex', 'mcp', 'attention', 'updates'];
+const FILTERS: Filter[] = ['all', ...AGENTS, 'mcp', 'attention', 'updates'];
 
 interface Props {
   library: ScanResult | null;
@@ -94,8 +94,7 @@ export function Library({ library, error, scope, focus, busy, onScope, onAction,
   const counts = useMemo(
     () => ({
       all: packages.length,
-      'claude-code': packages.filter((p) => p.agents.includes('claude-code')).length,
-      codex: packages.filter((p) => p.agents.includes('codex')).length,
+      ...(Object.fromEntries(AGENTS.map((a) => [a, packages.filter((p) => p.agents.includes(a)).length])) as Record<Agent, number>),
       mcp: packages.filter((p) => p.kind === 'mcp').length,
       attention: packages.filter((p) => worst.has(p.key)).length,
       updates: packages.filter((p) => outdated.has(p.key)).length,
@@ -120,10 +119,12 @@ export function Library({ library, error, scope, focus, busy, onScope, onAction,
     [packages, filter, hits, worst, outdated],
   );
 
-  // The updates tab goes away once everything is up to date; the MCP tab is there only when there are servers.
+  // The updates tab goes away once everything is up to date; the MCP tab is there only when there are
+  // servers. Antigravity's tab only when it has something: most people do not use it.
+  const shown = (f: Filter) => (f !== 'updates' && f !== 'mcp' && f !== 'antigravity') || counts[f] > 0;
   useEffect(() => {
-    if ((filter === 'updates' && counts.updates === 0) || (filter === 'mcp' && counts.mcp === 0)) setFilter('all');
-  }, [filter, counts.updates, counts.mcp]);
+    if (!shown(filter)) setFilter('all');
+  });
 
   // A filter, scope or search that hides the selected item moves the detail to the first row.
   // Not on every change of rows: "see other copies" may select a copy the filter hides.
@@ -166,7 +167,7 @@ export function Library({ library, error, scope, focus, busy, onScope, onAction,
 
       <div className="filters">
         <div className="segmented" role="tablist" aria-label={t('library.title')}>
-          {FILTERS.filter((f) => (f !== 'updates' || counts.updates > 0) && (f !== 'mcp' || counts.mcp > 0)).map((f) => (
+          {FILTERS.filter(shown).map((f) => (
             <button key={f} type="button" role="tab" aria-selected={filter === f} onClick={() => setFilter(f)}>
               {f === 'attention' && counts.attention > 0 && <i className="dot" aria-hidden />}
               {t(`library.filters.${f}`)}
@@ -329,7 +330,7 @@ function Detail({ p, all, findings, busy, onAction, onDismiss, onSelect, onUpdat
   }, [menu]);
 
   if (!p) return <aside className="card detail detail-empty">{t('detail.pick')}</aside>;
-  const who = p.sourceKind === 'claude_ai_synced' ? 'claude.ai' : 'Codex';
+  const who = p.sourceKind === 'claude_ai_synced' ? 'claude.ai' : p.sourceKind === 'antigravity_builtin' ? 'Antigravity' : 'Codex';
   const actions = actionsFor(p);
   const toggle = actions.find((a) => a === 'enable' || a === 'disable');
   const canUpdate = findings.some((f) => f.kind === 'outdated') && actions.includes('update');

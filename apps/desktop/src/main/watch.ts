@@ -15,6 +15,7 @@ export function watchTargets(home: string, projects: string[]): WatchTarget[] {
   const claude = path.join(home, '.claude');
   const agents = path.join(home, '.agents');
   const codex = path.join(home, '.codex');
+  const gemini = path.join(home, '.gemini', 'config');
   return [
     { dir: claude, files: /^settings\.json$/ },
     { dir: path.join(claude, 'plugins'), files: /\.json$/ },
@@ -23,11 +24,15 @@ export function watchTargets(home: string, projects: string[]): WatchTarget[] {
     { dir: path.join(agents, 'skills') },
     { dir: codex, files: /^config\.toml$/ },
     { dir: path.join(codex, 'skills') },
+    { dir: gemini, files: /^(config|mcp_config)\.json$/ },
+    { dir: path.join(gemini, 'skills') },
+    { dir: path.join(gemini, 'plugins') },
     ...projects.flatMap((p) => [
       { dir: p, files: /^(skills-lock|\.mcp)\.json$/ },
       { dir: path.join(p, '.codex'), files: /^config\.toml$/ },
       { dir: path.join(p, '.claude'), files: /^settings(\.local)?\.json$/ },
       { dir: path.join(p, '.claude', 'skills') },
+      { dir: path.join(p, '.agents'), files: /^mcp_config\.json$/ },
       { dir: path.join(p, '.agents', 'skills') },
     ]),
   ];

@@ -1,5 +1,5 @@
 // Builds a demo home for the README screenshots: skills.sh skills, hand-made skills,
-// a Claude Code marketplace with two installed plugins, and a Codex plugin.
+// a Claude Code marketplace with two installed plugins, a Codex plugin and Antigravity's folders.
 // Usage: node scripts/demo-home.cjs <folder>   (a folder this script made before is replaced)
 const fs = require('fs'), p = require('path');
 const H = process.argv[2];
@@ -88,4 +88,14 @@ put('work/site/.mcp.json', JSON.stringify({ mcpServers: {
 // Codex plugin and MCP server
 put('.codex/config.toml', '[plugins."browser@bundled"]\nenabled = true\n\n[mcp_servers.context7]\ncommand = "npx"\nargs = ["-y", "@upstash/context7-mcp"]\n');
 put('.codex/plugins/cache/bundled/browser/1.0.0/.codex-plugin/plugin.json', JSON.stringify({ name: 'browser', version: '1.0.0', description: 'Open and control a browser from Codex.' }));
+
+// Antigravity: two skills.sh skills linked into ~/.gemini/config/skills, a built-in skill, a plugin and an MCP server
+link('.agents/skills/pdf', '.gemini/config/skills/pdf');
+link('.agents/skills/frontend-design', '.gemini/config/skills/frontend-design');
+skill('.gemini/antigravity/builtin/skills/agy-customizations', 'agy-customizations', 'Explain where Antigravity loads rules, skills, plugins and MCP servers from. Use when the user asks how to customise Antigravity.');
+const cdp = '.gemini/config/plugins/chrome-devtools-plugin';
+put(`${cdp}/plugin.json`, JSON.stringify({ name: 'chrome-devtools-plugin', displayName: 'Chrome DevTools', version: '1.10.1', description: 'Inspect, debug and profile pages in Chrome from Antigravity.' }));
+skill(`${cdp}/skills/debug-page`, 'debug-page', 'Open a page in Chrome, read its console and network log, and find why it breaks. Use when a page misbehaves.');
+put('.gemini/config/config.json', JSON.stringify({ plugins: { 'chrome-devtools-plugin': { enabled: true, installedFrom: { marketplace: 'antigravity-plugins-official', id: 'chrome-devtools-plugin', version: '1.10.1' } } } }, null, 2));
+put('.gemini/config/mcp_config.json', JSON.stringify({ mcpServers: { firebase: { command: 'npx', args: ['-y', 'firebase-tools@latest', 'mcp'] } } }, null, 2));
 console.log('ok', H);

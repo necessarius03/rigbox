@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { AGENTS } from './model';
 
 // State records (§3.4): what the user wants, as opposed to the Index (what is installed).
 // Defined now so identifiers and fields are right from v1 (§8.7); written from M2.
@@ -19,7 +20,7 @@ export const desiredPackageSchema = z.object({
   pin: z.union([z.object({ commit: z.string() }), z.object({ version: z.string() }), z.null()]),
   status: z.enum(['present', 'absent']),
   scope: z.union([z.literal('user'), z.object({ project: z.string() })]),
-  agents: z.array(z.enum(['claude-code', 'codex'])),
+  agents: z.array(z.enum(AGENTS)),
   enabled: z.boolean(),
   devices: z.union([
     z.object({ mode: z.literal('all') }),
