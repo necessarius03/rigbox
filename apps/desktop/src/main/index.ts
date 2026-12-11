@@ -484,6 +484,8 @@ function createWindow(): void {
 const captureDir = !app.isPackaged ? process.env.SKM_CAPTURE : undefined;
 app.setName('Rigbox');
 if (captureDir) app.setPath('userData', path.join(captureDir, 'userData'));
+// A development build next to the installed app: its own data folder, so the two never share a database.
+else if (process.env.SKM_DATA) app.setPath('userData', process.env.SKM_DATA);
 else {
   // Data lives in %APPDATA%/Rigbox; bring it over from the folder the app used before its rename.
   const appData = app.getPath('appData');

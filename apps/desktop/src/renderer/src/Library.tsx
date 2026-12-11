@@ -9,14 +9,13 @@ import { Select } from './Select';
 import { UpdateReview } from './UpdateReview';
 import { PathText } from './PathText';
 
-type Filter = 'all' | Agent | 'mcp' | 'attention' | 'updates';
+type Filter = 'all' | 'mcp' | 'attention' | 'updates';
 /** 'all', 'user', or a project key. */
 export type Scope = string;
 
 const sevRank = (s?: Finding['severity']) => (s === 'high' ? 0 : s === 'warn' ? 1 : s === 'info' ? 2 : 3);
-const FILTERS: Filter[] = ['all', ...AGENTS, 'mcp', 'attention', 'updates'];
+const FILTERS: Filter[] = ['all', 'mcp', 'attention', 'updates'];
 const AGENT_ICONS_SHOWN = 3;
-const isAgent = (f: Filter): f is Agent => (AGENTS as readonly string[]).includes(f);
 
 interface Props {
   library: ScanResult | null;
@@ -42,6 +41,8 @@ export const inScope = (p: InstalledPackage, scope: Scope) =>
 export function Library({ library, error, scope, focus, busy, onScope, onAction, onDismiss, onStudio }: Props) {
   const { t } = useTranslation();
   const [filter, setFilter] = useState<Filter>('all');
+  // One agent, or every one. A menu, not tabs: thirteen agents do not fit in a row.
+  const [agent, setAgent] = useState<'all' | Agent>('all');
   const [query, setQuery] = useState('');
   const [hits, setHits] = useState<Set<string> | null>(null);
   const [selected, setSelected] = useState<string | null>(null);
@@ -51,7 +52,11 @@ export function Library({ library, error, scope, focus, busy, onScope, onAction,
   const [reviewing, setReviewing] = useState<{ key: string; name: string }[] | null>(null);
 
   const all = library?.packages ?? [];
-  const packages = useMemo(() => all.filter((p) => inScope(p, scope)), [all, scope]);
+  const scoped = useMemo(() => all.filter((p) => inScope(p, scope)), [all, scope]);
+  const packages = useMemo(() => (agent === 'all' ? scoped : scoped.filter((p) => p.agents.includes(agent))), [scoped, agent]);
+  const perAgent = useMemo(() => Object.fromEntries(AGENTS.map((a) => [a, scoped.filter((p) => p.agents.includes(a)).length])) as Record<Agent, number>, [scoped]);
+  // Agents with something here, and Claude Code and Codex always.
+  const agentsShown = AGENTS.filter((a) => AGENT_PROFILES[a].alwaysScanned || perAgent[a] > 0);
   const findings = useMemo(() => [...(library?.findings ?? [])].sort(bySeverity), [library]);
   // An update is news, not a problem: it gets its own tab and tag, not the attention dot.
   const worst = useMemo(() => worstByPackage(findings.filter((f) => f.kind !== 'outdated')), [findings]);
@@ -96,7 +101,6 @@ export function Library({ library, error, scope, focus, busy, onScope, onAction,
   const counts = useMemo(
     () => ({
       all: packages.length,
-      ...(Object.fromEntries(AGENTS.map((a) => [a, packages.filter((p) => p.agents.includes(a)).length])) as Record<Agent, number>),
       mcp: packages.filter((p) => p.kind === 'mcp').length,
       attention: packages.filter((p) => worst.has(p.key)).length,
       updates: packages.filter((p) => outdated.has(p.key)).length,
@@ -108,7 +112,7 @@ export function Library({ library, error, scope, focus, busy, onScope, onAction,
     () =>
       packages
         .filter((p) =>
-          filter === 'all' ? true : filter === 'attention' ? worst.has(p.key) : filter === 'updates' ? outdated.has(p.key) : filter === 'mcp' ? p.kind === 'mcp' : p.agents.includes(filter),
+          filter === 'all' ? true : filter === 'attention' ? worst.has(p.key) : filter === 'updates' ? outdated.has(p.key) : p.kind === 'mcp',
         )
         .filter((p) => !hits || hits.has(p.key))
         .sort(
@@ -121,18 +125,18 @@ export function Library({ library, error, scope, focus, busy, onScope, onAction,
     [packages, filter, hits, worst, outdated],
   );
 
-  // The updates tab goes away once everything is up to date; the MCP tab is there only when there are
-  // servers. An agent's tab only when it has something, except Claude Code's and Codex's.
-  const shown = (f: Filter) => (f !== 'updates' && f !== 'mcp' && !(isAgent(f) && !AGENT_PROFILES[f].alwaysScanned)) || counts[f] > 0;
+  // The updates tab goes away once everything is up to date; the MCP tab is there only when there are servers.
+  const shown = (f: Filter) => (f !== 'updates' && f !== 'mcp') || counts[f] > 0;
   useEffect(() => {
     if (!shown(filter)) setFilter('all');
+    if (agent !== 'all' && !agentsShown.includes(agent)) setAgent('all');
   });
 
   // A filter, scope or search that hides the selected item moves the detail to the first row.
   // Not on every change of rows: "see other copies" may select a copy the filter hides.
   useEffect(() => {
     if (selected && !rows.some((p) => p.key === selected)) setSelected(null);
-  }, [filter, scope, hits]);
+  }, [filter, agent, scope, hits]);
 
   // The bell picked a package or a filter: show it, whatever the search or scope hid.
   useEffect(() => {
@@ -142,6 +146,7 @@ export function Library({ library, error, scope, focus, busy, onScope, onAction,
     if (focus.key) {
       const p = all.find((x) => x.key === focus.key);
       if (p && !inScope(p, scope)) onScope('all');
+      if (p && agent !== 'all' && !p.agents.includes(agent)) setAgent('all');
       if (!focus.filter) setFilter('all');
       setSelected(focus.key);
     }
@@ -172,7 +177,7 @@ export function Library({ library, error, scope, focus, busy, onScope, onAction,
           {FILTERS.filter(shown).map((f) => (
             <button key={f} type="button" role="tab" data-tab={f} aria-selected={filter === f} onClick={() => setFilter(f)}>
               {f === 'attention' && counts.attention > 0 && <i className="dot" aria-hidden />}
-              {isAgent(f) ? AGENT_LABEL[f] : t(`library.filters.${f}`)}
+              {t(`library.filters.${f}`)}
               <span className="count">{counts[f]}</span>
             </button>
           ))}
@@ -187,6 +192,25 @@ export function Library({ library, error, scope, focus, busy, onScope, onAction,
             {t('library.updateAll', { count: rows.length })}
           </button>
         )}
+        {/* One agent, or all: icons, named in their tooltip; the pressed one again shows every agent. */}
+        <div className="segmented agent-filter" role="group" aria-label={t('library.cols.agents')} data-filter="agent">
+          <button type="button" aria-pressed={agent === 'all'} onClick={() => setAgent('all')} title={t('library.allAgents', { count: scoped.length })}>
+            {t('library.filters.all')}
+          </button>
+          {agentsShown.map((a) => (
+            <button
+              key={a}
+              type="button"
+              data-agent={a}
+              aria-pressed={agent === a}
+              aria-label={`${AGENT_LABEL[a]} · ${perAgent[a]}`}
+              title={`${AGENT_LABEL[a]} · ${perAgent[a]}`}
+              onClick={() => setAgent(agent === a ? 'all' : a)}
+            >
+              <img src={AGENT_ICON[a].src} alt="" className={AGENT_ICON[a].ink ? 'ink' : ''} />
+            </button>
+          ))}
+        </div>
         {(library?.projects.length ?? 0) > 0 && (
           <div className="field-inline">
             <span id={scopeLabel}>{t('detail.scope')}</span>

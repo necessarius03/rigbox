@@ -3,35 +3,36 @@ import { AGENT_LABEL, AGENTS, linkActionAgent, type Agent, type Finding, type In
 import claudeIcon from './assets/claude.svg';
 import codexIcon from './assets/codex.svg';
 import antigravityIcon from './assets/antigravity.svg';
+import cursorIcon from './assets/cursor.svg';
+import githubCopilotIcon from './assets/github-copilot.svg';
+import opencodeIcon from './assets/opencode.svg';
+import clineIcon from './assets/cline.svg';
+import gooseIcon from './assets/goose.svg';
+import windsurfIcon from './assets/windsurf.svg';
+import ampIcon from './assets/amp.svg';
+import geminiCliIcon from './assets/gemini-cli.svg';
+import junieIcon from './assets/junie.svg';
+import kiroIcon from './assets/kiro.svg';
 
-/** A lettered tile, for agents without an icon of their own in the app yet. */
-function monogram(letters: string, hue: number): string {
-  const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32"><rect width="32" height="32" rx="8" fill="hsl(${hue} 55% 42%)"/><text x="16" y="21.5" text-anchor="middle" font-family="system-ui,sans-serif" font-size="15" font-weight="700" fill="#fff">${letters}</text></svg>`;
-  return `data:image/svg+xml,${encodeURIComponent(svg)}`;
-}
-
-const OWN_ICON: Partial<Record<Agent, { src: string; ink: boolean }>> = {
+/** Each agent's own logo (LobeHub's icon set, MIT, for the agents beyond the first three). `ink`: one colour, drawn black, turned light in the dark theme. */
+const OWN_ICON: Record<Agent, { src: string; ink: boolean }> = {
   'claude-code': { src: claudeIcon, ink: false },
   codex: { src: codexIcon, ink: true },
   antigravity: { src: antigravityIcon, ink: false },
-};
-
-/** Two letters each, so no two agents look alike. */
-const LETTERS: Partial<Record<Agent, string>> = {
-  cursor: 'Cu',
-  'github-copilot': 'Co',
-  'gemini-cli': 'Ge',
-  junie: 'Ju',
-  kiro: 'Ki',
-  opencode: 'Oc',
-  cline: 'Cl',
-  amp: 'Am',
-  goose: 'Go',
-  windsurf: 'Ws',
+  cursor: { src: cursorIcon, ink: true },
+  'github-copilot': { src: githubCopilotIcon, ink: true },
+  'gemini-cli': { src: geminiCliIcon, ink: false },
+  junie: { src: junieIcon, ink: false },
+  kiro: { src: kiroIcon, ink: false },
+  opencode: { src: opencodeIcon, ink: true },
+  cline: { src: clineIcon, ink: true },
+  amp: { src: ampIcon, ink: false },
+  goose: { src: gooseIcon, ink: true },
+  windsurf: { src: windsurfIcon, ink: true },
 };
 
 export const AGENT_ICON = Object.fromEntries(
-  AGENTS.map((a, i) => [a, { ...(OWN_ICON[a] ?? { src: monogram(LETTERS[a] ?? AGENT_LABEL[a].slice(0, 2), (i * 47) % 360), ink: false }), label: AGENT_LABEL[a] }]),
+  AGENTS.map((a) => [a, { ...OWN_ICON[a], label: AGENT_LABEL[a] }]),
 ) as Record<Agent, { src: string; ink: boolean; label: string }>;
 
 /** An action's button label, or with `done` its toast. Link actions share one text, named for the agent. */

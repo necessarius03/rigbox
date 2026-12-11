@@ -3,7 +3,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { actionsFor, agentSkillDirs } from '@rigbox/shared';
-import { installedAgents, scannedAgents } from './agents';
+import { agentInstalled, installedAgents, scannedAgents } from './agents';
 import { scan } from '.';
 import { planAction, planRemoveBrokenLink } from '../manage/actions';
 
@@ -29,6 +29,15 @@ describe('agent profiles', () => {
     mk('.codex');
     expect(installedAgents(home)).toEqual(['codex', 'antigravity']);
     expect(run().roots).toMatchObject({ codex: path.join(home, '.codex'), antigravity: path.join(home, '.gemini') });
+  });
+
+  it('counts Gemini CLI only when its command is there too, not for a settings file left behind', () => {
+    fs.mkdirSync(path.join(home, '.gemini'), { recursive: true });
+    fs.writeFileSync(path.join(home, '.gemini', 'settings.json'), '{}');
+    expect(agentInstalled(home, 'gemini-cli', () => false)).toBe(false);
+    expect(agentInstalled(home, 'gemini-cli', (_h, bin) => bin === 'gemini')).toBe(true);
+    // A test or capture home is not the user's: its folders decide.
+    expect(agentInstalled(home, 'gemini-cli')).toBe(true);
   });
 
   it('lists the folders agents read skills from, without the shared one', () => {

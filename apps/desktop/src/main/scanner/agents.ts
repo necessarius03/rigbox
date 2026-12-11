@@ -1,11 +1,20 @@
+import os from 'node:os';
 import path from 'node:path';
 import { AGENT_PROFILES, AGENTS, APP_DATA_PREFIX, type Agent } from '@rigbox/shared';
+import { resolveBin } from '../cli';
 import { exists } from './fsutil';
 
-/** The agent has been run on this machine: one of its folders is in the home folder. */
-export const agentInstalled = (home: string, agent: Agent): boolean => {
+/**
+ * Whether a command is on PATH. Only for the user's own home: PATH says nothing about a test or
+ * capture home, where the folders alone decide.
+ */
+const hasBin = (home: string, bin: string): boolean => path.resolve(home) !== path.resolve(os.homedir()) || resolveBin(bin) !== null;
+
+/** The agent has been run on this machine: one of its folders is in the home folder (and its command is there, when the profile names one). */
+export const agentInstalled = (home: string, agent: Agent, bin: (home: string, bin: string) => boolean = hasBin): boolean => {
   const p = AGENT_PROFILES[agent];
-  return p.detect.some((d) => exists(path.join(home, d))) || (p.detectApp ?? []).some((d) => exists(path.join(appDataDir(home), d)));
+  const found = p.detect.some((d) => exists(path.join(home, d))) || (p.detectApp ?? []).some((d) => exists(path.join(appDataDir(home), d)));
+  return found && (!p.detectBin || bin(home, p.detectBin));
 };
 
 /** Where desktop apps keep their data, worked out from home so a test or capture home has its own. */
