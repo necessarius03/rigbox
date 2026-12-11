@@ -658,7 +658,7 @@ async function antigravityScenario(shot: (n: string) => Promise<void>, js: Js, c
   const pick = (name: string) => js(`[...document.querySelectorAll('.row')].find((r) => r.querySelector('b')?.textContent?.trim() === ${JSON.stringify(name)} || r.textContent?.startsWith(${JSON.stringify(name)}))?.click()`);
   await wait(1500);
   await shot('agy-all');
-  await click('[data-tab="antigravity"]');
+  await click('[data-agent="antigravity"]');
   for (const name of ['pdf', 'chrome-devtools-plugin', 'agy-customizations', 'firebase']) {
     await pick(name);
     await wait(300);

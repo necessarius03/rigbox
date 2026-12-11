@@ -44,6 +44,11 @@ export function runRules(input: RuleInput): Finding[] {
     const together = (a: InstalledPackage, b: InstalledPackage) => !a.project || !b.project || a.project.key === b.project.key;
     const overlap = pkgs.some((a, i) => pkgs.some((b, j) => i < j && together(a, b) && a.agents.some((g) => b.agents.includes(g))));
     if (!overlap) continue;
+    // Plugins of one marketplace that each bundle the same helper skill (Antigravity's science
+    // plugins all ship `uv` and `credentials`) are how their author made them, and each plugin
+    // loads its skills under its own name: nothing the user can or should fix.
+    const oneMarket = pkgs.every((p) => p.kind === 'plugin' && p.sourceKind === pkgs[0]!.sourceKind && p.sourceLocator === pkgs[0]!.sourceLocator);
+    if (oneMarket) continue;
     const repos = new Set(pkgs.map((p) => p.originRepo).filter(Boolean));
     const sameOrigin = repos.size === 1 && pkgs.every((p) => p.originRepo);
     out.push(

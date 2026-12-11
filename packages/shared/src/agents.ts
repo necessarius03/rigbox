@@ -16,6 +16,8 @@ export interface AgentProfile {
   detect: string[];
   /** …or one of these app folders exists in the OS app-data folder (%APPDATA%, ~/Library/Application Support, ~/.config). */
   detectApp?: string[];
+  /** A command that must also be on PATH: its folders alone may be left over from an agent no longer used. */
+  detectBin?: string;
   /** Counted as reading its skill folders even when it is not detected (the agents Rigbox started with). */
   alwaysScanned?: boolean;
   /** Folders it reads skills from. */
@@ -122,8 +124,10 @@ export const AGENT_PROFILES: Record<Agent, AgentProfile> = {
   'gemini-cli': {
     label: 'Gemini CLI',
     root: '.gemini',
-    // Its settings file: the rest of ~/.gemini is shared with Antigravity.
+    // Its settings file: the rest of ~/.gemini is shared with Antigravity. Google moved most users
+    // to Antigravity in 2026 and the file often stays behind, so the `gemini` command must be there too.
     detect: ['.gemini/settings.json'],
+    detectBin: 'gemini',
     skills: { user: ['.gemini/skills', SHARED_SKILLS_DIR], project: ['.gemini/skills', SHARED_SKILLS_DIR] },
     // In settings.json, with every other setting. `gemini mcp disable` keeps its own list in
     // ~/.gemini/mcp-server-enablement.json, whose shape is not documented: only mcp.excluded is read.
