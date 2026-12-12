@@ -134,7 +134,7 @@ jobs:
           sha256sum *.exe *.dmg *.AppImage *.deb > SHA256SUMS.txt
           cat SHA256SUMS.txt
       - name: Attest where the installers come from
-        uses: actions/attest-build-provenance@v2
+        uses: actions/attest-build-provenance@v4
         with:
           subject-path: |
             dist/*.exe
